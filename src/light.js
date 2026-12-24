@@ -33,10 +33,13 @@ function weld(geo, matrix, mat, bone, target, cell, out, sheet) {
     if (C && mat.vertexColors) { r *= C.getX(i); g *= C.getY(i); b *= C.getZ(i); } col[i * 4] = r * glow; col[i * 4 + 1] = g * glow; col[i * 4 + 2] = b * glow; col[i * 4 + 3] = mat.alphaTest && !spot ? a : 1;
   }
   let to, tris, reps, corners; const whole = count / 3 <= target;
-  for (let pass = 0; pass < 9; pass++, cell *= 1.45) {
-    to = new Int32Array(n); reps = 0; if (whole) { for (let i = 0; i < n; i++) to[i] = i; reps = n; } else { const seen = new Map(); for (let i = 0; i < n; i++) { const key = (Math.floor(X[i * 3] / cell) + 512) * 1048576 + (Math.floor(X[i * 3 + 1] / cell) + 512) * 1024 + Math.floor(X[i * 3 + 2] / cell) + 512; let k = seen.get(key); if (k === undefined) { k = reps++; seen.set(key, k); } to[i] = k; } }
-    tris = []; corners = []; const done = new Set(); for (let i = 0; i < count; i += 3) { const a0 = ix ? ix[i] : i, b0 = ix ? ix[i + 1] : i + 1, c0 = ix ? ix[i + 2] : i + 2; if (col[a0 * 4 + 3] + col[b0 * 4 + 3] + col[c0 * 4 + 3] < 1.4) continue; const a = to[a0], b = to[b0], c = to[c0]; if (a === b || b === c || a === c) continue; if (!whole) { const s = a < b ? (a < c ? [a, b, c] : [c, a, b]) : b < c ? [b, c, a] : [c, a, b], key = s[0] * 67108864 * 16 + s[1] * 32768 + s[2]; if (done.has(key)) continue; done.add(key); } tris.push(a, b, c); corners.push(a0, b0, c0); }
-    if (whole || tris.length / 3 <= target) break;
+  const size = 2 ** Math.ceil(Math.log2(Math.max(n, count / 3) * 2 + 8)), mask = size - 1, slot = new Int32Array(size), A = new Int32Array(size), B = new Int32Array(size), C3 = new Int32Array(size);
+  const find = (a, b, c) => { let h = Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791); h = (h ^ (h >>> 15)) & mask; while (slot[h] && (A[h] !== a || B[h] !== b || C3[h] !== c)) h = (h + 1) & mask; return h; }; // a small table instead of a Map: a head of hair has a hundred thousand points
+  for (let pass = 0; pass < 9; pass++) {
+    to = new Int32Array(n); reps = 0; if (whole) { for (let i = 0; i < n; i++) to[i] = i; reps = n; } else { slot.fill(0); for (let i = 0; i < n; i++) { const a = Math.floor(X[i * 3] / cell), b = Math.floor(X[i * 3 + 1] / cell), c = Math.floor(X[i * 3 + 2] / cell), h = find(a, b, c); if (!slot[h]) { slot[h] = ++reps; A[h] = a; B[h] = b; C3[h] = c; } to[i] = slot[h] - 1; } }
+    tris = []; corners = []; slot.fill(0);
+    for (let i = 0; i < count; i += 3) { const a0 = ix ? ix[i] : i, b0 = ix ? ix[i + 1] : i + 1, c0 = ix ? ix[i + 2] : i + 2; if (col[a0 * 4 + 3] + col[b0 * 4 + 3] + col[c0 * 4 + 3] < 1.4) continue; const a = to[a0], b = to[b0], c = to[c0]; if (a === b || b === c || a === c) continue; if (!whole) { const x = a < b ? (a < c ? a : c) : b < c ? b : c, y = x === a ? b : x === b ? c : a, z = x === a ? c : x === b ? a : b, h = find(x, y, z); if (slot[h]) continue; slot[h] = 1; A[h] = x; B[h] = y; C3[h] = z; } tris.push(a, b, c); corners.push(a0, b0, c0); }
+    if (whole || tris.length / 3 <= target) break; cell *= Math.max(1.12, Math.min(1.9, Math.sqrt(tris.length / 3 / target) * 0.98)); // jump close to the size that fits
   }
   const S = new Float32Array(reps * 9), W = new Float32Array(reps), first = new Int32Array(reps).fill(-1);
   for (let i = 0; i < n; i++) { const k = to[i]; W[k]++; for (let j = 0; j < 3; j++) { S[k * 9 + j] += X[i * 3 + j]; S[k * 9 + 3 + j] += Y[i * 3 + j]; S[k * 9 + 6 + j] += col[i * 4 + j]; } if (first[k] < 0) first[k] = i; }
