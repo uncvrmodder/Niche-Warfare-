@@ -29,11 +29,19 @@ const xavFace = {
   nose: { width: 1.13, lift: 0.0022, round: 0.0026 },
 };
 
+// Younger and softer: full cheeks, a short chin, a small rounded nose, no creases.
+const youngFace = {
+  smoothCheeks: true, soft: 1,
+  skull: nettFace.skull.map(([y, w, f, b]) => [y, w + (y < -0.03 && y > -0.09 ? 0.0012 : 0), f, b]),
+  jaw: nettFace.jaw.map(([x, y]) => [x * 1.03, y + 0.0012 * Math.max(0, 1 - x / 0.03)]), profile: nettFace.profile, reach: nettFace.reach,
+  lips: nettFace.lips.map(([x, a, b, c], i, all) => [x * 0.97, a + 0.03 * (1 - x / 2.25), b, c - 0.05 * (1 - x / 2.25)]), nose: { width: 1.03, lift: 0.0014, round: 0.0014 },
+};
+
 const CLOUD = { cut: 'cloud', root: '#150e0b', mid: '#4b3528', tip: '#8d6a51', coil: '#3a271d' };
 const GREEN = { cut: 'cloud', root: '#4a9a1c', mid: '#46a62c', tip: '#1f5a26', coil: '#241b15', crown: '#8fd433', barrels: true };
 const SHAG = { cut: 'layers', root: '#1a110d', mid: '#443127', tip: '#75594a' };
 
-const WAVES = { cut: 'layers', root: '#2c1613', mid: '#6b322a', tip: '#a0564a', sides: -0.096, back: -0.142, brow: 0.012, wave: 0.05, volume: 1.6, curl: 0.13, turns: 11, shine: 0.6 };
+const AUBURN = { cut: 'curls', root: '#26140f', mid: '#5c2c1f', tip: '#96502f', shine: 0.75 }, BROWN = { cut: 'curls', root: '#2e1f17', mid: '#6b4934', tip: '#a0754f', shine: 0.75 }, DARK = { cut: 'curls', root: '#1f1611', mid: '#4a3325', tip: '#7c5a3f', shine: 0.75 };
 
 export const LOOKS = {
   nettspend: {
@@ -131,19 +139,14 @@ export const LOOKS = {
     ],
   },
   bunii: {
-    name: 'Bunii', gun: 'hopper', skin: 0xd0a68b, ears: true, facialHair: 'light', handInk: { L: 'clef' },
-    face: {
-      smoothCheeks: true,
-      skull: nettFace.skull.map(([y, w, f, b]) => [y, w * (y < -0.05 ? 0.97 : 1), f, b]),
-      jaw: xavFace.jaw.map(([x, y]) => [x * 0.97, y + 0.001]), reach: xavFace.reach, profile: xavFace.profile,
-      lips: xavFace.lips.map(([x, a, b, c]) => [x * 0.96, a, b, c]), nose: { width: 1.08, lift: 0.0006, round: 0.0018 },
-    },
+    name: 'Bunii', gun: 'hopper', skin: 0xd0a68b, ears: true, facialHair: 'thin', handInk: { L: 'clef' }, slim: 0.016, face: youngFace, septum: { color: 0x3a3b40 }, lipStud: true, browStud: [-0.0465, 0.0265],
     iris: ['#3c261a', '#38241b', '#1b110d'],
-    paint: { base: '#d3a98e', neck: '#d0a68b', under: '206,136,104,0.7', shine: '248,220,194,0.5', lipTop: '#b0746a', lipLow: '#cf8a82', lipEnd: '184,124,104,0.8', lipEndLow: '200,140,122,0.7', brow: [44, 30, 26], browWidth: 1.15 },
+    paint: { base: '#d3a98e', neck: '#d0a68b', under: '206,136,104,0.7', shine: '248,220,194,0.5', lipTop: '#b0746a', lipLow: '#cf8a82', lipEnd: '184,124,104,0.8', lipEndLow: '200,140,122,0.7', brow: [44, 30, 26], browWidth: 1.15, eyeWidth: 0.92, eyeHeight: 0.9 },
     fits: [
-      { name: 'Backyard', hair: WAVES, top: { color: '#3b2238', art: 'henley', sleeves: true, weave: 'jersey', lines: ['#1c1e38', '#b04a52', '#c98a84'], trim: '#1a1d33' }, pants: { kind: 'jeans', wash: 'black' }, belt: true, shoes: { color: 0x17181a, stripe: 0xe6e2d8 } },
-      { name: 'Flannel', hair: { ...WAVES, root: '#221815', mid: '#4c342b', tip: '#765244' }, top: { color: '#d9d0bd', art: 'open', under: '#141518', sleeves: true, bulk: 0.012, check: { ground: '#e4dccb', wide: '#4c4a4a', thin: '#7d2f33', line: '#8c3a3c' } }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8 } },
-      { name: 'Backstage', hair: WAVES, top: { color: '#121317', art: 'crest', sleeves: true }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0xe6e2da, stripe: 0x17181a, sole: 0xf0ece2 } },
+      { name: 'Backyard', hair: AUBURN, top: { color: '#3b2238', art: 'henley', sleeves: true, weave: 'jersey', lines: ['#1c1e38', '#b04a52', '#d8b2a8'], trim: '#1a1d33' }, pants: { kind: 'jeans', wash: 'black' }, belt: true, shoes: { color: 0x17181a, stripe: 0xe6e2d8 } },
+      { name: 'Red curtain', hair: DARK, top: { color: '#14181d', art: 'college', sleeves: true }, chain: 'charms', pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0xe6e2da, stripe: 0x17181a, sole: 0xf0ece2 } },
+      { name: 'Flannel', hair: BROWN, top: { color: '#d9d0bd', art: 'open', under: '#141518', sleeves: true, bulk: 0.012, check: { ground: '#e4dccb', wide: '#4c4a4a', thin: '#7d2f33', line: '#8c3a3c' } }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8 } },
+      { name: 'White waffle', hair: BROWN, top: { color: '#e9e6df', art: 'faded', sleeves: true, weave: 'waffle' }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8 } },
     ],
   },
 };
