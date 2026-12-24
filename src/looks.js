@@ -47,7 +47,6 @@ const TAIL = { cut: 'skullet', root: '#231b17', mid: '#46362b', tip: '#6b5241', 
 
 const HONEY = { cut: 'dreads', root: '#3a281a', mid: '#e0b468', tip: '#ecca8c', tips: ['#a8948f', '#c79d62', '#f0d6a0', '#d3aa6c', '#b98f58'], count: 215, thick: 0.0049, regrow: 0.24, back: -0.1, sides: -0.078 };
 
-const LONGLOCS = { cut: 'dreads', root: '#17110e', mid: '#2a1c14', tip: '#5b3f29', tips: ['#2a1c14', '#8a6238', '#4a3220'], streak: '#a07a4e', streaked: 0.17, count: 150, thick: 0.0047, regrow: 0.08, ends: 0.62, front: -0.03, sides: -0.185, back: -0.2, split: 0.95, drape: 1, kinks: 1.7, make: { step: 0.0125, stray: 0.15 }, seed: 11 };
 
 export const LOOKS = {
   nettspend: {
@@ -193,22 +192,6 @@ export const LOOKS = {
       { name: 'Silver sleeves', hair: HONEY, top: { color: '#17161a', art: 'varsity', bulk: 0.012, sleeves: true, roughness: 0.42, sleeve: { color: '#83858c', roughness: 0.32, metalness: 0.85 }, trim: '#111114' }, pants: { kind: 'jeans', wash: 'black', slim: 0.74 }, shoes: { kind: 'sheepskin', color: 0x1a1a1d, wool: 0x2a2a2e, sole: 0x141416 } },
       { name: 'Blackout tee', hair: HONEY, watch: 'steel', top: { color: '#17171a', art: 'blackout' }, pants: { kind: 'jeans', wash: 'black', slim: 0.74 }, shoes: { kind: 'sheepskin', color: 0x1a1a1d, wool: 0x2a2a2e, sole: 0x141416 } },
       { name: 'Work shirt', hair: HONEY, watch: 'steel', top: { color: '#34383e', art: 'work', sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', wash: 'black', slim: 0.74 }, shoes: { kind: 'sheepskin', color: 0x1a1a1d, wool: 0x2a2a2e, sole: 0x141416 } },
-    ],
-  },
-  che: {
-    name: 'Che', gun: 'deadweight', skin: 0xc9a084, ears: true, facialHair: 'thin', handInk: { R: 'star', L: 'clef' }, slim: 0.03, narrow: 0.93,
-    face: {
-      smoothCheeks: true, soft: 0.8,
-      skull: nettFace.skull.map(([y, w, f, b]) => [y, w * (y < -0.05 ? 0.99 : 1), f, b]),
-      jaw: nettFace.jaw.map(([x, y]) => [x * 1.0, y + 0.0002]), profile: nettFace.profile, reach: nettFace.reach,
-      lips: xavFace.lips.map(([x, a, b, c]) => [x * 0.96, a, b, c - 0.02 * (1 - x / 2.5)]), nose: { width: 1.08, lift: 0.0008, round: 0.0014 },
-    },
-    iris: ['#35211a', '#301d15', '#180e0a'],
-    paint: { base: '#cca387', neck: '#c9a084', under: '204,134,102,0.6', shine: '246,216,190,0.5', lipTop: '#b0746a', lipLow: '#cf8a84', lipEnd: '182,120,102,0.8', lipEndLow: '198,138,122,0.7', brow: [30, 21, 17], browWidth: 1.25, eyeWidth: 0.98, eyeHeight: 0.88 },
-    fits: [
-      { name: 'Washed green', hair: LONGLOCS, chain: 'beads', top: { color: '#5c9150', art: 'cracked', sleeves: true }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0x2a2b2e, sole: 0x1b1b1e } },
-      { name: 'Black stage', hair: LONGLOCS, chain: 'curb', shades: {}, wristband: 0x101012, top: { color: '#141416', art: 'numb' }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0x2a2b2e, sole: 0x1b1b1e } },
-      { name: 'Purple cowboy', hair: LONGLOCS, top: { color: '#161518', art: 'work', sleeves: true, bulk: 0.012, leather: true, roughness: 0.4 }, pants: { kind: 'jeans', wash: 'purple', slim: 0.74 }, shoes: { kind: 'knee', color: 0x151417 } },
     ],
   },
 };
