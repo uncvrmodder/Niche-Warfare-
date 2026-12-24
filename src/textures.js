@@ -52,7 +52,13 @@ export function topTexture({ color, art }) {
   else smudge(g, 2048, 1024, 90, 150, art === 'chest' ? 'rgba(70,50,30,.13)' : 'rgba(0,0,0,.4)', art === 'chest' ? 'rgba(255,250,235,.16)' : 'rgba(95,95,100,.13)', 5);
   if (art === 'dots') dots(g, 2048, 1024, 128, 1024 / 9, 15, 13);
   g.save(); g.translate(1536, 330); g.scale(-1, 1); g.textAlign = 'center';
-  if (art === 'zip') {
+  if (art === 'stripes') {
+    g.strokeStyle='#e6dfdb'; g.lineWidth=5;
+    for (const s of [-1,1]) for (const d of [0,16]) {
+      g.beginPath(); g.moveTo(s*(198+d),-328);
+      g.quadraticCurveTo(s*344,-275+d,s*522,-206+d); g.stroke();
+    }
+  } else if (art === 'zip') {
     g.fillStyle = '#0f0e12'; g.fillRect(-14,-330,28,1024); g.fillRect(-355,-16,710,30);
     g.fillStyle = '#b8b6b4'; g.fillRect(-350,-6,700,9);
     for (let x=-350;x<=350;x+=6) g.fillRect(x,-9,3,15);
@@ -133,6 +139,10 @@ export function clothTexture({ color, art }) { // matching sleeves
   g.fillStyle = color; g.fillRect(0, 0, 512, 512);
   smudge(g, 512, 512, 40, 90, pale ? 'rgba(70,50,30,.13)' : 'rgba(0,0,0,.4)', pale ? 'rgba(255,250,235,.16)' : 'rgba(95,95,100,.13)', 6);
   if (art === 'dots') dots(g, 512, 512, 512 / 6, 512 / 10, 10, 6.5);
+  if (art === 'stripes') {
+    g.fillStyle='#e6dfdb';
+    for (const x of [118,134,374,390]) g.fillRect(x,0,5,512);
+  }
   if (art === 'piping') {
     g.fillStyle='#efebdc'; g.fillRect(122,0,9,512); g.fillRect(0,438,512,6);
   }
@@ -190,7 +200,33 @@ export function leatherTexture() { // scuffed white belt with punched holes
   return texture(c);
 }
 
-// Strands run along v; the last part of v frays into points.
+// Knit cap UVs wrap once, with the folded brim in the bottom third.
+export function knitTexture(color, emblem) {
+  const [c,g] = canvas(1024,512), r = rng(68);
+  g.fillStyle = '#' + color.toString(16).padStart(6,'0');
+  g.fillRect(0,0,1024,512);
+  for (let x=0; x<1024; x+=4) {
+    g.fillStyle='rgba(255,255,255,0.045)'; g.fillRect(x,0,1,512);
+    g.fillStyle='rgba(0,0,0,0.32)'; g.fillRect(x+2,0,1,512);
+  }
+  if (emblem) {
+    g.save(); g.translate(512,433);
+    g.font = 'bold 39px Georgia, serif';
+    g.textAlign='center'; g.fillStyle='#f0eee6';
+    g.fillText('OVERTONIGHT',0,12,212);
+    // Jagged white embroidery, drawn in pairs around the wordmark.
+    for (const s of [-1,1]) for (let i=0;i<24;i++) {
+      const x = (r()-0.5)*202, y = s*(8+r()*5);
+      g.beginPath(); g.moveTo(x-3,y); g.lineTo(x+r()*20-10,y+s*(5+r()*29));
+      g.lineTo(x+3,y); g.fill();
+    }
+    g.restore();
+  }
+  grain(g,1024,512,10);
+  return texture(c);
+}
+
+// The tips of each strand fray into points.
 export function hairTexture() {
   const [c, g] = canvas(256, 512), r = rng(31);
   g.fillStyle = 'rgb(205,205,205)'; g.fillRect(0, 0, 256, 512);
@@ -270,7 +306,11 @@ export function faceTexture(look) {
     blob(s * 1.88 * wide, -3.6 + up, 0.2, 0.6, '150,88,74,0.35');
     blob(s * 6.8, -6.5, 1.6, 4, '130,82,68,0.14', s * -0.25);
     g.save(); g.scale(s, 1); // one eye, x growing outward
-    if (look.piercings) {
+    g.save();
+    if (P.eyeWidth) {
+      g.translate(3.15*(1-P.eyeWidth),0.18);
+      g.scale(P.eyeWidth,P.eyeHeight);
+    } else if (look.piercings) {
       // Keep the inner and outer corners inside the eyeball.
       g.translate(0.68,0.18);
       g.scale(0.79,1.04);
@@ -284,10 +324,7 @@ export function faceTexture(look) {
     }
     g.strokeStyle = 'rgba(110,62,54,.6)'; g.lineWidth = 0.1; g.stroke(new Path2D('M1.95 .62 C2.6 .98 3.7 1.08 4.75 .5')); // lid fold
     g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(lid); g.globalCompositeOperation = 'source-over';
-    if (look.piercings) {
-      g.scale(1/0.79,1/1.04);
-      g.translate(-0.68,-0.18);
-    }
+    g.restore();
     blob(3.3, 1.98, 2.3, 0.5, '110,76,56,0.55');
     for (let i = 0; i < 420; i++) { // soft, low, nearly straight brow
       const t = r(), thick = 0.72 * P.browWidth * Math.sin(Math.min(1, t * 1.5 + 0.35) * 1.57) * (1 - t * 0.72), x = 1.35 + t * 3.9;

@@ -117,15 +117,17 @@ test('VR shots follow the tracked controller independently of the head', async t
   assert.ok(Math.abs(shot.end[2]-7)<0.001);
 });
 
-test('Lucy Bedroque outfit changes reach an existing peer', async t=>{
-  const connect = await arena(t);
-  const a = connect();
-  const spawn = await a.wait('spawn');
-  const b = connect();
-  await b.wait('spawn');
-  for (let fit=0; fit<4; fit++) {
-    a.send({...pose(spawn.x,spawn.z),who:'lucy',fit});
-    const state = await b.wait('state',m=>m.players[0].pose?.fit === fit);
-    assert.equal(state.players[0].pose.who,'lucy');
-  }
-});
+for (const [who,count] of [['lucy',4], ['overtonight',5]]) {
+  test(`All ${who} outfits reach an existing peer`, async t=>{
+    const connect = await arena(t);
+    const a = connect();
+    const spawn = await a.wait('spawn');
+    const b = connect();
+    await b.wait('spawn');
+    for (let fit=0; fit<count; fit++) {
+      a.send({...pose(spawn.x,spawn.z),who,fit});
+      const state = await b.wait('state',m=>m.players[0].pose?.fit === fit);
+      assert.equal(state.players[0].pose.who,who);
+    }
+  });
+}
