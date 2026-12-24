@@ -68,7 +68,7 @@ shelf(-16.1, 0, -4.6, 4.2, 0); shelf(-17.4, 0, -0.55, 4.8, 0);
 shelf(-20.45, 0, -2.6, 2.6, Math.PI / 2);
 crate(-13, 0, -5.2, 0.9); crate(-12.9, 0, 0.35, 0.8);
 // Locker room, with the mirror on its south-west wall
-for (const [x, z, n] of [[-17.8, 4.4, 5], [-17.8, 5.05, 5]]) prop('lockers', x, 0, z, { n, r: z > 4.7 ? Math.PI : 0 });
+for (const [x, z, n] of [[-17.8, 4.4, 5], [-17.8, 5.05, 5]]) prop('lockers', x, 0, z, { n, r: z > 4.7 ? 0 : Math.PI });
 add('paint', -17.8, 0, 4.725, 2.35, 1.95, 1.15, { hide: true, surf: 'metal' });
 prop('lockers', -20.72, 0, 6.9, { n: 8, r: Math.PI / 2 }); add('paint', -20.72, 0, 6.9, 0.52, 1.95, 3.7, { hide: true, surf: 'metal' });
 add('wood', -13.2, 0, 7.2, 0.42, 0.46, 2, { k: 'bench', surf: 'wood' });

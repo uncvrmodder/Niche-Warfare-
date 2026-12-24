@@ -1,7 +1,8 @@
 // Draws Depot 9: baked light, bumpy surfaces with moving highlights, signs, lamps, haze and the locker-room mirror.
 import * as THREE from 'three';
 import { build, lightUV, VOLUME } from './geometry.js';
-import { MIRROR, DECK } from './arena.js';
+import { MIRROR, DECK, solids } from './arena.js';
+import { boxes, groundAt } from './physics.js';
 import { PICS, PLACED, ON, ATLAS } from './decals.js';
 
 const media = (f) => new URL('./media/' + f, import.meta.url).href;
@@ -177,6 +178,22 @@ export async function createWorld(renderer, scene, { software = false } = {}) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new F(pos, 3)); geo.setAttribute('normal', new F(nor, 3)); geo.setAttribute('uv', new F(uv, 2)); geo.setAttribute('uv1', new F(uv1, 2)); geo.setAttribute('tint', new F(tint, 3)); geo.setIndex(idx); add(m, geo, true);
   }
   for (const m in g.shapes) { const s = g.shapes[m], geo = new THREE.BufferGeometry(); geo.setAttribute('position', new F(s.pos, 3)); geo.setAttribute('normal', new F(s.nor, 3)); geo.setAttribute('uv', new F(s.uv, 2)); geo.setAttribute('tint', new F(s.tint.map((c) => c ** 2.2), 3)); geo.setIndex(s.idx); add(m, geo, false); }
+
+  // ---- Dark seams where things meet the floor -----------------------------------------------------------
+  {
+    const pos = [], a = [], idx = [], out = 0.17;
+    boxes.forEach((b, at) => {
+      const S = solids[at]; if (!b.shoot || b.y1 - b.y0 < 0.12 || S.k === 'bench' || S.k === 'rail') return; const P = (x, z) => [b.x + x * b.c + z * b.s, b.z - x * b.s + z * b.c];
+      const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [P(i * b.hw, j * b.hd), P(i * (b.hw + out), j * (b.hd + out))]);
+      for (let k = 0; k < 4; k++) { // each side in short pieces, left out where the floor beside it is missing or lower
+        const [p0, q0] = ring[k], [p1, q1] = ring[(k + 1) % 4], n = Math.max(1, Math.ceil(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 0.8)), mix = (u, v, t) => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t];
+        for (let i = 0; i < n; i++) { const A = mix(p0, p1, i / n), B = mix(p0, p1, (i + 1) / n), C = mix(q0, q1, (i + 1) / n), D = mix(q0, q1, i / n), m = [(A[0] + B[0] + C[0] + D[0]) / 4, (A[1] + B[1] + C[1] + D[1]) / 4]; if ([m, C, D].some((q) => Math.abs(groundAt(q[0], q[1], b.y0 + 0.02) - b.y0) > 0.03)) continue; const o = pos.length / 3; for (const q of [A, B, C, D]) pos.push(q[0], b.y0 + 0.004, q[1]); a.push(1, 1, 0, 0); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+      }
+      if (S.hide && Math.abs(groundAt(b.x, b.z, b.y0 + 0.02) - b.y0) < 0.03) { const o = pos.length / 3; for (const [q] of ring) pos.push(q[0], b.y0 + 0.004, q[1]); a.push(1, 1, 1, 1); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); } // things a little smaller than the box around them
+    });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new F(pos, 3)); geo.setAttribute('a', new F(a, 1)); geo.setIndex(idx);
+    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: 'attribute float a; varying float k; void main() { k = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying float k; void main() { gl_FragColor = vec4(0., 0., 0., k * k * .62); }' })); m.renderOrder = 4; group.add(m);
+  }
 
   // ---- Signs, paint and graffiti ----------------------------------------------------------------------
   {

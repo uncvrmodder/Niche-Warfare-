@@ -50,10 +50,15 @@ export function build() {
     const ix = geo.index.array; for (let i = 0; i < ix.length; i++) b.idx.push(ix[i] + base);
   }
   const M4 = (x, y, z, r = 0, rx = 0, rz = 0) => new Matrix4().compose(V(x, y, z), new Quaternion().setFromEuler(new Euler(rx, r, rz, 'YXZ')), V(1, 1, 1));
+  // A cardboard box gets a strip of tape over the lid and a paper label on both ends.
+  function tape(root, w, h, d, X, Y, Z, r, k) {
+    const m = root.clone().multiply(M4(X, Y, Z, r)), bit = (a, b, c, x, y, z, t) => put('paint', new BoxGeometry(a, b, c), m.clone().multiply(M4(x, y, z)), t);
+    bit(0.055, h * 0.24, d + 0.004, 0, h * 0.88 + 0.002, 0, 0xa8854f); for (const s of [-1, 1]) { const x = s * (k < 0.5 ? 0.24 : -0.22) * w, lw = Math.min(0.15, w * 0.3); if (k < 0.85) { bit(lw, lw * 0.72, 0.003, x, h * 0.42, s * (d / 2 + 0.001), 0xe4dfd2); for (let i = 0; i < 3; i++) bit(lw * (0.75 - i * 0.18), 0.007, 0.004, x - s * lw * i * 0.09, h * 0.42 + lw * (0.2 - i * 0.18), s * (d / 2 + 0.0015), 0x2c2c2c); } }
+  }
   function at(x, y, z, r = 0) { // a little workshop with its own origin
     const root = M4(x, y, z, r), go = (m, geo, mat, t, k) => put(m, geo, root.clone().multiply(mat), t, k);
     return {
-      box: (m, w, h, d, X, Y, Z, t, o = {}) => { const g = new BoxGeometry(w, h, d); if (o.off) g.userData = { off: o.off }; go(m, g, M4(X, Y + (o.mid ? 0 : h / 2), Z, o.r, o.rx, o.rz), t, o.k); },
+      box: (m, w, h, d, X, Y, Z, t, o = {}) => { if (m === 'card' && h > 0.2) { const k = Math.abs(Math.sin(w * 91 + d * 47)); if (t === 0xffffff) t = [0xffffff, 0xe6dccb, 0xd2bfa4, 0xf4ead8][Math.floor(k * 4)]; tape(root, w, h, d, X, Y, Z, o.r ?? 0, k); } const g = new BoxGeometry(w, h, d); if (o.off) g.userData = { off: o.off }; go(m, g, M4(X, Y + (o.mid ? 0 : h / 2), Z, o.r, o.rx, o.rz), t, o.k); },
       cyl: (m, R, h, X, Y, Z, t, o = {}) => { const n = o.n ?? 14, g = new CylinderGeometry(o.top ?? R, R, h, n, 1, !!o.open); g.userData = { uv: [6.283 * R, h] }; go(m, g, M4(X, Y + (o.mid ? 0 : h / 2), Z, o.r, o.rx, o.rz), t, o.k); },
       ball: (m, R, X, Y, Z, t, o = {}) => go(m, new SphereGeometry(R, o.n ?? 12, o.v ?? 8), M4(X, Y, Z), t),
       ring: (m, R, w, X, Y, Z, t, o = {}) => go(m, new TorusGeometry(R, w, o.v ?? 6, o.n ?? 20), M4(X, Y, Z, o.r, o.rx, o.rz), t),
@@ -111,6 +116,7 @@ export function build() {
     },
   };
   for (const a of props) make[a.k]?.(at(a.x, a.y, a.z, a.k === 'stringer' ? 0 : a.r), a);
+  for (const s of solids) if (s.m === 'card') tape(M4(0, 0, 0), s.w, s.h, s.d, s.x, s.y, s.z, s.r, Math.abs(Math.sin(s.x * 9)));
   for (const s of solids) {
     const o = at(s.x, s.y, s.z, s.r);
     if (s.k === 'rail') { const ax = s.w > s.d, L = ax ? s.w : s.d, n = Math.max(1, Math.round(L / 1.4)); const P = (t, y) => (ax ? [t, y, 0] : [0, y, t]); for (const y of [0.55, 1.03]) o.tube('paint', 0.021, P(-L / 2, y), P(L / 2, y), s.tint); for (let i = 0; i <= n; i++) o.tube('paint', 0.021, P(-L / 2 + L * i / n, 0), P(-L / 2 + L * i / n, 1.03), s.tint, { n: 6 }); o.box('paint', ax ? L : 0.012, 0.1, ax ? 0.012 : L, 0, 0, 0, s.tint); }
