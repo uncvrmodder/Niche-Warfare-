@@ -45,7 +45,7 @@ The map
 - `src/geometry.js` turns the plan into shapes, `src/world.js` draws them with the baked light and the mirror, and `src/decals.js` places signs and graffiti.
 
 What you see and hear
-- `src/main.js` ties everything together: movement, VR, aiming, recoil and the screens. `src/ui.js` draws every menu and the match display, and `src/stage.js` lights the character on the front screen and takes everyone's portrait. `src/net.js` joins a match.
+- `src/main.js` ties everything together: movement, VR, aiming, recoil and the screens. `src/reload.js` moves the free hand and the gun parts during a reload. `src/ui.js` draws every menu and the match display, and `src/stage.js` lights the character on the front screen and takes everyone's portrait. `src/net.js` joins a match.
 - `src/people.js` moves other players and hands the fallen to `src/ragdoll.js`. `src/light.js` makes simple copies of characters for far away and for headsets.
 - `src/vfx.js` draws flashes, tracers, sparks, dust, shells and bullet holes. `src/sfx.js` plays the sounds with distance, walls and room echo.
 - `src/avatar.js`, `src/looks.js` and `src/textures.js` build the characters and wardrobe. `src/body.js` unpacks the body and garment meshes in `src/assets/`, `src/outfit.js` dresses a character in them, `src/fabric.js` holds the cloth and skin materials, and `src/shapes.js` the shared sweeps.
