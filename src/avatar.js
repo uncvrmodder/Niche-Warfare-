@@ -3,121 +3,36 @@ import * as THREE from 'three';
 import * as TX from './textures.js';
 import { createGun } from './gun.js';
 import { styledHair, accessories } from './lucy.js';
+import { JOINTS as J, GRIP, HAND_REST } from './body.js';
+import { dress, skinSet, METAL } from './outfit.js';
+import { V, X, Z, BACK, NAMES, frame, sample } from './shapes.js';
 import { LOOKS } from './looks.js';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 export const EYE_HEIGHT = 1.66;
 
-// Rest pose in metres. The character faces -Z, so its right side is +X.
-const ARM_DIR = (s) => V(s * Math.cos(0.9), -Math.sin(0.9), 0);
-const UPPER = 0.28, FORE = 0.255, THIGH = 0.42, SHIN = 0.41;
-const J = { hips: V(0, 0.95, 0), chest: V(0, 1.25, 0), neck: V(0, 1.48, 0.015), head: V(0, 1.56, 0) };
-for (const [k, s] of [['R', 1], ['L', -1]]) {
-  J['arm' + k] = V(s * 0.168, 1.42, 0.008);
-  J['fore' + k] = J['arm' + k].clone().addScaledVector(ARM_DIR(s), UPPER);
-  J['hand' + k] = J['fore' + k].clone().addScaledVector(ARM_DIR(s), FORE);
-  J['leg' + k] = V(s * 0.085, 0.92, 0);
-  J['shin' + k] = V(s * 0.085, 0.92 - THIGH, 0);
-  J['foot' + k] = V(s * 0.085, 0.92 - THIGH - SHIN, 0);
-}
-const NAMES = Object.keys(J), IDX = Object.fromEntries(NAMES.map((n, i) => [n, i]));
+// The character faces -Z, so its right side is +X. Joints come from the body mesh.
+const len = (a, b) => J[a].distanceTo(J[b]);
+const UPPER = len('armR', 'foreR'), FORE = len('foreR', 'handR'), THIGH = len('legR', 'shinR'), SHIN = len('shinR', 'footR');
+export const JOINTS = J, LIMBS = { UPPER, FORE, THIGH, SHIN };
+export const BONES = NAMES;
 
-// Rotation whose -Y runs along dir and whose +Z leans toward ref.
-function frame(dir, ref) {
-  const y = dir.clone().negate().normalize();
-  const x = y.clone().cross(ref).normalize();
-  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)));
-}
-const BACK = V(0, 0, 1);
-const ARM_BIND = { R: frame(ARM_DIR(1), BACK).invert(), L: frame(ARM_DIR(-1), BACK).invert() };
-const LEG_BIND = frame(V(0, -1, 0), BACK).invert();
 // Hands are modelled pointing down -Z, thumb up.
 const handFrame = (dir, up) => {
   const z = dir.clone().negate(), x = up.clone().cross(z).normalize();
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
 };
-const HAND_BIND = { R: handFrame(ARM_DIR(1), V(0, 0, -1)).invert(), L: handFrame(ARM_DIR(-1), V(0, 0, -1)).invert() };
-
-// Interpolates [t, a, b, ...] rows smoothly.
-function sample(keys, t) {
-  if (t <= keys[0][0]) return keys[0].slice(1);
-  for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) {
-    const a = keys[i - 1], b = keys[i], k = (t - a[0]) / (b[0] - a[0]);
-    const p = keys[i - 2] || a, n = keys[i + 1] || b;
-    return a.slice(1).map((_, j) => {
-      const [p0, p1, p2, p3] = [p[j + 1], a[j + 1], b[j + 1], n[j + 1]];
-      return p1 + 0.5 * k * (p2 - p0 + k * (2 * p0 - 5 * p1 + 4 * p2 - p3 + k * (3 * (p1 - p2) + p3 - p0)));
-    });
-  }
-  return keys.at(-1).slice(1);
+// Undo each bone's rest direction, so a pose can be given as plain directions.
+const ARM_BIND = {}, FORE_BIND = {}, HAND_BIND = {}, LEG_BIND = {}, SHIN_BIND = {};
+const bend = (a, b, c) => { const d = c.clone().sub(a).normalize(), e = b.clone().sub(a); return e.addScaledVector(d, -e.dot(d)).normalize(); }; // which way the joint points
+for (const k of ['R', 'L']) {
+  const a = J['arm' + k], f = J['fore' + k], h = J['hand' + k], out = bend(a, f, h), up = V(0, 1, 0).applyQuaternion(HAND_REST[k]);
+  ARM_BIND[k] = frame(f.clone().sub(a), out).invert(); FORE_BIND[k] = frame(h.clone().sub(f), out.clone().addScaledVector(up, -0.8)).invert(); HAND_BIND[k] = HAND_REST[k].clone().invert();
+  LEG_BIND[k] = frame(J['shin' + k].clone().sub(J['leg' + k]), BACK).invert(); SHIN_BIND[k] = frame(J['foot' + k].clone().sub(J['shin' + k]), BACK).invert();
 }
 
-// Skins a tube over n rings. ring(t) -> { c, rx, rz, x, z, w: [bone, weight, bone, weight] }
-function loft(ring, n, seg, uv = [1, 1], caps = [true, true], square = 2) {
-  const pos = [], uvs = [], si = [], sw = [], idx = [];
-  const push = (p, u, v, w) => {
-    pos.push(p.x, p.y, p.z); uvs.push(u, v);
-    si.push(IDX[w[0]], IDX[w[2] ?? w[0]], 0, 0); sw.push(w[1], w[3] ?? 0, 0, 0);
-  };
-  for (let i = 0; i <= n; i++) {
-    const r = ring(i / n);
-    for (let j = 0; j <= seg; j++) {
-      const a = (j / seg) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), e = 2 / square;
-      push(r.c.clone().addScaledVector(r.x, Math.sign(c) * Math.abs(c) ** e * r.rx)
-        .addScaledVector(r.z, Math.sign(s) * Math.abs(s) ** e * r.rz), (j / seg) * uv[0], (i / n) * uv[1], r.w);
-    }
-  }
-  const W = seg + 1;
-  for (let i = 0; i < n; i++) for (let j = 0; j < seg; j++) {
-    const a = i * W + j, b = a + W; idx.push(a, a + 1, b, b, a + 1, b + 1);
-  }
-  caps.forEach((on, k) => {
-    if (!on) return;
-    const r = ring(k), c = pos.length / 3; push(r.c, 0, k, r.w);
-    for (let j = 0; j < seg; j++) { const a = k * n * W + j; k ? idx.push(c, a, a + 1) : idx.push(c, a + 1, a); }
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
-  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-  // Rings must wind outward whichever way the tube runs.
-  const q = ring(0), d = ring(1).c.clone().sub(q.c);
-  if (q.x.clone().cross(q.z).dot(d) < 0) for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]];
-  g.setIndex(idx); g.computeVertexNormals();
-  const N = g.attributes.normal; // hide the seam
-  for (let i = 0; i <= n; i++) {
-    const a = i * W, b = a + seg, v = V().fromBufferAttribute(N, a).add(V().fromBufferAttribute(N, b)).normalize();
-    N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z);
-  }
-  return g;
-}
-
-const X = V(1, 0, 0), Z = V(0, 0, 1);
-const TORSO = [ // a loose tee: height, half width, half depth, z offset
-  [0.945, 0.17, 0.118, 0.002], [1.05, 0.165, 0.113, 0], [1.15, 0.166, 0.112, 0], [1.27, 0.176, 0.117, 0],
-  [1.35, 0.182, 0.113, 0.003], [1.415, 0.188, 0.097, 0.008], [1.455, 0.163, 0.077, 0.012], [1.488, 0.1, 0.064, 0.014], [1.512, 0.058, 0.06, 0.015]];
-
-function vertical(keys, y0, y1, weights, wrinkle = () => 0) {
-  return (t) => {
-    const y = lerp(y0, y1, t), [rx, rz, z = 0, x = 0] = sample(keys, y), k = wrinkle(y);
-    return { c: V(x, y, z), rx: rx + k, rz: rz + k, x: X, z: Z, w: weights(y) };
-  };
-}
-const torsoWeights = (y) => { const k = smoothstep(y, 1.0, 1.25); return ['hips', 1 - k, 'chest', k]; };
-
-function armRing(side, s, keys, from, to, wrinkle = () => 0) {
-  const dir = ARM_DIR(s), across = dir.clone().cross(BACK).normalize();
-  return (t) => {
-    const d = lerp(from, to, t), [r1, r2] = sample(keys, d), k = wrinkle(d);
-    let w;
-    if (d < 0.07) { const q = smoothstep(d, -0.07, 0.07); w = ['chest', 1 - q, 'arm' + side, q]; }
-    else if (d < 0.4) { const q = smoothstep(d, UPPER - 0.05, UPPER + 0.05); w = ['arm' + side, 1 - q, 'fore' + side, q]; }
-    else { const q = smoothstep(d, 0.47, 0.545); w = ['fore' + side, 1 - q, 'hand' + side, q]; }
-    return { c: J['arm' + side].clone().addScaledVector(dir, d), rx: r1 + k, rz: r2 + k, x: across, z: BACK, w };
-  };
-}
+// A left hand turned palm up under the barrel, fingers across it.
+const CRADLE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.25, -0.75, 1.2, 'YXZ'));
 
 // ---- Head ------------------------------------------------------------------------------------
 const bump = (x, y, cx, cy, sx, sy) => Math.exp(-(((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2));
@@ -341,95 +256,6 @@ function hairGeometry(style = 'long') {
   return g;
 }
 
-// ---- Hands and accessories --------------------------------------------------------------------
-function handGroup(s, mat, gripping, ink) {
-  const g = new THREE.Group();
-  const add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  const bone = (a, b, r) => {
-    const m = add(new THREE.CapsuleGeometry(r, a.distanceTo(b), 4, 10), 0, 0, 0);
-    m.position.copy(a).add(b).multiplyScalar(0.5);
-    m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
-  };
-  const chain = (r, ...p) => { for (let i = 1; i < p.length; i++) bone(p[i - 1], p[i], r * (1 - 0.07 * i)); };
-  // The hand's origin is the wrist; the palm sits on the outside, and fingers wrap toward the other side.
-  const o = s * 0.022, palm = add(new THREE.SphereGeometry(1, 20, 16), o, -0.004, -0.048);
-  palm.scale.set(0.0165, 0.041, 0.052);
-  add(new THREE.SphereGeometry(1, 16, 12), s * 0.008, 0, -0.006).scale.set(0.0195, 0.0255, 0.042);
-  for (let i = 0; i < 4; i++) {
-    const y = 0.026 - i * 0.0195, r = 0.0092 - (i === 3 ? 0.0014 : 0);
-    if (gripping && i === 0) chain(r, V(o, y + 0.004, -0.082), V(o, y + 0.006, -0.118), V(s * 0.012, y + 0.003, -0.132), V(-s * 0.002, y, -0.128));
-    else if (gripping) chain(r, V(o, y, -0.078), V(s * 0.019, y, -0.109), V(-s * 0.012, y, -0.114), V(-s * 0.021, y, -0.088));
-    else { const k = 1 - Math.abs(i - 1) * 0.08; chain(r, V(o, y, -0.085), V(s * 0.017, y, -0.085 - 0.036 * k), V(s * 0.003, y - 0.002, -0.085 - 0.06 * k), V(-s * 0.013, y - 0.003, -0.085 - 0.068 * k)); }
-  }
-  if (ink) { // tattoo on the back of the hand, a hair above the skin
-    const m = add(palm.geometry, o, -0.004, -0.048); m.material = ink; m.castShadow = false; m.scale.copy(palm.scale).multiplyScalar(1.012);
-  }
-  if (gripping) chain(0.0108, V(s * 0.012, 0.018, -0.03), V(-s * 0.012, 0.036, -0.056), V(-s * 0.02, 0.036, -0.094));
-  else chain(0.0108, V(s * 0.012, 0.018, -0.03), V(-s * 0.01, 0.042, -0.055), V(-s * 0.014, 0.05, -0.085));
-  return g;
-}
-
-function beltBuckle(leather, metal) { // sits on the hips, facing -Z
-  const g = new THREE.Group();
-  const add = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); };
-  add(0.078, 0.047, 0.007, 0, 0, -0.005, metal);
-  add(0.066, 0.036, 0.003, 0, 0, -0.0095, metal);
-  add(0.012, 0.045, 0.009, -0.055, 0, -0.001, leather);
-  return g;
-}
-
-function chainGeometry() { // lies on the collar and dips at the front
-  const pts = [];
-  for (let i = 0; i < 40; i++) {
-    const a = (i / 40) * Math.PI * 2, f = Math.max(0, -Math.sin(a)); // f: 1 at the front
-    pts.push(V(Math.cos(a) * 0.056, 1.532 - f ** 1.5 * 0.019, 0.017 + Math.sin(a) * (0.056 + f ** 2 * 0.007)));
-  }
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.0012, 6, true);
-}
-
-// A flat band swept along a path that wraps the body; it bulges away from the spine.
-function band(points, closed, size, weights, n = 60, seg = 12) {
-  const curve = new THREE.CatmullRomCurve3(points, closed);
-  return loft((t) => {
-    const u = closed ? t % 1 : t, c = curve.getPoint(u), T = curve.getTangent(u), out = V(c.x, 0, c.z - 0.01).normalize();
-    const x = out.clone().cross(T).normalize(), [w, d] = size(u);
-    return { c, rx: w, rz: d, x, z: T.clone().cross(x), w: weights(c.y) };
-  }, n, seg, [1, 4], closed ? [false, false] : [true, true], 2.4);
-}
-function onTorso(x, y, front, off = 0) { // a point on the shirt
-  const [rx, rz, z] = sample(TORSO, y), k = Math.max(0, 1 - Math.abs(x / rx) ** 2.25) ** (1 / 2.25);
-  return V(x, y, z + (front ? -1 : 1) * (rz * k + off));
-}
-const chestOnly = () => ['chest', 1];
-
-function sweaterGeometries() { // worn over the right shoulder and tied across the front
-  const g = [], size = (a, b, d) => (t) => [lerp(a, b, t), d];
-  g.push(band([onTorso(-0.02, 1.255, 1, 0.016), onTorso(0.05, 1.345, 1, 0.014), onTorso(0.1, 1.42, 1, 0.016), V(0.128, 1.462, 0), onTorso(0.12, 1.41, 0, 0.02), onTorso(0.1, 1.33, 0, 0.02)], false, size(0.03, 0.05, 0.014), torsoWeights));
-  g.push(band([onTorso(-0.01, 1.255, 1, 0.018), onTorso(-0.08, 1.185, 1, 0.018), onTorso(-0.142, 1.13, 1, 0.024), V(-0.192, 1.11, 0.005), onTorso(-0.14, 1.12, 0, 0.026), onTorso(-0.08, 1.15, 0, 0.024), onTorso(0, 1.21, 0, 0.022), onTorso(0.075, 1.28, 0, 0.02)], false, size(0.032, 0.05, 0.015), torsoWeights));
-  g.push(band([onTorso(0.02, 1.27, 1, 0.026), onTorso(0.055, 1.2, 1, 0.024), onTorso(0.09, 1.11, 1, 0.018), onTorso(0.115, 1.045, 1, 0.014)], false, (t) => [0.027 + 0.008 * Math.sin(t * 5), 0.012], torsoWeights)); // hanging sleeve
-  g.push(band([onTorso(0.025, 1.285, 1, 0.03), onTorso(-0.005, 1.255, 1, 0.036), onTorso(-0.035, 1.23, 1, 0.028)], false, (t) => [0.02 + 0.016 * Math.sin(t * Math.PI), 0.016], torsoWeights, 20)); // the knot
-  g.push(band([onTorso(0.105, 1.4, 0, 0.022), onTorso(0.075, 1.25, 0, 0.034), onTorso(0.055, 1.1, 0, 0.036), onTorso(0.05, 0.99, 0, 0.036)], false, (t) => [lerp(0.05, 0.095, smoothstep(t, 0, 0.6)), 0.016 + 0.004 * Math.sin(t * 9)], torsoWeights)); // body of the sweater down the back
-  return g;
-}
-function hoodGeometries() { // hood lying down the back, with a crossed front
-  const ring = [], n = 14;
-  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 - Math.PI / 2, back = (1 + Math.sin(a)) / 2; ring.push(V(Math.cos(a) * lerp(0.066, 0.088, back), lerp(1.462, 1.505, back ** 0.6), 0.012 + Math.sin(a) * lerp(0.076, 0.092, back))); }
-  const hood = band(ring, true, (t) => { const b = (1 - Math.cos(t * Math.PI * 2)) / 2; return [lerp(0.02, 0.05, b), lerp(0.013, 0.034, b)]; }, chestOnly, 64, 14);
-  const cord = [-1, 1].map((s) => band([onTorso(s * 0.028, 1.445, 1, 0.014), onTorso(s * 0.034, 1.38, 1, 0.008), onTorso(s * 0.032, 1.31, 1, 0.006)], false, () => [0.0028, 0.0028], torsoWeights, 16, 6));
-  return { hood, cord };
-}
-function necklaceGeometry(drop, r) {
-  const pts = []; for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, f = Math.max(0, -Math.sin(a)) ** 1.6; pts.push(i && f > 0.02 ? onTorso(Math.cos(a) * 0.07, 1.485 - f * drop, 1, 0.004) : V(Math.cos(a) * 0.07, 1.492, 0.018 + Math.sin(a) * 0.07)); }
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, r, 6, true);
-}
-function sneakerGeometries(k, s) {
-  const x = J['foot' + k].x, w = ['foot' + k, 1], up = V(0, 1, 0);
-  const tube = (keys, z0, z1, sq) => loft((t) => { const z = lerp(z0, z1, t), [a, b, y] = sample(keys, z); return { c: V(x, y, z), rx: a, rz: b, x: X, z: up, w }; }, 28, 24, [1, 1], [true, true], sq);
-  const upper = tube([[-0.198, 0.026, 0.02, 0.042], [-0.18, 0.044, 0.03, 0.05], [-0.12, 0.05, 0.036, 0.058], [-0.06, 0.047, 0.048, 0.07], [0, 0.043, 0.06, 0.082], [0.045, 0.041, 0.056, 0.084], [0.07, 0.03, 0.042, 0.078]], -0.198, 0.07, 2.5);
-  const sole = tube([[-0.206, 0.024, 0.012, 0.018], [-0.185, 0.047, 0.016, 0.018], [-0.12, 0.053, 0.017, 0.018], [-0.04, 0.046, 0.018, 0.019], [0.04, 0.046, 0.019, 0.02], [0.076, 0.032, 0.016, 0.02]], -0.206, 0.076, 4);
-  return [upper, sole];
-}
-
 // ---- Curly hair, hats and ears -------------------------------------------------------------------
 // Curls grow from a dark inner volume, an ellipsoid around the skull.
 const AFRO = { c: V(0, 0.045, 0.012), side: 0.112, up: 0.094, down: 0.122, front: 0.119, back: 0.112 };
@@ -541,16 +367,6 @@ function earGeometry(s) { // shell-shaped, with a rolled rim and a hollow
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
-function bootGeometries(k, s) {
-  const x = J['foot' + k].x, w = ['foot' + k, 1], up = V(0, 1, 0);
-  const keys = [[-0.205, 0.024, 0.016, 0.022], [-0.19, 0.036, 0.024, 0.027], [-0.13, 0.044, 0.032, 0.034], [-0.06, 0.04, 0.045, 0.05], [0, 0.038, 0.058, 0.07], [0.045, 0.036, 0.055, 0.072], [0.062, 0.022, 0.035, 0.07]];
-  const foot = loft((t) => { const z = lerp(-0.205, 0.062, t), [a, b, y] = sample(keys, z); return { c: V(x, y + 0.004, z), rx: a, rz: b, x: X, z: up, w }; }, 28, 24, [1, 1], [true, true], 2.5);
-  const shaft = loft(vertical([[0.07, 0.044, 0.052, 0.012, x], [0.14, 0.042, 0.047, 0.006, x], [0.23, 0.048, 0.052, 0, x]], 0.07, 0.23,
-    (y) => { const q = smoothstep(y, 0.08, 0.17); return ['foot' + k, 1 - q, 'shin' + k, q]; }), 10, 24);
-  const heel = loft((t) => ({ c: V(x, lerp(0.001, 0.05, t), 0.036), rx: 0.034, rz: 0.028, x: X, z: Z, w }), 1, 20, [1, 1], [true, true], 4);
-  return [foot, shaft, heel];
-}
-
 // ---- Avatar ------------------------------------------------------------------------------------
 const heads = {}, bodies = {}, std = (o) => new THREE.MeshStandardMaterial(o);
 function headAssets(id) {
@@ -558,9 +374,7 @@ function headAssets(id) {
   const look = LOOKS[id]; F = look.face;
   return heads[id] = {
     head: headGeometry(), cap: headGeometry(true), eye: eyeGeometry(), iris: TX.eyeTexture(look.iris), face: TX.faceTexture(look),
-    skin: std({ color: look.skin, roughness: 0.6 }), ink: look.tattoos ? std({ map: TX.handInkTexture(), transparent: true, depthWrite: false, roughness: 0.6 }) : null,
-    neck: std({ map: TX.neckTexture(look), roughness: 0.6 }),
-    arms: { R: std({ map: TX.armTexture('R', look), roughness: 0.6 }), L: std({ map: TX.armTexture('L', look), roughness: 0.6 }) },
+    ink: look.tattoos ? std({ map: TX.handInkTexture(), transparent: true, depthWrite: false, roughness: 0.6 }) : null, ...skinSet(look),
   };
 }
 const hairCache = {};
@@ -578,94 +392,10 @@ function hair(kind) {
 
 function assets(id, fitIndex) {
   const key = id + fitIndex; if (bodies[key]) return bodies[key];
-  const look = LOOKS[id], fit = look.fits[fitIndex], H = headAssets(id), body = [], add = (geo, mat) => body.push([geo, mat]);
-  const metal = std({ color: 0xc9ccd0, metalness: 0.95, roughness: 0.25 }), gold = std({ color: 0xd9b878, metalness: 0.9, roughness: 0.3 }), plate = std({ color: 0x4a463e, metalness: 0.7, roughness: 0.55 });
-  const roughness = fit.top.roughness ?? 0.92;
-  const top = std({ map: TX.topTexture(fit.top), roughness }), cloth = std({ map: TX.clothTexture(fit.top), roughness });
-  const sweats = fit.pants.kind === 'sweats', legs = std(sweats ? { map: TX.fleeceTexture(), roughness: 1 } : { map: TX.denimTexture(), color: fit.pants.tint ?? 0xffffff, roughness: 0.95 });
-  const leather = std({ map: TX.leatherTexture(), roughness: 0.55 });
-  const folds = (y) => (0.0026 * Math.sin(y * 88) + 0.0016 * Math.sin(y * 47 + 1)) * (1 - smoothstep(y, 0.99, 1.17));
-  const bulk = fit.top.bulk ?? 0; // thicker fabric stands further off the body
-  const collar = fit.top.crew ? 1.4885 : 1.512;
-  add(loft(vertical(TORSO, 0.945, collar, torsoWeights, (y) => folds(y) + bulk * (1 - smoothstep(y, 1.4, 1.49))), 56, 48, [1, (collar - 0.945) / 0.567], [true, false], 2.25), top);
-  if (fit.top.crew) { // bare collarbones inside a ribbed crew neck
-    add(loft(vertical(TORSO, 1.44, 1.512, () => ['chest', 1], () => -0.004), 10, 48, [1, 1], [false, false], 2.25), H.skin);
-    const rib = []; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; rib.push(V(Math.cos(a) * 0.098, 1.489, 0.014 + Math.sin(a) * 0.064)); }
-    add(band(rib, true, () => [0.0095, 0.0032], () => ['chest', 1], 48, 10), cloth);
-  }
-  if (fit.belt) add(loft(vertical([[0.897, 0.169, 0.119], [0.94, 0.167, 0.116]], 0.897, 0.94, () => ['hips', 1]), 2, 48, [1, 1], [false, false], 2.25), leather);
-  if (sweats) {
-    add(loft(vertical([[0.925, 0.164, 0.115], [0.965, 0.164, 0.115]], 0.925, 0.965, () => ['hips', 1]), 2, 48, [1, 1], [false, false], 2.25), std({ map: TX.boxerTexture(), roughness: 0.8 }));
-    add(loft(vertical([[0.892, 0.176, 0.126], [0.91, 0.18, 0.13], [0.932, 0.174, 0.124]], 0.892, 0.932, () => ['hips', 1], (y) => 0), 6, 48, [3, 0.1], [false, false], 2.25), legs);
-    const cord = std({ color: 0x15161a, roughness: 0.9 }), at = (x, y) => V(x, y, -0.136 - 0.002 * Math.cos(x * 60));
-    for (const s of [-1, 1]) { add(band([at(0, 0.91), at(s * 0.022, 0.925), at(s * 0.034, 0.908), at(s * 0.016, 0.9), at(0, 0.909)], false, () => [0.0045, 0.003], () => ['hips', 1], 24, 6), cord); add(band([at(0, 0.91), at(s * 0.01, 0.885), at(s * 0.017, 0.862)], false, () => [0.0045, 0.003], () => ['hips', 1], 12, 6), cord); }
-  }
-  add(loft(vertical(sweats ? [[0.74, 0.09, 0.07], [0.79, 0.16, 0.115], [0.85, 0.18, 0.13], [0.92, 0.177, 0.127]] : [[0.77, 0.08, 0.055], [0.8, 0.142, 0.098], [0.85, 0.166, 0.118], [0.95, 0.162, 0.112]], sweats ? 0.74 : 0.77, sweats ? 0.92 : 0.95, () => ['hips', 1]), 12, 40, [2, 0.22], [true, true], 2.25), legs);
-  add(loft(vertical([[1.44, 0.054, 0.056, 0.018], [1.52, 0.05, 0.053, 0.018], [1.6, 0.051, 0.055, 0.016]], 1.44, 1.6,
-    (y) => { const q = smoothstep(y, 1.47, 1.57); return y < 1.46 ? ['chest', 1] : ['neck', 1 - q, 'head', q]; }), 12, 28), H.neck);
-  for (const [k, s] of [['R', 1], ['L', -1]]) {
-    const arm = [[0, 0.046, 0.05], [0.1, 0.044, 0.049], [0.2, 0.039, 0.043], [0.28, 0.036, 0.037], [0.34, 0.036, 0.039], [0.44, 0.029, 0.031], [0.52, 0.022, 0.027], [0.55, 0.02, 0.026]];
-    add(loft(armRing(k, s, arm, 0.04, 0.55), 36, 24, [1, -1]), H.arms[k]);
-    if (fit.wristband && k === 'L') {
-      const band = [[0.48,0.032,0.035],[0.499,0.031,0.034]];
-      add(loft(armRing(k,s,band,0.48,0.499),4,32), std({color:0x16161a,roughness:0.55}));
-    }
-    if (fit.cuffs) {
-      const ivory = std({color:0xefe2ca, roughness:0.38});
-      for (const d of [0.485,0.498]) {
-        const cuff = [[d,0.032,0.034],[d+0.009,0.032,0.034]];
-        add(loft(armRing(k,s,cuff,d,d+0.009),3,24),d===0.485 ? ivory : metal);
-      }
-    }
-    const short = [[-0.05, 0.012, 0.02], [-0.025, 0.038, 0.047], [0.01, 0.052, 0.061], [0.06, 0.059, 0.064], [0.13, 0.062, 0.067], [0.225, 0.065, 0.071]];
-    if (!fit.top.sleeves) add(loft(armRing(k, s, short, -0.05, 0.225, (d) => 0.0022 * Math.sin(d * 85 + s)), 26, 28, [1, 0.8], [true, true]), cloth);
-    else { // long sleeves: a fitted jersey, or a heavy hoodie bunched above a ribbed cuff
-      const b = bulk ? 1 : 0, long = [[-0.05, 0.012, 0.02], [-0.025, 0.038, 0.047], [0.01, 0.052, 0.061], [0.08, 0.053 + b * 0.008, 0.059 + b * 0.008], [0.2, 0.045 + b * 0.016, 0.05 + b * 0.016], [0.28, 0.042 + b * 0.017, 0.044 + b * 0.017], [0.4, 0.036 + b * 0.019, 0.038 + b * 0.019], [0.475, 0.031 + b * 0.017, 0.034 + b * 0.016], [0.5, 0.028 + b * 0.004, 0.032 + b * 0.003], [0.54, 0.026 + b * 0.003, 0.03 + b * 0.002]];
-      add(loft(armRing(k, s, long, -0.05, 0.54, (d) => (0.0012 + b * 0.0016) * Math.sin(d * 90 + s) * smoothstep(d, 0, 0.1) * (1 - smoothstep(d, 0.46, 0.5))), 60, 28, [1, 0.95], [true, true]), cloth);
-    }
-    const x = s * 0.085;
-    // Baggy, straight jeans that break over the shoe; sweats are wider still and pool on the floor.
-    const leg = sweats ? [[0.012, 0.118, 0.135, -0.03, x * 1.35], [0.07, 0.122, 0.138, -0.02, x * 1.35], [0.2, 0.108, 0.118, 0, x * 1.25], [0.45, 0.1, 0.108, 0, x * 1.15], [0.7, 0.097, 0.112, 0, x * 1.04], [0.86, 0.09, 0.122, 0.002, x * 0.98]]
-      : [[0.045, 0.082, 0.098, -0.008, x * 1.1], [0.12, 0.08, 0.094, 0, x * 1.1], [0.3, 0.076, 0.086, 0.004, x * 1.08], [0.5, 0.078, 0.086, -0.004, x * 1.05], [0.7, 0.082, 0.097, 0, x], [0.86, 0.084, 0.112, 0.002, x * 0.96]];
-    const w = (y) => { if (y > 0.7) { const q = smoothstep(y, 0.8, 0.94); return ['leg' + k, 1 - q, 'hips', q]; } const q = smoothstep(y, 0.44, 0.56); return ['shin' + k, 1 - q, 'leg' + k, q]; };
-    const stack = (y) => (0.0065 * Math.sin(y * 74 + s) + 0.003 * Math.sin(y * 131)) * (1 - smoothstep(y, 0.12, 0.34)) + 0.0022 * Math.sin(y * 38 + s);
-    add(loft(vertical(leg, leg[0][0], 0.86, w, stack), 70, 32, [1, 1], [true, true]), legs);
-    if (fit.shoes === 'boots') { const boot = std({ map: TX.snakeTexture(), roughness: 0.45 }); for (const g of bootGeometries(k, s)) add(g, boot); }
-    else { const [upper, sole] = sneakerGeometries(k, s); add(upper, std({ color: fit.shoes, roughness: 0.6 })); add(sole, std({ color: 0xe4e1da, roughness: 0.7 })); }
-  }
-  if (fit.drape) {
-    const knit = std({map:TX.clothTexture({color:'#c9c1b8',art:'chest'}),roughness:1});
-    for (const s of [-1,1]) {
-      const path = [onTorso(s*0.138,1.01,1,0.025),onTorso(s*0.127,1.24,1,0.026),
-        onTorso(s*0.112,1.408,1,0.023),V(s*0.111,1.456,0),onTorso(s*0.117,1.41,0,0.024),
-        onTorso(s*0.12,1.25,0,0.024),onTorso(s*0.124,1.04,0,0.025)];
-      add(band(path,false,t=>[0.05-0.025*Math.sin(t*Math.PI)**10,0.021+0.002*Math.sin(t*69)],torsoWeights),knit);
-    }
-  }
-  if (fit.top.art === 'zip') {
-    add(loft(vertical([[1.47,0.085,0.076,0.013],[1.53,0.071,0.065,0.014]],1.47,1.53,chestOnly),6,44,[1,0.2]),cloth);
-    const zip = [0.956,1.12,1.27,1.36,1.415,1.47,1.52].map(y=>onTorso(0,y,true,0.013));
-    add(band(zip,false,()=>[0.003,0.002],torsoWeights),metal);
-  }
-  if (fit.sweater) { const m = std({ map: TX.clothTexture({ color: fit.sweater, art: 'chest' }), roughness: 0.95 }); for (const g of sweaterGeometries()) add(g, m); }
-  if (fit.hood) { const { hood, cord } = hoodGeometries(); add(hood, cloth); for (const g of cord) add(g, std({ color: 0x101114, roughness: 0.9 })); }
-  const chain = fit.chain === 'gold' ? [[chainGeometry(), gold]] : fit.chain === 'silver' ? [[necklaceGeometry(0.045, 0.0022), metal], [necklaceGeometry(0.105, 0.0014), metal]] : [];
-  if (fit.chain === 'fine' || fit.chain === 'pearls') {
-    chain.push([necklaceGeometry(0.126,0.0018),metal]);
-    if (fit.chain === 'pearls') {
-      chain.push([necklaceGeometry(0.084,0.003),plate]);
-      const pearl = std({color:0xfce5c6,roughness:0.27});
-      for (let i=-8; i<=8; i++) {
-        const x = 0.0075*i, y = 1.485-0.084*(1-(x/0.07)**2)**0.8;
-        const p = onTorso(x,y,1,0.008);
-        chain.push([new THREE.SphereGeometry(0.0047,10,8).translate(...p.toArray()),i%3 ? pearl : metal]);
-      }
-    }
-  }
-  if (fit.chain === 'tags') chain.push([necklaceGeometry(0.145, 0.0025), metal]);
-  if (fit.chain === 'collar') chain.push([necklaceGeometry(0.062,0.0016), metal]);
+  const look = LOOKS[id], fit = look.fits[fitIndex], H = headAssets(id);
+  const { body, chain } = dress(look, fit, H);
   const knit = fit.hat && fit.hair !== 'beanie' ? TX.knitTexture(fit.hat,fit.emblem) : null;
-  return bodies[key] = { ...H, knit, body, chain, leather, metal, gold, plate, hair: hair(fit.hair), look, fit };
+  return bodies[key] = { ...H, knit, body, chain, metal: METAL.silver, hair: hair(fit.hair), look, fit };
 }
 
 export class Avatar {
@@ -719,27 +449,9 @@ export class Avatar {
     if (look.piercings) accessories(put, fit, surface);
     if (look.lipStud || fit.lipStud) put(new THREE.SphereGeometry(fit.lipStud ? 0.0017 : 0.0011, 12, 8), a.metal.clone(), ...surface(-0.0137,-0.0736).toArray());
     for (const [geo, mat] of a.chain) { const m = new THREE.Mesh(geo, mat); m.position.copy(J.chest).negate(); this.bones.chest.add(m); }
-    if (fit.chain === 'tags') {
-      const tag = new THREE.Shape();
-      tag.moveTo(-0.014,-0.016); tag.lineTo(-0.014,0.016);
-      tag.absarc(0,0.016,0.014,Math.PI,0,true);
-      tag.lineTo(0.014,-0.016); tag.absarc(0,-0.016,0.014,0,Math.PI,true);
-      const geo = new THREE.ExtrudeGeometry(tag,{ depth:0.002, bevelThickness:0.001, bevelSize:0.001, bevelSegments:2 });
-      for (const s of [-1,1]) {
-        const pendant = new THREE.Mesh(geo,s===1 ? a.metal : a.plate);
-        pendant.position.copy(onTorso(s*0.009,1.319,1,0.011+s*0.003)).sub(J.chest);
-        pendant.rotation.z = s*0.35;
-        this.bones.chest.add(pendant);
-      }
-    }
-    if (fit.chain === 'silver') { // cross pendant
-      const p = onTorso(0, 1.375, 1, 0.007).sub(J.chest); for (const [w, h] of [[0.005, 0.042], [0.03, 0.005]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.004), a.metal); m.position.copy(p); if (w > h) m.position.y += 0.006; this.bones.chest.add(m); }
-    }
-    if (fit.belt) { const buckle = beltBuckle(a.leather, a.plate); buckle.position.set(0, 0.918 - J.hips.y, -0.119); this.bones.hips.add(buckle); }
-
     this.hands = {};
-    for (const [k, s] of [['R', 1], ['L', -1]]) { this.hands[k] = handGroup(s, a.skin, k === 'R', k === 'R' ? a.ink : null); this.group.add(this.hands[k]); }
-    this.gun = createGun(); this.gun.group.position.set(0, 0, -0.088); this.hands.R.add(this.gun.group);
+    for (const [k, s] of [['R', 1], ['L', -1]]) { this.hands[k] = new THREE.Group(); this.hands[k].userData.grip = V(s * GRIP.x, GRIP.y, GRIP.z); this.group.add(this.hands[k]); }
+    this.gun = createGun(look.gun); this.gun.group.position.copy(this.hands.R.userData.grip); this.hands.R.add(this.gun.group);
 
     this.yaw = null; this.phase = 0; this.stride = 0; this.velocity = V(); this.last = V();
   }
@@ -795,24 +507,29 @@ export class Avatar {
     for (const [k, s] of [['R', 1], ['L', -1]]) {
       const ph = this.phase + (s > 0 ? 0 : Math.PI), lift = Math.max(0, Math.cos(ph)) * this.stride;
       const hip = hips.clone().add(J['leg' + k].clone().sub(J.hips).applyQuaternion(hipQ));
-      const foot = hips.clone().setY(0).add(local(s * 0.105, 0, drop * -0.12 + (s > 0 ? 0.03 : -0.03)))
+      const foot = hips.clone().setY(0).add(local(s * 0.145, 0, drop * -0.12 - 0.011 + (s > 0 ? 0.03 : -0.03)))
         .addScaledVector(dir, Math.sin(ph) * 0.27 * this.stride);
       foot.y = J.footR.y + lift * 0.13;
       const toe = local(s * 0.35, 0, -1).normalize(), L = this.limb(hip, foot, THIGH, SHIN, toe);
       const back = L.out.clone().negate();
-      this.setBone('leg' + k, hip, frame(L.mid.clone().sub(hip), back).multiply(LEG_BIND));
-      this.setBone('shin' + k, L.mid, frame(foot.clone().sub(L.mid), back).multiply(LEG_BIND));
+      this.setBone('leg' + k, hip, frame(L.mid.clone().sub(hip), back).multiply(LEG_BIND[k]));
+      this.setBone('shin' + k, L.mid, frame(foot.clone().sub(L.mid), back).multiply(SHIN_BIND[k]));
       this.setBone('foot' + k, foot, yawQ.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-lift * 0.45, -s * 0.16, 0, 'YXZ'))));
     }
 
+    if (this.gun.group.parent !== this.hands.R) { this.hands.R.add(this.gun.group); this.gun.group.position.copy(this.hands.R.userData.grip); this.gun.group.quaternion.identity(); this.gun.group.scale.setScalar(1); }
+    const { support } = this.gun.spec;
+    if (support && hands.R && !hands.L) { // the free hand holds up a long gun
+      const hq = hands.R.q; hands = { R: hands.R, L: { p: V(...support).applyQuaternion(hq).multiplyScalar(scale).add(hands.R.p), q: hq.clone().multiply(CRADLE) } };
+    }
     for (const [k, s] of [['R', 1], ['L', -1]]) {
       const shoulder = spine(J['arm' + k]);
       let wrist, hq;
       if (hands[k]) {
-        hq = hands[k].q.clone(); wrist = hands[k].p.clone().divideScalar(scale).add(V(0, 0, 0.088).applyQuaternion(hq));
+        hq = hands[k].q.clone(); wrist = hands[k].p.clone().divideScalar(scale).sub(this.hands[k].userData.grip.clone().applyQuaternion(hq));
       } else { // hang at the side, swinging with the walk
         const swing = Math.sin(this.phase + (s > 0 ? Math.PI : 0)) * 0.35 * this.stride;
-        const d = local(s * 0.16, -1, -0.12 - swing).normalize();
+        const d = local(s * 0.21, -1, -0.1 - swing).normalize();
         wrist = shoulder.clone().addScaledVector(d, 0.52); hq = handFrame(d, local(0, 0, -1));
       }
       const reach = wrist.clone().sub(shoulder), far = reach.length() - (UPPER + FORE);
@@ -820,10 +537,35 @@ export class Avatar {
       const A = this.limb(shoulder, wrist, UPPER, FORE, local(s * 0.45, -1, 0.35));
       const roll = A.out.clone().addScaledVector(V(0, 1, 0).applyQuaternion(hq), -0.8);
       this.setBone('arm' + k, shoulder, frame(A.mid.clone().sub(shoulder), A.out).multiply(ARM_BIND[k]));
-      this.setBone('fore' + k, A.mid, frame(wrist.clone().sub(A.mid), roll).multiply(ARM_BIND[k]));
+      this.setBone('fore' + k, A.mid, frame(wrist.clone().sub(A.mid), roll).multiply(FORE_BIND[k]));
       this.setBone('hand' + k, wrist, hq.clone().multiply(HAND_BIND[k]));
       this.hands[k].position.copy(wrist); this.hands[k].quaternion.copy(hq);
     }
     this.gun.update(kick, pull);
+  }
+
+  // Where every joint is now, in the world: the start of a fall.
+  joints() { this.group.updateMatrixWorld(true); return Object.fromEntries(NAMES.map((n) => [n, this.bones[n].getWorldPosition(V())])); }
+
+  // Poses the body from loose joints (world space), for a ragdoll. The next pose() puts everything back.
+  // dropGun lets go of the gun, leaves it beside the avatar and returns it.
+  poseJoints(points, { facing = null, dropGun = false } = {}) {
+    this.group.updateMatrixWorld(true);
+    const p = Object.fromEntries(NAMES.map((n) => [n, this.group.worldToLocal(points[n].clone())])), Q = {};
+    const back = (r, l, up) => { const b = p[r].clone().sub(p[l]).cross(up); if (b.lengthSq() < 1e-8) b.copy(facing ?? Z).multiplyScalar(facing ? -1 : 1); return b.normalize(); };
+    const up = p.neck.clone().sub(p.chest), waist = p.chest.clone().sub(p.hips), chestBack = back('armR', 'armL', up), hipBack = back('legR', 'legL', waist);
+    const turn = (a, b, ref) => frame(p[a].clone().sub(p[b]), ref).multiply(frame(J[a].clone().sub(J[b]), BACK).invert());
+    Q.chest = turn('chest', 'neck', chestBack); Q.hips = turn('hips', 'chest', hipBack); Q.head = turn('neck', 'head', chestBack); Q.neck = Q.chest.clone().slerp(Q.head, 0.5);
+    for (const k of ['R', 'L']) for (const [a, b, c, root, out, bind] of [['arm', 'fore', 'hand', 'chest', bend(J['arm' + k], J['fore' + k], J['hand' + k]), ARM_BIND[k]], ['leg', 'shin', 'foot', 'hips', BACK, LEG_BIND[k]]]) {
+      const [A, B, C] = [p[a + k], p[b + k], p[c + k]], d = C.clone().sub(A).normalize(), e = B.clone().sub(A), ref = out.clone().applyQuaternion(Q[root]);
+      e.addScaledVector(d, -e.dot(d)); if (a === 'leg') e.negate(); ref.multiplyScalar(0.03).add(e).normalize();
+      Q[a + k] = frame(B.clone().sub(A), ref).multiply(bind);
+      const now = C.clone().sub(B).normalize(), rest = J[c + k].clone().sub(J[b + k]).normalize().applyQuaternion(Q[a + k]);
+      Q[c + k] = Q[b + k] = new THREE.Quaternion().setFromUnitVectors(rest, now).multiply(Q[a + k]);
+    }
+    for (const n of NAMES) this.setBone(n, p[n], Q[n]);
+    for (const k of ['R', 'L']) { this.hands[k].position.copy(p['hand' + k]); this.hands[k].quaternion.copy(Q['hand' + k]).multiply(HAND_REST[k]); }
+    this.group.updateMatrixWorld(true);
+    if (dropGun && this.group.parent) { this.group.parent.attach(this.gun.group); return this.gun.group; }
   }
 }

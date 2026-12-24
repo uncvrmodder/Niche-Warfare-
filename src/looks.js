@@ -31,23 +31,23 @@ const xavFace = {
 
 export const LOOKS = {
   nettspend: {
-    name: 'Nettspend', face: nettFace, skin: 0xdcb9a4, tattoos: true, lipStud: true, freckles: true, ears: false,
+    name: 'Nettspend', gun: 'goldie', face: nettFace, skin: 0xdcb9a4, tattoos: true, lipStud: true, freckles: true, ears: false,
     iris: ['#8a9490', '#8ea0a4', '#4a5a60'],
     paint: { base: '#dfbca8', neck: '#dcb9a4', under: '255,196,170,0.95', shine: '255,236,224,0.6', lipTop: '#bd837e', lipLow: '#da8d92', lipEnd: '196,146,128,0.8', lipEndLow: '214,160,144,0.7', brow: [112, 84, 66], browWidth: 1 },
     fits: [{ name: 'Early life crisis', hair: 'long', top: { color: '#212124', art: 'crisis' }, pants: { kind: 'jeans' }, belt: true, shoes: 'boots', chain: 'gold' }],
   },
   xavier: {
-    name: 'xaviersobased', face: xavFace, skin: 0xc79a7e, tattoos: false, lipStud: false, freckles: false, ears: true, facialHair: true,
+    name: 'xaviersobased', gun: 'pump', face: xavFace, skin: 0xc79a7e, tattoos: false, lipStud: false, freckles: false, ears: true, facialHair: true,
     iris: ['#3a2417', '#35211a', '#1d120d'],
     paint: { base: '#ca9d82', neck: '#c79a7e', under: '226,158,126,0.95', shine: '240,206,180,0.5', lipTop: '#a86f66', lipLow: '#c47f7a', lipEnd: '178,122,100,0.8', lipEndLow: '192,134,114,0.7', brow: [48, 35, 28], browWidth: 1.08 },
     fits: [
       { name: 'Tied sweater', hair: 'afro', top: { color: '#c8b698', art: 'chest', crew: true }, pants: { kind: 'jeans', tint: 0x98a0bd }, sweater: '#b01226', shoes: 0xe9e6df },
-      { name: 'Grey sweats', hair: 'afro', top: { color: '#17181d', sleeves: true, crew: true }, pants: { kind: 'sweats' }, shoes: 0x55585c, chain: 'silver' },
+      { name: 'Grey sweats', hair: 'afro', top: { color: '#17181d', sleeves: true, crew: true }, pants: { kind: 'sweats', low: true }, shoes: { color: 0x3d4046, stripe: 0xd9dbde }, chain: 'silver' },
       { name: 'Polka hoodie', hair: 'beanie', hat: 0x121315, top: { color: '#111114', art: 'dots', sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', tint: 0x7c7f8c }, hood: true, shoes: 0xe9e6df },
     ],
   },
   vesper: {
-    name: 'Vesper', skin: 0x88513a, ears: true, shades: true,
+    name: 'Vesper', gun: 'stitch', skin: 0x88513a, ears: true, shades: true,
     face: {
       skull: nettFace.skull.map(([y,w,f,b]) => [y, w * (y < -0.045 ? 0.96 : 1.02), f, b]),
       jaw: nettFace.jaw.map(([x,y]) => [x * 0.96, y + 0.002]),
@@ -64,7 +64,7 @@ export const LOOKS = {
     ],
   },
   lucy: {
-    name: 'Lucy Bedroque', skin: 0x704837, ears: true, facialHair: true, piercings: true,
+    name: 'Lucy Bedroque', gun: 'wheel', skin: 0x704837, ears: true, facialHair: true, piercings: true,
     face: {
       skull: [
         [-0.108,0.059,0.082,0.059], [-0.08,0.063,0.084,0.069], [-0.06,0.065,0.086,0.079],
@@ -93,7 +93,7 @@ export const LOOKS = {
     ],
   },
   overtonight: {
-    name: 'Over Tonight', skin: 0xdab2a6,
+    name: 'Over Tonight', gun: 'nightshift', skin: 0xdab2a6,
     face: {
       smoothCheeks: true,
       skull: [[-0.108,0.056,0.083,0.06],[-0.083,0.058,0.084,0.066],[-0.06,0.061,0.085,0.078],
