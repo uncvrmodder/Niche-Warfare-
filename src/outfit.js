@@ -89,7 +89,7 @@ function bootGeometries(k) {
 }
 const knee = (y) => 0.02 * smoothstep(y, 0.16, 0.5) * (1 - smoothstep(y, 0.6, 0.86)); // the standing leg is straighter than the one the cloth was draped on
 // Trousers sit inside a shirt that hangs over them.
-const inside = (geo, key, y0) => once(key, () => { const g = geo.clone(), p = g.attributes.position = geo.attributes.position.clone(); for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 - 0.13 * smoothstep(y, y0, y0 + 0.09); p.setX(i, p.getX(i) * k); p.setZ(i, 0.035 + (p.getZ(i) - 0.035) * k + knee(y)); } return g; });
+const inside = (geo, key, y0) => once(key, () => { const g = geo.clone(), p = g.attributes.position = geo.attributes.position.clone(); for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 - (key.startsWith('sweats') ? 0.21 : 0.13) * smoothstep(y, y0, y0 + 0.09); p.setX(i, p.getX(i) * k); p.setZ(i, 0.035 + (p.getZ(i) - 0.035) * k + knee(y)); } return g; });
 // Collarbones and nape from the body, tucked in under the collar's seam and cut off where the cloth hides them.
 const throat = (cut) => once('throat' + cut, () => {
   const g = mesh('base', 'neck').clone(), p = g.attributes.position = g.attributes.position.clone(), N = g.attributes.normal, I = g.index.array, c = mesh('base', 'collar_' + cut).attributes, rim = [], at = (x, z) => Math.atan2(z - 0.03, x);
