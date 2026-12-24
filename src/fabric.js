@@ -47,15 +47,21 @@ export function cloth(options, { kind = 'jersey', repeat = [50, 30], depth = 0.5
   return m;
 }
 
+// Rooms light people from above: brows, chins, folds and the undersides of arms fall into shade instead of glowing evenly.
+THREE.ShaderChunk.lights_fragment_end = `#if defined( RE_IndirectDiffuse )
+{ float up = inverseTransformDirection( geometryNormal, viewMatrix ).y; irradiance *= mix( .34, .9, smoothstep( -1., 1., up ) ); }
+#endif
+` + THREE.ShaderChunk.lights_fragment_end;
+
 // Light wraps a little past the edge of the shadow, and more so in red, the way it does through real skin.
 const flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); flat.needsUpdate = true;
-export function skin(options, { strength = 1, pores = [44, 60] } = {}) {
+export function skin(options, { strength = 1, pores = [44, 60], tone = 0.72 } = {}) {
   const m = std({ roughness: 0.56, normalMap: flat, ...options });
   m.onBeforeCompile = (s) => {
-    s.uniforms.weave = { value: weave('skin') }; s.uniforms.poreSet = { value: new THREE.Vector2(...pores) };
+    s.uniforms.weave = { value: weave('skin') }; s.uniforms.tone = { value: tone }; s.uniforms.poreSet = { value: new THREE.Vector2(...pores) };
     s.uniforms.bleed = { value: new THREE.Vector3(0.34, 0.1, 0.05).multiplyScalar(strength) };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D weave; uniform vec2 poreSet;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nvec3 pore = texture2D(weave, vMapUv * poreSet).xyz; roughnessFactor *= .82 + .36 * pore.z; diffuseColor.rgb *= .93 + .14 * pore.z;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D weave; uniform vec2 poreSet; uniform float tone;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nvec3 pore = texture2D(weave, vMapUv * poreSet).xyz; roughnessFactor *= .82 + .36 * pore.z; diffuseColor.rgb = diffuseColor.rgb * vec3(1., .965, .94) * tone * (.93 + .14 * pore.z);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + tbn * vec3((pore.xy * 2. - 1.) * .22, 0.));')
       .replace('#include <lights_physical_pars_fragment>', `uniform vec3 bleed;\n${THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * diffuseBRDF', 'reflectedLight.directDiffuse += saturate((dot(geometryNormal, directLight.direction) + bleed) / ((1. + bleed) * (1. + bleed))) * directLight.color * diffuseBRDF')}`);
   };

@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import * as TX from './textures.js';
 import { createGun } from './gun.js';
 import { styledHair, accessories } from './lucy.js';
-import { HINGES, JOINTS as J, GRIP, HAND_REST } from './body.js';
+import { hold } from './hands.js';
+import { HINGES, JOINTS as J, HAND_REST } from './body.js';
 import { dress, skinSet, METAL } from './outfit.js';
 import { skin } from './fabric.js';
 import { haircut, hairMaterial, underlay, underMaterial, headband } from './hair.js';
@@ -33,8 +34,8 @@ for (const k of ['R', 'L']) {
   LEG_BIND[k] = frame(J['shin' + k].clone().sub(J['leg' + k]), BACK).invert(); SHIN_BIND[k] = frame(J['foot' + k].clone().sub(J['shin' + k]), BACK).invert();
 }
 
-// A left hand turned palm up under the barrel, fingers across it.
-const CRADLE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.25, -0.75, 1.2, 'YXZ'));
+// Where a VR controller sits in a hand that holds nothing: the middle of the palm.
+const PALM = { R: V(-0.026, 0.004, -0.078), L: V(0.026, 0.004, -0.078) };
 
 // ---- Head ------------------------------------------------------------------------------------
 const bump = (x, y, cx, cy, sx, sy) => Math.exp(-(((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2));
@@ -413,7 +414,7 @@ export class Avatar {
     for (const [geo, mat] of a.body) {
       const m = new THREE.SkinnedMesh(geo, mat);
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
-      this.group.add(m); m.bind(skeleton);
+      this.group.add(m); m.bind(skeleton); if (geo.morphAttributes.position) { if (this.palms) this.palms.L = m; else this.palms = { R: m }; } // the right hand comes first
     }
     const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: 0.5 }); // eye openings are cut by alpha
     const long = fit.hair === 'long', capMat = std({ color: long ? 0xa89f8c : 0x15100d, roughness: 0.9 });
@@ -459,11 +460,15 @@ export class Avatar {
     if (look.lipStud || fit.lipStud) put(new THREE.SphereGeometry(fit.lipStud ? 0.0017 : 0.0011, 12, 8), a.metal.clone(), ...surface(-0.0137,-0.0736).toArray());
     for (const [geo, mat] of a.chain) { const m = new THREE.Mesh(geo, mat); m.position.copy(J.chest).negate(); this.bones.chest.add(m); }
     this.hands = {};
-    for (const [k, s] of [['R', 1], ['L', -1]]) { this.hands[k] = new THREE.Group(); this.hands[k].userData.grip = V(s * GRIP.x, GRIP.y, GRIP.z); this.group.add(this.hands[k]); }
-    this.gun = createGun(look.gun); this.gun.group.position.copy(this.hands.R.userData.grip); this.hands.R.add(this.gun.group);
+    for (const k of ['R', 'L']) { this.hands[k] = new THREE.Group(); this.group.add(this.hands[k]); }
+    this.gun = createGun(look.gun); this.grip = hold(look.gun); this.takeGun(); this.finger = 0; this.under = 0; this.squeeze = 0;
 
     this.yaw = null; this.phase = 0; this.stride = 0; this.velocity = V(); this.last = V();
   }
+
+  // Puts the gun in the right hand, the way that hand was fitted to it.
+  takeGun() { const g = this.gun.group, back = this.grip.R.q.clone().invert(); this.hands.R.add(g); g.position.copy(this.grip.R.p).negate().applyQuaternion(back); g.quaternion.copy(back); g.scale.setScalar(1); }
+  curl(k, ...w) { const m = this.palms?.[k]?.morphTargetInfluences; if (m) w.forEach((x, i) => { m[i] = x; }); }
 
   // In first person the head still casts a shadow but is not drawn.
   setHeadVisible(on) { for (const m of this.headMats) { m.colorWrite = on; m.depthWrite = on; } }
@@ -527,16 +532,20 @@ export class Avatar {
       this.setBone('foot' + k, foot, yawQ.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-lift * 0.45, -s * 0.16, 0, 'YXZ'))));
     }
 
-    if (this.gun.group.parent !== this.hands.R) { this.hands.R.add(this.gun.group); this.gun.group.position.copy(this.hands.R.userData.grip); this.gun.group.quaternion.identity(); this.gun.group.scale.setScalar(1); }
-    const { support } = this.gun.spec;
-    if (support && hands.R && !hands.L) { // the free hand holds up a long gun
-      const hq = hands.R.q; hands = { R: hands.R, L: { p: V(...support).applyQuaternion(hq).multiplyScalar(scale).add(hands.R.p), q: hq.clone().multiply(CRADLE) } };
-    }
+    if (this.gun.group.parent !== this.hands.R) this.takeGun();
+    // The free hand holds up a long gun, and lets go when it is taken away to reload or the player moves it off.
+    const { support } = this.gun.spec, spot = support && hands.R ? V(...support).applyQuaternion(hands.R.q).multiplyScalar(scale).add(hands.R.p) : null;
+    if (spot && !hands.L) hands = { R: hands.R, L: { p: spot, q: hands.R.q } };
+    const ease = (now, want, rate) => now + (want - now) * (1 - Math.exp(-dt * rate));
+    this.under = ease(this.under, spot && hands.L.p.distanceTo(spot) < 0.05 * scale ? 1 : 0, 16); this.squeeze = ease(this.squeeze, hands.L?.squeeze ?? 0, 22);
+    this.alert = pull > 0.02 || kick > 0.02 ? 0.9 : (this.alert ?? 0) - dt; this.finger = ease(this.finger, this.alert > 0 ? 1 : 0, this.alert > 0 ? 40 : 7);
+    const pulled = Math.min(1, Math.max(pull, kick)); this.curl('R', this.finger * (1 - pulled), this.finger * pulled, 0); this.curl('L', this.under, this.squeeze * (1 - this.under));
     for (const [k, s] of [['R', 1], ['L', -1]]) {
       const shoulder = spine(J['arm' + k]);
       let wrist, hq;
       if (hands[k]) {
-        hq = hands[k].q.clone(); wrist = hands[k].p.clone().divideScalar(scale).sub(this.hands[k].userData.grip.clone().applyQuaternion(hq));
+        const gq = hands[k].q, at = hands[k].p.clone().divideScalar(scale), open = { p: PALM[k].clone().negate(), q: new THREE.Quaternion() }, held = k === 'R' ? this.grip.R : this.grip.S, w = k === 'R' ? 1 : this.under;
+        if (held) { open.p.lerp(held.p, w); open.q.slerp(held.q, w); } hq = gq.clone().multiply(open.q); wrist = open.p.applyQuaternion(gq).add(at);
       } else { // hang at the side, swinging with the walk
         const swing = Math.sin(this.phase + (s > 0 ? Math.PI : 0)) * 0.35 * this.stride;
         const d = local(s * 0.21, -1, -0.1 - swing).normalize();
@@ -576,6 +585,6 @@ export class Avatar {
     for (const n of NAMES) this.setBone(n, p[n], Q[n]);
     for (const k of ['R', 'L']) { this.hands[k].position.copy(p['hand' + k]); this.hands[k].quaternion.copy(Q['hand' + k]).multiply(HAND_REST[k]); }
     this.group.updateMatrixWorld(true);
-    if (dropGun && this.group.parent) { this.group.parent.attach(this.gun.group); return this.gun.group; }
+    if (dropGun) { this.curl('R', 0, 0, 1); this.curl('L', 0, 0); } if (dropGun && this.group.parent) { this.group.parent.attach(this.gun.group); return this.gun.group; }
   }
 }
