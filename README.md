@@ -24,6 +24,7 @@ For WebXR on a headset, use an HTTPS address.
 | Scores | Hold left X | Hold Tab | In the menu |
 | Menu | Left Y | Esc or P | Top left button |
 | Third person | | V | |
+| Random character, in the menu | | R | Random button |
 
 ## Render
 
@@ -44,7 +45,7 @@ The map
 - `src/geometry.js` turns the plan into shapes, `src/world.js` draws them with the baked light and the mirror, and `src/decals.js` places signs and graffiti.
 
 What you see and hear
-- `src/main.js` ties everything together: movement, VR, aiming, recoil and the screens. `src/ui.js` draws every menu and the match display. `src/net.js` joins a match.
+- `src/main.js` ties everything together: movement, VR, aiming, recoil and the screens. `src/ui.js` draws every menu and the match display, and `src/stage.js` lights the character on the front screen and takes everyone's portrait. `src/net.js` joins a match.
 - `src/people.js` moves other players and hands the fallen to `src/ragdoll.js`. `src/light.js` makes simple copies of characters for far away and for headsets.
 - `src/vfx.js` draws flashes, tracers, sparks, dust, shells and bullet holes. `src/sfx.js` plays the sounds with distance, walls and room echo.
 - `src/avatar.js`, `src/looks.js` and `src/textures.js` build the characters and wardrobe. `src/body.js` unpacks the body and garment meshes in `src/assets/`, `src/outfit.js` dresses a character in them, `src/fabric.js` holds the cloth and skin materials, and `src/shapes.js` the shared sweeps.
@@ -64,4 +65,4 @@ After changing the map in `src/arena.js`, bake again:
 
 The body, hands and hand skin detail in `src/assets/` are derived from the [MakeHuman](http://www.makehumancommunity.org) base mesh, targets and skins by Data Collection AB, Joel Palmius and Jonas Hauquier, released under CC0. The clothes are original, cut and draped over that body.
 
-The depot's surfaces, signs, light and all sounds were made in code for this game, with no recordings or stock pictures. Lettering is [Big Shoulders Stencil](https://github.com/xotypeco/big_shoulders) and [Barlow Condensed](https://github.com/jpt/barlow), both under the SIL Open Font License 1.1.
+The depot's surfaces, signs, light and all sounds were made in code for this game, with no recordings or stock pictures. Lettering is [Big Shoulders Stencil](https://github.com/xotypeco/big_shoulders), [Saira](https://github.com/Omnibus-Type/Saira) and, on the signs, [Barlow Condensed](https://github.com/jpt/barlow), all under the SIL Open Font License 1.1.
