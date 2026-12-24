@@ -1,11 +1,12 @@
 // Compact pistol. Points down -Z with the grip at the origin, so it drops straight into a hand.
 import * as THREE from 'three';
+import { GUNS } from './guns.js';
 
 export const MUZZLE = new THREE.Vector3(0, 0.062, -0.165);
 
 export const LASER = new THREE.Vector3(0, 0.016, -0.145);
 
-export function createGun() {
+export function createGun(id = 'goldie') {
   const gun = new THREE.Group(), slide = new THREE.Group();
   const steel = new THREE.MeshStandardMaterial({ color: 0x2c2e31, metalness: 0.85, roughness: 0.36 });
   const gold = new THREE.MeshStandardMaterial({ color: 0xc9973f, metalness: 0.95, roughness: 0.28 });
@@ -37,7 +38,7 @@ export function createGun() {
   const trigger = box(0.006, 0.022, 0.005, gold, 0, 0.022, -0.04);
 
   return {
-    group: gun,
+    group: gun, spec: GUNS[id],
     // kick: 1 right after a shot, fading to 0. pull: 0..1 trigger travel.
     update(kick, pull) { slide.position.z = kick * 0.032; trigger.rotation.x = -pull * 0.4; },
   };

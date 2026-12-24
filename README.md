@@ -38,5 +38,11 @@ Run `npm test` for local multiplayer tests.
 - `src/arena.js` shares crate dimensions and arena settings with the server.
 - `src/online.js` sends poses, smooths remote movement and updates the HUD.
 - `src/avatar.js`, `src/looks.js` and `src/textures.js` build the characters and wardrobe.
+- `src/body.js` unpacks the body and garment meshes in `src/assets/`, `src/outfit.js` dresses a character in them, `src/fabric.js` holds the cloth and skin materials, and `src/shapes.js` the shared sweeps.
+- `src/guns.js` lists every weapon's numbers.
 - `src/gun.js` and `src/main.js` handle the pistol, arena, movement and input.
 - `vendor/` contains Three.js r188 (MIT).
+
+## Credits
+
+The body, hands and hand skin detail in `src/assets/` are derived from the [MakeHuman](http://www.makehumancommunity.org) base mesh, targets and skins by Data Collection AB, Joel Palmius and Jonas Hauquier, released under CC0. The clothes are original, cut and draped over that body.
