@@ -5,6 +5,8 @@ import { createGun } from './gun.js';
 import { styledHair, accessories } from './lucy.js';
 import { JOINTS as J, GRIP, HAND_REST } from './body.js';
 import { dress, skinSet, METAL } from './outfit.js';
+import { skin } from './fabric.js';
+import { haircut, hairMaterial } from './hair.js';
 import { V, X, Z, BACK, NAMES, frame, sample } from './shapes.js';
 import { LOOKS } from './looks.js';
 
@@ -378,7 +380,8 @@ function headAssets(id) {
   };
 }
 const hairCache = {};
-function hair(kind) {
+function hair(kind, hat) {
+  if (kind.cut) { const key = JSON.stringify(kind) + !!hat; return hairCache[key] ??= { cut: kind, geo: haircut(kind.cut, { ...kind, hat: !!hat }), shell: hat ? beanieGeometry() : null }; }
   if (hairCache[kind]) return hairCache[kind];
   if (['locs','crop','platinum'].includes(kind)) return hairCache[kind] = styledHair(kind);
   if (kind === 'twists') return hairCache[kind] = { geo: twists(), shell: afroShell() };
@@ -386,7 +389,7 @@ function hair(kind) {
     const shell = ['long','shag'].includes(kind) ? null : beanieGeometry();
     return hairCache[kind] = { geo: hairGeometry(kind), map: TX.hairTexture(), shell };
   }
-  const hat = kind === 'beanie';
+  hat = kind === 'beanie';
   return hairCache[kind] = { geo: curlGeometry(hat), shell: hat ? beanieGeometry() : afroShell() };
 }
 
@@ -395,7 +398,7 @@ function assets(id, fitIndex) {
   const look = LOOKS[id], fit = look.fits[fitIndex], H = headAssets(id);
   const { body, chain } = dress(look, fit, H);
   const knit = fit.hat && fit.hair !== 'beanie' ? TX.knitTexture(fit.hat,fit.emblem) : null;
-  return bodies[key] = { ...H, knit, body, chain, metal: METAL.silver, hair: hair(fit.hair), look, fit };
+  return bodies[key] = { ...H, knit, body, chain, metal: METAL.silver, hair: hair(fit.hair, fit.hat), look, fit };
 }
 
 export class Avatar {
@@ -411,16 +414,16 @@ export class Avatar {
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
       this.group.add(m); m.bind(skeleton);
     }
-    const skinMat = new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }); // eye openings are cut by alpha
+    const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: 0.5 }); // eye openings are cut by alpha
     const long = fit.hair === 'long', capMat = std({ color: long ? 0xa89f8c : 0x15100d, roughness: 0.9 });
-    const hairMat = a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
+    const hairMat = a.hair.cut ? hairMaterial(a.hair.cut.cut === 'cloud' ? 'curl' : 'lock', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
       : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); // no shine: it turned dark curls grey
     const eyeMat = std({ map: a.iris, roughness: 0.12 });
     // Slightly larger than life, scaled about the eyes so the view still lines up.
     const skullGroup = new THREE.Group(), k = 1.12; skullGroup.scale.setScalar(k); skullGroup.position.set(0, 0.1 * (1 - k), -0.088 * (1 - k)); this.bones.head.add(skullGroup);
     this.headMats = [skinMat, capMat, hairMat, eyeMat];
     const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
-    put(a.head, skinMat); if (long || fit.hair === 'shag') put(a.cap, capMat); put(a.hair.geo, hairMat).castShadow = !!a.hair.map; // no received shadows: hair this close to skin only makes streaks
+    put(a.head, skinMat); if (a.hair.cut) capMat.color.set(a.hair.cut.root); if (long || fit.hair === 'shag' || a.hair.cut) put(a.cap, capMat); put(a.hair.geo, hairMat).castShadow = !!a.hair.map || !!a.hair.cut; // no received shadows: hair this close to skin only makes streaks
     for (const s of [1, -1]) { const m = put(a.eye, eyeMat, s * EYE.x, EYE.y + HEAD_MID, EYE.z); m.rotation.y = Math.PI; m.castShadow = false; }
     if (a.hair.shell) {
       const mat = std({ color: fit.hat ?? 0x0d0a08, roughness: 1, side: THREE.DoubleSide });
@@ -510,7 +513,8 @@ export class Avatar {
       const foot = hips.clone().setY(0).add(local(s * 0.145, 0, drop * -0.12 - 0.011 + (s > 0 ? 0.03 : -0.03)))
         .addScaledVector(dir, Math.sin(ph) * 0.27 * this.stride);
       foot.y = J.footR.y + lift * 0.13;
-      const toe = local(s * 0.35, 0, -1).normalize(), L = this.limb(hip, foot, THIGH, SHIN, toe);
+      const gap = hip.distanceTo(foot) * 1.0006 / (THIGH + SHIN), fit = gap > 0.985 && gap < 1 ? gap : 1; // stand on a straight leg, not a hair short of one
+      const toe = local(s * 0.12, 0, -1).normalize(), L = this.limb(hip, foot, THIGH * fit, SHIN * fit, toe);
       const back = L.out.clone().negate();
       this.setBone('leg' + k, hip, frame(L.mid.clone().sub(hip), back).multiply(LEG_BIND[k]));
       this.setBone('shin' + k, L.mid, frame(foot.clone().sub(L.mid), back).multiply(SHIN_BIND[k]));

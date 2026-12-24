@@ -11,7 +11,8 @@ For WebXR on a headset, use an HTTPS address.
 - Each player starts with 100 HP. Four hits earn a KO. Respawning grants a 1.8 second shield that drops when you fire. Scores last until you leave.
 - Uncheck **Online** for solo practice. If the connection drops or the room is full, return to the menu and join again.
 - Choose a character and fit before joining, or switch while playing. Switch between **Close-up** and **Full body** in the menu to preview the face or the whole outfit.
-- **Over Tonight** has five fits — After Hours, Low Knit, Double Stripe, Rooftop and Blackout.
+- **Over Tonight** has six fits: After Hours, Rooftop, Alley, Low Knit, Double Stripe and Blackout.
+- **xaviersobased** has six fits: Cover tee, Halftone, Blue hood, Tied sweater, Grey sweats and Polka hoodie.
 - **Lucy Bedroque** has four fits — Cross zip, Cassette, Platinum and Pearl.
 
 | Action | VR | Desktop |
@@ -38,7 +39,7 @@ Run `npm test` for local multiplayer tests.
 - `src/arena.js` shares crate dimensions and arena settings with the server.
 - `src/online.js` sends poses, smooths remote movement and updates the HUD.
 - `src/avatar.js`, `src/looks.js` and `src/textures.js` build the characters and wardrobe.
-- `src/body.js` unpacks the body and garment meshes in `src/assets/`, `src/outfit.js` dresses a character in them, `src/fabric.js` holds the cloth and skin materials, and `src/shapes.js` the shared sweeps.
+- `src/body.js` unpacks the body and garment meshes in `src/assets/`, `src/outfit.js` dresses a character in them, `src/fabric.js` holds the cloth and skin materials, `src/hair.js` the haircuts, and `src/shapes.js` the shared sweeps.
 - `src/guns.js` lists every weapon's numbers.
 - `src/gun.js` and `src/main.js` handle the pistol, arena, movement and input.
 - `vendor/` contains Three.js r188 (MIT).

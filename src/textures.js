@@ -62,6 +62,8 @@ export function topTexture({ color, art }, cut = 'tee', stretch = 1) {
   const H = TOP_H, [c, g] = canvas(2048, H), pale = heavy(color) > 120, base = H * (1 - HEM[cut]);
   g.fillStyle = color; g.fillRect(0, 0, 2048, H);
   smudge(g, 2048, H, 70, 210, pale ? 'rgba(70,52,40,.07)' : 'rgba(0,0,0,.2)', pale ? 'rgba(255,252,242,.1)' : 'rgba(110,110,118,.07)', 5);
+  if (art === 'heather') heather(g, 2048, H);
+  if (art === 'halftone') halftone(g, 2048, H, 1);
   if (art === 'dots') dots(g, 2048, H, 128, H / 11, 14, 14 / stretch * 0.98);
   g.save(); g.translate(1536, 330); g.scale(-stretch, 1); g.textAlign = 'center';
   if (art === 'stripes') {
@@ -77,6 +79,12 @@ export function topTexture({ color, art }, cut = 'tee', stretch = 1) {
     for (let y=-330;y<H-330;y+=7) g.fillRect(-7,y,14,5);
     g.fillStyle = '#eeeae7'; g.fillRect(-9,-13,18,62);
     g.fillStyle = '#514e4a'; g.fillRect(-5,29,10,10);
+  } else if (art === 'halftone') {
+    g.fillStyle = 'rgba(12,12,16,.85)'; g.fillRect(-30, -330, 7, H); g.fillRect(24, -330, 7, H); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(-22, -330, 45, H);
+    for (const q of [-1, 1]) { g.strokeStyle = 'rgba(12,12,16,.8)'; g.lineWidth = 7; g.beginPath(); g.moveTo(q * 150, 470); g.lineTo(q * 330, 250); g.stroke(); }
+  } else if (art === 'track') { // a zipped front, bright tape on the zips
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(-16, -330, 32, H); g.fillStyle = '#e0532c'; g.fillRect(-12, -330, 7, H); g.fillRect(5, -330, 7, H); g.fillStyle = '#b9bdc2'; for (let y = -330; y < H - 330; y += 8) g.fillRect(-4, y, 8, 4);
+    for (const q of [-1, 1]) { g.strokeStyle = '#e0532c'; g.lineWidth = 8; g.beginPath(); g.moveTo(q * 130, -40); g.quadraticCurveTo(q * 230, -70, q * 330, -40); g.stroke(); }
   } else if (art === 'piping') {
     g.fillStyle='#694436';
     g.beginPath(); g.moveTo(-196,-330); g.lineTo(196,-330); g.lineTo(0,54); g.fill();
@@ -144,6 +152,12 @@ export function topTexture({ color, art }, cut = 'tee', stretch = 1) {
   speckle(g, 2048, H, 7);
   return texture(c);
 }
+function heather(g, w, h) { const r = rng(23), n = (w * h) / 130; for (let i = 0; i < n; i++) { g.fillStyle = r() > 0.5 ? 'rgba(250,250,252,.2)' : 'rgba(40,42,50,.2)'; g.fillRect(r() * w, r() * h, 1 + r() * 5, 1); } }
+function halftone(g, w, h, k) { // a colour print blown up until its dots show
+  const s = 30 * k, blob = (seed) => { const r = rng(seed), p = Array.from({ length: Math.round((w * h) / (52000 * k * k)) }, () => [r() * w, r() * h, (60 + r() * 90) * k]); return (x, y) => { let v = 0; for (const [a, b, q] of p) { const dx = Math.min(Math.abs(x - a), w - Math.abs(x - a)); v += Math.exp(-(dx * dx + (y - b) ** 2) / (q * q)); } return v; }; };
+  g.fillStyle = '#e9d9a8'; g.fillRect(0, 0, w, h);
+  [['#f0c21c', 0.1, 5], ['#d8372b', 0.5, 9], ['#1f8a72', 1, 14], ['#15151c', 0.75, 21]].forEach(([col, turn, seed], n) => { const f = blob(seed), nx = Math.round(w / s), ny = Math.round(h / s); g.fillStyle = col; for (let j = -1; j <= ny; j++) for (let i = 0; i < nx; i++) { const x = ((i + (j % 2 ? 0.5 : 0) + turn * 0.4) * w) / nx, y = (j + turn * 0.5) * s, q = s * Math.min(0.62, 0.16 + 0.3 * f(x, y) * [0.9, 0.85, 0.75, 0.6][n]); g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); if (x + q > w) { g.beginPath(); g.arc(x - w, y, q, 0, 7); g.fill(); } } });
+}
 function dots(g, w, h, sx, sy, rx, ry) { // staggered rows that tile
   g.fillStyle = '#efede6';
   for (let j = w > 1000 ? 1 : 0; j * sy < h - 1; j++) for (let i = 0; i * sx < w - 1; i++) { g.beginPath(); g.ellipse((i + (j % 2 ? 0.75 : 0.25)) * sx, (j + 0.5) * sy, rx, ry, 0, 0, 7); g.fill(); }
@@ -152,6 +166,8 @@ export function clothTexture({ color, art }, cut = 'tee') { // matching sleeves:
   const [c, g] = canvas(512), pale = heavy(color) > 120;
   g.fillStyle = color; g.fillRect(0, 0, 512, 512);
   smudge(g, 512, 512, 16, 120, pale ? 'rgba(70,52,40,.06)' : 'rgba(0,0,0,.16)', pale ? 'rgba(255,252,242,.08)' : 'rgba(110,110,118,.04)', 6);
+  if (art === 'heather') heather(g, 512, 512);
+  if (art === 'halftone') halftone(g, 512, 512, 0.62);
   if (art === 'dots') dots(g, 512, 512, 512 / 6, 512 / 10, 10, 6.5);
   if (art === 'stripes') {
     g.fillStyle='#e6dfdb';
@@ -180,10 +196,15 @@ export function fleeceTexture(color = '#85888d') { // heather sweatpants
   sewn(g, 0, W, y(0.945), false); sewn(g, 0, W, y(0.1), false);
   speckle(g, W, H, 10); return texture(c);
 }
-export function boxerTexture() { // blue waistband showing above the sweats
-  const [c, g] = canvas(1024, 64);
-  g.fillStyle = '#2d4a86'; g.fillRect(0, 0, 1024, 64); g.fillStyle = '#1e3463'; g.fillRect(0, 30, 1024, 34); g.fillStyle = 'rgba(220,228,245,.75)'; for (let x = 0; x < 1024; x += 64) g.fillRect(x + 8, 11, 34, 6);
-  grain(g, 1024, 64, 14); return texture(c);
+export function boxerTexture({ color, check = 'rgba(235,240,250,.2)' }) { // checked cotton boxers
+  const [c, g] = canvas(1024, 128); g.fillStyle = color; g.fillRect(0, 0, 1024, 128);
+  g.fillStyle = 'rgba(0,0,0,.2)'; for (let x = 0; x < 1024; x += 32) g.fillRect(x, 0, 14, 128); for (let y = 0; y < 128; y += 42) g.fillRect(0, y, 1024, 18);
+  g.fillStyle = check; for (let x = 23; x < 1024; x += 32) g.fillRect(x, 0, 2, 128); for (let y = 30; y < 128; y += 42) g.fillRect(0, y, 1024, 3);
+  speckle(g, 1024, 128, 8); return texture(c);
+}
+export function bandTexture({ band, color }) { // elastic waistband with a woven stripe
+  const [c, g] = canvas(1024, 64); g.fillStyle = band; g.fillRect(0, 0, 1024, 64); g.fillStyle = color; g.fillRect(0, 13, 1024, 5); g.fillRect(0, 46, 1024, 5);
+  g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 0, 1024, 3); g.fillRect(0, 60, 1024, 4); speckle(g, 1024, 64, 8); return texture(c);
 }
 
 const WASH = { // cloth, worn colour, how worn, thread
@@ -408,7 +429,12 @@ export function faceTexture(look) {
     for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(140,84,64,${0.08 + r() * 0.2})`; g.beginPath(); g.arc((r() - 0.5) * 11, -4.5 + r() * 5, 0.02 + r() * 0.03, 0, 7); g.fill(); }
     g.fillStyle = 'rgba(84,48,40,.8)'; g.beginPath(); g.arc(-3.9, -4.6, 0.075, 0, 7); g.fill();
   }
-  if (look.facialHair) { // thin moustache, a patch under the lip, light sideburns and jaw stubble
+  if (look.facialHair === 'light') { // a faint moustache and a few hairs on the chin
+    const hairs = (n, at, a, len, turn) => { for (let i = 0; i < n; i++) { const [x, y] = at(), q = turn(x) + (r() - 0.5) * 0.7, l = len * (0.5 + r()); g.strokeStyle = `rgba(28,19,15,${a * (0.4 + r() * 0.6)})`; g.lineWidth = 0.018 + r() * 0.014; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q) * l, y + Math.sin(q) * l); g.stroke(); } };
+    for (const s of [-1, 1]) blob(s * 1.5, -5.62, 1.1, 0.24, '70,44,34,0.26', s * -0.2);
+    hairs(260, () => { const x = (0.5 + r() * 1.9) * (r() > 0.5 ? 1 : -1); return [x, -5.4 - Math.abs(x) * 0.16 + (r() - 0.5) * 0.3]; }, 0.26, 0.11, (x) => (x > 0 ? -0.75 : -2.4));
+    blob(0, -10.15, 1.5, 0.5, '60,38,30,0.24'); hairs(330, () => { const x = (r() + r() - 1) * 1.7; return [x, -9.75 - r() * 0.75 + x * x * 0.1]; }, 0.42, 0.17, () => -1.57);
+  } else if (look.facialHair) { // thin moustache, a patch under the lip, light sideburns and jaw stubble
     const hairs = (n, at, a, len, turn) => { for (let i = 0; i < n; i++) { const [x, y] = at(), q = turn(x) + (r() - 0.5) * 0.7, l = len * (0.5 + r()); g.strokeStyle = `rgba(30,20,16,${a * (0.4 + r() * 0.6)})`; g.lineWidth = 0.018 + r() * 0.014; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q) * l, y + Math.sin(q) * l); g.stroke(); } };
     const down = (x) => (x > 0 ? -0.75 : -2.4);
     for (const s of [-1, 1]) { blob(s * 1.35, -5.6, 1.35, 0.26, '58,36,28,0.4', s * -0.16); blob(s * 2.75, -6.3, 0.22, 0.6, '58,36,28,0.2'); blob(s * 6.7, -2.2, 0.6, 4, '40,26,20,0.16'); }
