@@ -62,7 +62,7 @@ export class People {
   fall(m, who) { // m is a kill message; who shot
     const p = this.all.get(m.id); if (!p?.a) return; p.gone = p.life; const a = p.a; p.a = null; this.drop(a, m, who, p.vel ?? V()); this.vfx.tag(jointsOf(a)[m.zone === 'head' ? 'head' : m.zone === 'legs' ? 'legR' : 'chest'], V(...m.dir), m.zone === 'head');
   }
-  drop(a, m, who, vel) { const j = jointsOf(a), f = V().crossVectors(V().subVectors(j.neck, j.hips), V().subVectors(j.armR, j.armL)); if (f.lengthSq() < 1e-6) f.set(0, 0, -1); while (this.bodies.length > 4) release(this.bodies.shift().a); const b = new Body(this.scene, this.vfx, this.sfx, a, j, f, vel, { ...m, who }); this.bodies.push(b); return b; }
+  drop(a, m, who, vel) { const j = jointsOf(a), f = V().crossVectors(V().subVectors(j.neck, j.hips), V().subVectors(j.armR, j.armL)); if (f.lengthSq() < 1e-6) f.set(0, 0, -1); while (this.bodies.length > 4) release(this.bodies.shift().a); const b = new Body(this.scene, this.vfx, this.sfx, a, j, f, vel, { ...m, who }); this.bodies.push(b); b.doll.others = this.bodies.map((x) => x.doll); return b; }
   update(dt, at, from) {
     for (const p of this.all.values()) {
       if (!p.a || !p.buf.length) continue; const b = p.buf; let i = b.length - 1; while (i > 0 && b[i].at > at) i--; const A = b[i], B = b[Math.min(i + 1, b.length - 1)], k = A === B ? 0 : Math.min(1, Math.max(0, (at - A.at) / (B.at - A.at)));
