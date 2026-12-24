@@ -48,6 +48,7 @@ What you see and hear
 - `src/people.js` moves other players and hands the fallen to `src/ragdoll.js`. `src/light.js` makes simple copies of characters for far away and for headsets.
 - `src/vfx.js` draws flashes, tracers, sparks, dust, shells and bullet holes. `src/sfx.js` plays the sounds with distance, walls and room echo.
 - `src/avatar.js`, `src/looks.js` and `src/textures.js` build the characters and wardrobe. `src/body.js` unpacks the body and garment meshes in `src/assets/`, `src/outfit.js` dresses a character in them, `src/fabric.js` holds the cloth and skin materials, and `src/shapes.js` the shared sweeps.
+- `src/hair.js` grows the hair.
 - `src/guns.js` lists every weapon's numbers and `src/gun.js` builds the guns.
 
 After changing the map in `src/arena.js`, bake again:
