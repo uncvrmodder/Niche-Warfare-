@@ -7,7 +7,7 @@ import { hold } from './hands.js';
 import { HINGES, TWISTS, untwist, JOINTS as J, HAND_REST } from './body.js';
 import { dress, skinSet, METAL } from './outfit.js';
 import { skin } from './fabric.js';
-import { haircut, hairMaterial, underlay, underMaterial, headband } from './hair.js';
+import { haircut, hairMaterial, underlay, underMaterial, headband, shaved, ropeMaterial } from './hair.js';
 import { V, X, Z, BACK, NAMES, frame, sample } from './shapes.js';
 import { LOOKS } from './looks.js';
 
@@ -361,7 +361,7 @@ function beanieGeometry() { // ribbed knit with a turned-up cuff
 }
 // A ring through the middle of the nose: an arm comes down out of each nostril and curves in, with a gap between the two tapered ends.
 function septumRing(at) {
-  const W = 0.0082, H = 0.0086, gap = 0.4, N = 56, M = 12, pos = [], nor = [], idx = [], c = V(at.x, at.y + 0.0012, at.z - 0.0012), lean = 0.16;
+  const W = 0.0096, H = 0.0092, gap = 0.46, N = 56, M = 12, pos = [], nor = [], idx = [], c = V(at.x, at.y + 0.0024, at.z - 0.0022), lean = 0.1;
   for (let i = 0; i <= N; i++) {
     const t = i / N, a = lerp(gap, Math.PI * 2 - gap, t), thick = 0.00135 * (0.45 + 0.55 * smoothstep(Math.min(t, 1 - t), 0, 0.09)) * (i === 0 || i === N ? 0.05 : 1), dir = V(Math.sin(a) / W, -Math.cos(a) / H, 0).normalize(); // 0 is straight down
     for (let k = 0; k <= M; k++) { const b = (k / M) * Math.PI * 2, n = dir.clone().multiplyScalar(Math.cos(b)).add(V(0, 0, Math.sin(b))), p = V(Math.sin(a) * W, -Math.cos(a) * H, 0).addScaledVector(n, thick); const y = p.y; p.y = y * Math.cos(lean); p.z += -y * Math.sin(lean); pos.push(p.x + c.x, p.y + c.y, p.z + c.z); nor.push(n.x, n.y, n.z); }
@@ -369,16 +369,19 @@ function septumRing(at) {
   for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) { const a = i * (M + 1) + k, b = a + M + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
 }
-function earGeometry(s) { // shell-shaped, with a rolled rim and a hollow
-  const pos = [], idx = [], A = 40, R = 14;
+const EAR = [[0.0045, -0.0135], [0.0088, -0.004], [0.0088, 0.005], [0.006, 0.0115]], EAR_ARMS = [[[0.006, 0.0115], [0.0025, 0.018]], [[0.006, 0.0115], [-0.003, 0.0135]]]; // the inner fold, and its two arms at the top
+function earGeometry(s) { // a rolled rim, the fold inside it, the bowl and the small flap in front of it. z runs from the face to the back of the head
+  const pos = [], idx = [], col = [], A = 72, R = 34, bell = (d, w) => Math.exp(-((d / w) ** 2)), seg = (z, y, [a, b]) => { const dz = b[0] - a[0], dy = b[1] - a[1], t = clamp(((z - a[0]) * dz + (y - a[1]) * dy) / (dz * dz + dy * dy), 0, 1); return Math.hypot(z - a[0] - dz * t, y - a[1] - dy * t); };
   for (let i = 0; i <= R; i++) for (let j = 0; j <= A; j++) {
-    const k = i / R, a = (j / A) * Math.PI * 2, lobe = smoothstep(-Math.sin(a), 0.2, 1), w = 0.0175 * (1 - 0.32 * lobe), z = Math.cos(a) * w * k, y = Math.sin(a) * 0.031 * k;
-    const rim = Math.exp(-(((k - 0.86) / 0.11) ** 2)) * (1 - 0.6 * lobe), bowl = Math.exp(-(((z + 0.004) / 0.0075) ** 2 + ((y + 0.004) / 0.011) ** 2));
-    const outX = 0.004 + (z + 0.0175) * 0.42 + rim * 0.0035 - bowl * 0.0065 - (k > 0.93 ? (k - 0.93) * 0.09 : 0);
-    pos.push(s * outX, y, z);
+    const k = i / R, an = (j / A) * Math.PI * 2, sn = Math.sin(an), cs = Math.cos(an), lobe = smoothstep(-sn, 0.35, 1), back = cs > 0 ? 1 : 0, w = back ? 0.0178 - 0.0075 * lobe + 0.0016 * smoothstep(sn, 0, 0.8) : 0.0142 - 0.003 * lobe, z = cs * w * k + 0.0012 * sn * k, y = sn * (sn > 0 ? 0.0305 : 0.0315) * k;
+    const front = smoothstep(-cs, 0.55, 0.95) * (1 - smoothstep(sn, 0.35, 0.75)), roll = (1 - 0.75 * lobe) * (1 - front), rim = bell(k - 0.9, 0.075) * roll, gutter = bell(k - 0.74, 0.07) * roll * smoothstep(sn, -0.7, -0.2);
+    const fold = Math.max(...[0, 1, 2].map((q) => bell(seg(z, y, [EAR[q], EAR[q + 1]]), 0.0029)), ...EAR_ARMS.map((q) => 0.8 * bell(seg(z, y, q), 0.0024))), bowl = Math.exp(-(((z + 0.0012) / 0.0072) ** 2) - ((y + 0.0035) / 0.0095) ** 2), dish = 0.55 * Math.exp(-(((z + 0.004) / 0.006) ** 2) - ((y - 0.0085) / 0.0034) ** 2);
+    const flap = Math.exp(-(((z + 0.0122) / 0.0034) ** 2) - ((y + 0.0055) / 0.0055) ** 2), knob = Math.exp(-(((z - 0.0015) / 0.004) ** 2) - ((y + 0.0165) / 0.0032) ** 2);
+    const outX = 0.0035 + (z + 0.0145) * 0.44 + rim * 0.0036 - gutter * 0.0022 + fold * 0.0032 - (bowl + dish) * 0.0078 + flap * 0.0042 + knob * 0.0026 + lobe * 0.0012 * bell(k - 0.6, 0.35) - (k > 0.94 ? ((k - 0.94) / 0.06) ** 2 * 0.0065 : 0);
+    pos.push(s * outX, y, z); const v = clamp(1 - 0.62 * bowl - 0.5 * dish - 0.34 * gutter + 0.06 * (rim + fold), 0.3, 1.06); col.push(v, v * (0.9 + 0.1 * v), v * (0.86 + 0.14 * v));
   }
   for (let i = 0; i < R; i++) for (let j = 0; j < A; j++) { const a = i * (A + 1) + j, b = a + A + 1; s > 0 ? idx.push(a, a + 1, b, b, a + 1, b + 1) : idx.push(a, b, a + 1, b, b + 1, a + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
 // ---- Avatar ------------------------------------------------------------------------------------
@@ -417,7 +420,7 @@ export class Avatar {
   constructor(id = 'nettspend', fitIndex = 0) {
     const a = assets(id, fitIndex), { look, fit } = a;
     this.group = new THREE.Group();
-    this.bones = {}; this.slim = look.slim ?? 0; // how much narrower the shoulders are than the base body's, on each side
+    this.bones = {}; this.slim = look.slim ?? 0.014; // how much narrower the shoulders are than the base body's, on each side
     for (const n of NAMES) { const b = this.bones[n] = new THREE.Bone(); b.position.copy(J[n]); this.group.add(b); }
     this.group.updateMatrixWorld(true);
     const hinges = HINGES.map(([a, b]) => { const h = new THREE.Bone(), A = this.bones[a], B = this.bones[b]; h.updateMatrix = function () { this.position.copy(B.position); this.quaternion.slerpQuaternions(A.quaternion, B.quaternion, 0.5); this.matrix.compose(this.position, this.quaternion, this.scale); }; h.position.copy(J[b]); this.group.add(h); return h; });
@@ -428,13 +431,13 @@ export class Avatar {
     this.group.updateMatrixWorld(true); const skeleton = new THREE.Skeleton([...NAMES.map((n) => this.bones[n]), ...hinges, ...twists]);
     for (const [geo, mat] of a.body) {
       const m = new THREE.SkinnedMesh(untwist(geo), mat);
-      m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+      m.castShadow = !geo.userData.light; m.receiveShadow = true; m.frustumCulled = false;
       this.group.add(m); m.bind(skeleton); if (geo.morphAttributes.position) { if (this.palms) this.palms.L = m; else this.palms = { R: m }; } // the right hand comes first
     }
-    this.bones.chest.scale.x = look.narrow ?? 1; // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
+    this.bones.chest.scale.x = look.narrow ?? 0.95; // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
     const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: 0.5 }); // eye openings are cut by alpha
     const long = fit.hair === 'long', capMat = std({ color: long ? 0xa89f8c : 0x15100d, roughness: 0.9 });
-    const hairMat = a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
+    const hairMat = a.hair.cut?.cut === 'dreads' ? ropeMaterial() : a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp', skullet: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
       : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); // no shine: it turned dark curls grey
     const eyeMat = std({ map: a.iris, roughness: 0.12 });
     // Slightly larger than life, scaled about the eyes so the view still lines up.
@@ -442,11 +445,11 @@ export class Avatar {
     this.headMats = [skinMat, capMat, hairMat, eyeMat];
     const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
     put(a.head, skinMat); if (a.hair.cut) {
-      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial());
-      put(new THREE.SphereGeometry(0.03, 20, 6, 0, Math.PI * 2, 0, 0.75).scale(1, 0.55, 1.2).translate(0, HEAD_MID + 0.0945, 0), capMat); // closes the crown
+      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = ['skullet', 'dreads'].includes(a.hair.cut.cut) ? (a.shaved ??= shaved(a.head, a.hair.cut.root, a.hair.cut.cut === 'dreads')) : underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial(a.hair.cut.cut)).castShadow = !a.shaved;
+      if (!a.shaved) put(new THREE.SphereGeometry(0.03, 20, 6, 0, Math.PI * 2, 0, 0.75).scale(1, 0.55, 1.2).translate(0, HEAD_MID + 0.0945, 0), capMat); // closes the crown
       if (a.hair.cut.band) put(headband(), std({ map: TX.towelTexture(a.hair.cut.band), roughness: 1 }));
     }
-     if (long || fit.hair === 'shag' || a.hair.cut) put(a.cap, capMat); put(a.hair.geo, hairMat).castShadow = !!a.hair.map || !!a.hair.cut; // no received shadows: hair this close to skin only makes streaks
+     if (long || fit.hair === 'shag' || (a.hair.cut && !a.shaved)) put(a.cap, capMat); put(a.hair.geo, hairMat).castShadow = !!a.hair.map || !!a.hair.cut; // no received shadows: hair this close to skin only makes streaks
     for (const s of [1, -1]) { const m = put(a.eye, eyeMat, s * EYE.x, EYE.y + HEAD_MID, EYE.z); m.rotation.y = Math.PI; m.castShadow = false; }
     if (a.hair.shell) {
       const mat = std({ color: fit.hat ?? 0x0d0a08, roughness: 1, side: THREE.DoubleSide });
@@ -458,7 +461,7 @@ export class Avatar {
         if (fit.lowHat) shell.rotation.z = -0.025;
       }
     }
-    if (look.ears) { const ear = std({ color: new THREE.Color(look.skin).multiply(new THREE.Color(0.72, 0.695, 0.677)), roughness: 0.6, side: THREE.DoubleSide }), stud = a.metal.clone();
+    if (look.ears) { const ear = std({ color: new THREE.Color(look.skin).multiply(new THREE.Color(0.72, 0.695, 0.677)), vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }), stud = a.metal.clone();
       for (const s of [1, -1]) { const e = put(earGeometry(s), ear, s * 0.0655, HEAD_MID - 0.018, 0.006); e.rotation.x = -0.12; put(new THREE.SphereGeometry(0.0024, 12, 8), stud, s * 0.0745, HEAD_MID - 0.043, 0.005); } }
     if (look.shades) {
       const frame = a.metal.clone(), lens = std({ color: 0x321725, metalness: 0.46, roughness: 0.14 });
