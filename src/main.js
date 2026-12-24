@@ -295,7 +295,7 @@ function setMode(m) { mode = m; document.body.classList.toggle('playing', m !== 
 
 const vrOK = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
 $('vr').disabled = !vrOK;
-$('status').textContent = vrOK ? 'Headset ready.' : isSecureContext ? 'No VR headset found in this browser.' : 'VR needs an https:// address.';
+$('status').textContent = vrOK ? 'Headset ready.' : self !== top ? 'VR is not available inside this embedded page.' : isSecureContext ? 'No VR headset found in this browser.' : 'VR needs an https:// address.';
 $('vr').onclick = async () => {
   wakeAudio();
   try {
