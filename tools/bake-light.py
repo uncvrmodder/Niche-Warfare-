@@ -7,6 +7,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 from PIL import Image
 t00 = time.time(); S = json.load(open(sys.argv[1] + '/scene.json')); Q = float(sys.argv[2]) if len(sys.argv) > 2 else 1; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'media', S['map']); os.makedirs(OUT, exist_ok=True)
 F = np.array(S['F'], np.float64); NF = len(F); T = np.array(S['T'], np.float64).reshape(-1, 3, 3); ALB = np.array(S['A'], np.float32); LW, LH = S['light']['w'], S['light']['h']
+SKY = S.get('sky') or [[0, 0, 0], [0, 0, 0]]; ALB = np.concatenate([ALB, np.array(SKY, np.float32)]) # the last two rows are the open sky: overhead, and near the horizon
 O, U, V, N = F[:, 0:3], F[:, 3:6], F[:, 6:9], F[:, 9:12]
 tri = np.concatenate([np.stack([O, O + U, O + U + V], 1), np.stack([O, O + U + V, O + V], 1), T]).astype(np.float32); own = np.concatenate([np.arange(NF), np.arange(NF), NF + np.arange(len(T))]).astype(np.int32)
 nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12; nrm[:NF] = N; nrm[NF:2 * NF] = N; nrm = nrm.astype(np.float32)
@@ -39,19 +40,31 @@ def trace(o, d, far, anyhit, B, BI, TA, E1, E2, st):
                 best = t; hit = k
                 if anyhit: return hit, best
     return hit, best
-KIND = dict(bay=0, tube=1, grate=2, cage=3, cone=4, sodium=5)
-L = np.array([[KIND[l['k']], l['x'], l['y'], l['z'], *[c ** 1.0 * l['p'] for c in l['c']], l.get('w', 0), l.get('d', 0)] for l in S['lamps']], np.float32)
+KIND = dict(bay=0, tube=1, grate=2, cage=3, cone=4, sodium=5, bulb=3, neon=6, moon=7, skylight=8, bar=6)
+L = np.array([[KIND[l['k']], l['x'], l['y'], l['z'], *[c ** 1.0 * l['p'] for c in l['c']], l.get('w', 0), l.get('d', 0), np.cos(l.get('r', 0)), -np.sin(l.get('r', 0)), *(l.get('n') or [0, 0, 0])] for l in S['lamps']], np.float32)
 @njit(fastmath=True, cache=True)
 def direct(p, n, L, ns, B, BI, TA, E1, E2, st, out, dire, sphere): # adds irradiance to out[3], luminance-weighted direction to dire[3]
     o = np.empty(3, np.float32); d = np.empty(3, np.float32)
     for i in range(len(L)):
-        k = L[i, 0]; dx, dy, dz = L[i, 1] - p[0], L[i, 2] - p[1], L[i, 3] - p[2]; r2 = dx * dx + dy * dy + dz * dz; pw = max(L[i, 4], L[i, 5], L[i, 6])
+        k = L[i, 0]
+        if k == 7: # moonlight: x, y, z point towards it
+            for s in range(ns):
+                d[0], d[1], d[2] = L[i, 1] + (np.random.random() - .5) * .05, L[i, 2] + (np.random.random() - .5) * .05, L[i, 3] + (np.random.random() - .5) * .05; l = np.sqrt(d[0] ** 2 + d[1] ** 2 + d[2] ** 2); d /= l; c = .25 if sphere else d[0] * n[0] + d[1] * n[1] + d[2] * n[2]
+                if c <= 0: continue
+                o[0], o[1], o[2] = p[0] + n[0] * .004, p[1] + n[1] * .004, p[2] + n[2] * .004; h, _ = trace(o, d, 200., True, B, BI, TA, E1, E2, st)
+                if h < 0:
+                    lum = .3 * L[i, 4] + .59 * L[i, 5] + .11 * L[i, 6]
+                    for c_ in range(3): out[c_] += c / ns * L[i, 4 + c_]; dire[c_] += c / ns * lum * d[c_]
+            continue
+        dx, dy, dz = L[i, 1] - p[0], L[i, 2] - p[1], L[i, 3] - p[2]; r2 = dx * dx + dy * dy + dz * dz; pw = max(L[i, 4], L[i, 5], L[i, 6])
         if pw / max(r2, 0.01) < 0.006: continue
         w = 0.0; sx = sy = sz = 0.0
         for s in range(ns):
             j = (s + np.random.random()) / ns - .5; x, y, z = L[i, 1], L[i, 2], L[i, 3]
             if k == 0: a = np.random.random() * 6.283; r = .26 * np.sqrt(np.random.random()); x += r * np.cos(a); z += r * np.sin(a); y -= .05
-            elif k == 1: x += j * L[i, 7]; y -= .03; z += (np.random.random() - .5) * .08
+            elif k == 1: x += j * L[i, 7] * L[i, 9]; y -= .03; z += j * L[i, 7] * L[i, 10] + (np.random.random() - .5) * .08
+            elif k == 6: x += j * L[i, 7] * L[i, 9]; y += (np.random.random() - .5) * L[i, 8]; z += j * L[i, 7] * L[i, 10]
+            elif k == 8: x += j * L[i, 7]; z += (np.random.random() - .5) * L[i, 8]; y += .06
             elif k == 2: x += j * L[i, 7]; z += (np.random.random() - .5) * L[i, 8]; y -= .24
             elif k == 5: x += (np.random.random() - .5) * .28; z += (np.random.random() - .5) * .2; y -= .03
             else: x += (np.random.random() - .5) * .07; z += (np.random.random() - .5) * .07; y -= .04 + np.random.random() * .05
@@ -64,6 +77,8 @@ def direct(p, n, L, ns, B, BI, TA, E1, E2, st, out, dire, sphere): # adds irradi
             elif k == 2: g = max(0., dn) ** 1.6
             elif k == 4: g = max(0., min(1., (dn - .3) / .3))
             elif k == 5: g = max(0.03, min(1., .3 + dn))
+            elif k == 6: g = max(0., -(d[0] * L[i, 11] + d[1] * L[i, 12] + d[2] * L[i, 13])) * .85 + .15 if L[i, 11] != 0 or L[i, 12] != 0 or L[i, 13] != 0 else 1.
+            elif k == 8: g = max(0., -dn)
             else: g = 1.
             if g <= 0: continue
             o[0], o[1], o[2] = p[0] + n[0] * .004, p[1] + n[1] * .004, p[2] + n[2] * .004; h, _ = trace(o, d, l - .03, True, B, BI, TA, E1, E2, st)
@@ -95,7 +110,13 @@ def gather(p, n, rays, sphere, F, TO, TN, ALB, M, SE, NF, B, BI, TA, E1, E2, st,
         else:
             r = np.sqrt(u); y = np.sqrt(1 - u); q, w = r * np.cos(a), r * np.sin(a); d[0], d[1], d[2] = bx * q + cx * w + n[0] * y, by * q + cy * w + n[1] * y, bz * q + cz * w + n[2] * y
         h, t = trace(o, d, 60., False, B, BI, TA, E1, E2, st)
-        if h < 0: continue
+        if h < 0:
+            m = len(ALB); k = max(0., 1 - abs(d[1])) ** 3
+            if d[1] > -.35:
+                for c in range(3): rad[c] = ALB[m - 2, c] * (1 - k) + ALB[m - 1, c] * k
+                lum = .3 * rad[0] + .59 * rad[1] + .11 * rad[2]; k = 3.14159265 / rays
+                for c in range(3): out[c] += rad[c] * k; dire[c] += lum * d[c] * k
+            continue
         if d[0] * TN[h, 0] + d[1] * TN[h, 1] + d[2] * TN[h, 2] > 0:
             if TO[h] < NF: back += 1; continue
         lookup(h, o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t, F, TO, ALB, M, SE, NF, rad); lum = .3 * rad[0] + .59 * rad[1] + .11 * rad[2]; k = 3.14159265 / rays

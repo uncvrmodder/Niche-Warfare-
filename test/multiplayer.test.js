@@ -13,7 +13,7 @@ async function arena(t) {
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => { for (const ws of wss.clients) ws.terminate(); wss.close(); server.close(); });
   const connect = (room = 'TEST') => {
-    const socket = new WebSocket('ws://127.0.0.1:' + server.address().port + '/play?room=' + room);
+    const socket = new WebSocket('ws://127.0.0.1:' + server.address().port + '/play?map=depot&room=' + room);
     const wait = (type, check = () => true) => new Promise((resolve, reject) => {
       const timeout = setTimeout(() => reject(Error('Missing ' + type)), 5000);
       socket.on('message', function receive(raw) { const m = JSON.parse(raw); if (m.type === type && check(m)) { clearTimeout(timeout); socket.off('message', receive); resolve(m); } });
@@ -82,7 +82,7 @@ test('bots fill a room and make way for people', async (t) => {
 
 test('bots find each other and fight, from any start', () => {
   for (let start = 1; start <= 30; start++) { // simulated time, so it does not depend on how fast this machine is
-    let seed = start * 7919, now = 0, shots = 0, kills = 0; const m = new Match({ bots: 3, skill: 2, now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647 });
+    let seed = start * 7919, now = 0, shots = 0, kills = 0; const m = new Match({ map: 'depot', bots: 3, skill: 2, now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647 });
     m.join((x) => { if (x.type === 'shot') shots++; if (x.type === 'kill') kills++; }, { name: 'A', now });
     while (now < 60000 && !kills) m.step(now += TICK);
     assert.ok(shots && kills, 'start ' + start + ': ' + shots + ' shots and ' + kills + ' kills in a minute');

@@ -1,6 +1,6 @@
 // Collision and ray tests against a map. No rendering code, so the server runs exactly the same rules.
 export const RADIUS = 0.3, STEP = 0.42;
-const SURF = { floor: 'concrete', concrete: 'concrete', gravel: 'gravel', brick: 'brick', block: 'brick', tile: 'tile', plate: 'metal', metal: 'metal', paint: 'metal', ribbed: 'metal', crate: 'wood', wood: 'wood', card: 'card' };
+const SURF = { floor: 'concrete', concrete: 'concrete', gravel: 'gravel', brick: 'brick', block: 'brick', tile: 'tile', plate: 'metal', metal: 'metal', paint: 'metal', ribbed: 'metal', crate: 'wood', wood: 'wood', card: 'card', roof: 'concrete', plaster: 'brick', terrazzo: 'tile', carpet: 'card' };
 const CELL = 4;
 // One version of one map, ready to be bumped into. use() makes it the one that every function below talks about.
 export class Space {

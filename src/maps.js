@@ -2,17 +2,19 @@
 // Everyone in a room gets the same { id, seed, picks } from the server, so everyone stands in the same place.
 import { kit } from './arena.js';
 import { Space, use, blocked, castWorld } from './physics.js';
-import { LINKS } from './nav.js';
+import { POINTS, LINKS } from './nav.js';
 import depot from './maps/depot.js';
+import rooftops from './maps/rooftops.js';
+import mall from './maps/mall.js';
 
-export const MAPS = { depot };
+export const MAPS = { depot, rooftops, mall };
 export const MAP_IDS = Object.keys(MAPS);
 export const random = (seed) => { let a = (Math.imul(seed | 0, 48271) ^ 0x5bd1e995) & 0x7fffffff || 1; return () => (a = (a * 16807) % 2147483647) / 2147483647; };
 
 const bases = {}, made = new Map();
 function base(id) { // the part of a map that never changes; its light is baked
-  if (bases[id]) return bases[id]; const def = MAPS[id], k = kit(), more = def.build(k) ?? {};
-  return bases[id] = { ...def, ...more, solids: k.solids, ramps: k.ramps, props: k.props, points: def.points, links: LINKS[id] ?? def.points.map(() => []) };
+  if (bases[id]) return bases[id]; const def = MAPS[id], points = def.points ?? POINTS[id] ?? [], k = kit(), more = def.build(k) ?? {};
+  return bases[id] = { ...def, ...more, solids: k.solids, ramps: k.ramps, props: k.props, points, links: LINKS[id] ?? points.map(() => []) };
 }
 export const plain = (id) => { const b = base(id); return { ...b, seed: 0, picks: [], spawns: b.spawns }; }; // the bare map, for the tools
 

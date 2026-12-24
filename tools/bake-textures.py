@@ -141,6 +141,27 @@ def crate(n=512):  # one whole crate face: boards, a frame and a brace
 def card(n=512):
     m = .7; y, x = np.mgrid[0:n, 0:n] / n; fine, mid = noise(n, .5, 40), noise(n, 1.4, 3); flute = np.sin(x * 6.283 * 90); c = flat(n, 'a98458') * (1 + .04 * fine + .07 * mid + .015 * flute)[..., None]; tape = (np.abs(y - .5) < .055) * 1.; c = blend(c, 'c9ab77', tape * .7); c = blend(c, '4d3a26', ss(noise(n, 1.6, 2, 30), .5, 1.1) * .4)
     save('card', c, .0002 * flute + .0006 * mid + .0004 * tape, .82 - .45 * tape + .04 * fine, m)
+def roof(n=1024):  # rolled roofing felt after rain: lapped sheets, tar, grit and standing water
+    m = 4.; big, mid, fine = noise(n, 1.9), noise(n, 1.1, 8), noise(n, .3, 90); y, x = np.mgrid[0:n, 0:n] / n
+    c = flat(n, '4a4b4d') * (1 + .12 * big + .12 * mid + .26 * fine)[..., None]; e = np.abs((x * 4 + .5) % 1 - .5) / 4 * m + noise(n, 1.5, 4, 60) * .012; lap = 1 - ss(e, .006, .016); tar = 1 - ss(np.abs(e - .05) + noise(n, 1.2, 6, 80) * .02, .01, .035)
+    cross = np.abs(((y * 1 + np.floor(x * 4 + .5) * .37) % 1) - .5) * m; lap = np.maximum(lap, 1 - ss(cross, .006, .016)); c = blend(c, '19191b', np.maximum(lap * .85, tar * .6)); d, i = cells(n, 9000, 143); grit = (1 - ss(d[..., 0], .6, 1.9)) * ss(noise(n, 1, 5), -.4, .4); c = blend(c, '8d8a84', grit * .5)
+    pool = ss(wrapblur(noise(n, 2.2, 1, 12, seed=144) + .12 * mid, 4), .16, .34); damp = ss(noise(n, 2.2, 1, 12, seed=144), -.15, .3); c *= (1 - .42 * damp)[..., None]; c = blend(c, '141518', pool * .5); c = blend(c, '6d5a45', ss(noise(n, 1.4, 4, 60, seed=146), .6, 1) * .35 * (1 - pool))
+    h = (.0016 * fine + .002 * mid + .004 * grit - .006 * lap + .004 * tar) * (1 - pool); save('roof', c, h, np.clip(.86 - .3 * damp + .06 * fine - .2 * tar, 0, 1) * (1 - pool) + .045 * pool, m)
+def plaster(n=512):  # painted wall: roller texture, scuffs and a few hairline cracks; the map tints it
+    m = 3.; big, mid, fine = noise(n, 1.9), noise(n, 1.1, 8), noise(n, .5, 50); c = flat(n, 'cfcbc0') * (1 + .06 * big + .03 * mid + .025 * fine)[..., None]
+    cr = cracks(n, 7, 151, .7, 30, .55); c = blend(c, '6b655a', cr * .7); peel = ss(noise(n, 1.1, 5, seed=152) + .2 * fine, .86, .93); c = blend(c, '8f897b', peel * .9); c = blend(c, '6d6353', streaks(n, 153, 4, 2) * .3); sc = lines(n, 40, 154, .7, (10, 80)); c = blend(c, '77726a', sc * .35)
+    save('plaster', c, .0009 * fine + .0012 * mid - .002 * cr - .0016 * peel, .66 + .06 * fine + .15 * peel - .05 * big, m)
+def terrazzo(n=1024):  # polished chips in cement, brass strips on a metre grid, dust and old spills
+    m = 2.; d, i = cells(n, 5200, 161, 2, 2); r = np.random.default_rng(162); a = r.random(5200)[i[..., 0]]; edge = ss(d[..., 1] - d[..., 0], .5, 2.5) * (r.random(5200)[i[..., 0]] > .28); pal = np.array([rgb(k) for k in ('d9cfbd', 'b9a58c', '8c6a55', '6f7770', 'e6e1d6', 'a8492f')])[r.choice(6, 5200, p=[.3, .24, .14, .14, .14, .04])[i[..., 0]]]
+    big, mid, fine = noise(n, 1.9), noise(n, 1.1, 6), noise(n, .5, 50); c = mix(np.ones((n, n, 1)) * rgb('b3aa9a'), pal * (.9 + .2 * a)[..., None], (edge * .85)[..., None]) * (1 + .05 * big + .03 * fine)[..., None]
+    y, x = np.mgrid[0:n, 0:n] / n; j = np.minimum(np.abs((x * 2 + .5) % 1 - .5), np.abs((y * 2 + .5) % 1 - .5)) / 2 * m; strip = 1 - ss(j, .0025, .0045); c = blend(c, '7c6335', strip * .9); dirt = ss(noise(n, 1.7, 1, 30, seed=163) + .2 * mid, .05, .8); c = blend(c, '5b5345', dirt * .5); cr = cracks(n, 10, 164, 1, 30, .5); c = blend(c, '35302a', cr * .8); sc = lines(n, 70, 165, .8, (20, 160)); c = blend(c, '6d6658', sc * .25)
+    save('terrazzo', c, .0002 * fine - .002 * strip * .4 - .004 * cr, .2 + .5 * dirt + .1 * sc + .04 * fine + .3 * cr, m)
+def carpet(n=512):  # worn carpet with a loud pattern, like the ones in cinemas and arcades
+    m = 1.6; y, x = np.mgrid[0:n, 0:n] / n; fine, mid, big = noise(n, .2, 90), noise(n, 1.1, 6), noise(n, 1.9); c = flat(n, '2b2036'); r = np.random.default_rng(171)
+    for k in range(34):
+        px, py, s, t = r.random(), r.random(), r.uniform(.02, .06), r.random() * 6.28; dx, dy = (x - px + .5) % 1 - .5, (y - py + .5) % 1 - .5; u, v = dx * np.cos(t) + dy * np.sin(t), dy * np.cos(t) - dx * np.sin(t); kind = k % 3
+        f = np.abs(np.hypot(u, v) - s) - .006 if kind == 0 else np.maximum(np.abs(u) - s * 1.4, np.abs(v + .012 * np.sin(u * 160)) - .006) if kind == 1 else np.maximum(np.abs(u) + np.abs(v) * .6 - s * .7, -1); c = blend(c, ('b8442f', '2f8f8a', 'c79a35', '7a4aa0')[r.integers(4)], (1 - ss(f, 0, .004)) * .8)
+    c *= (1 + .3 * fine + .1 * mid)[..., None]; worn = ss(noise(n, 1.8, 1, 16, seed=172), .1, .9); c = blend(c, '4b4238', worn * .55); save('carpet', c, .003 * fine, .96 - .02 * fine, m)
 if __name__ == '__main__':
-    todo = sys.argv[1:] or 'floor concrete brick block tile ribbed paint plate gravel wood crate card'.split()
+    todo = sys.argv[1:] or 'floor concrete brick block tile ribbed paint plate gravel wood crate card roof plaster terrazzo carpet'.split()
     for k in todo: R = np.random.default_rng(sum(map(ord, k))); globals()[k]()

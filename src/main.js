@@ -26,7 +26,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, software ? 1 : phone ? 1.5 : 2
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0.02, 0.024, 0.027);
 const rig = new THREE.Group(); scene.add(rig);
-const camera = new THREE.PerspectiveCamera(74, 1, 0.04, 90); camera.rotation.order = 'YXZ'; rig.add(camera); const viewCam = new THREE.PerspectiveCamera(50, 1, 0.05, 90);
+const camera = new THREE.PerspectiveCamera(74, 1, 0.04, 500); camera.rotation.order = 'YXZ'; rig.add(camera); const viewCam = new THREE.PerspectiveCamera(50, 1, 0.05, 90);
 const overlay = $('ui'), pen = overlay.getContext('2d');
 const photos = new Photos(renderer, scene);
 
