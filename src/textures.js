@@ -126,14 +126,18 @@ export function armTexture() { // u runs around the arm, v from shoulder to wris
   return texture(c, { repeat: false });
 }
 
-// Lip outline in centimetres at distance x from the middle, or null outside the mouth.
-// Thin upper lip: two peaks, then a straight slope to the corner. Lower lip: fuller, stopping short of the corner.
-export function lips(x) {
-  const t = x / 2.25; if (t >= 1) return null;
-  const line = -6.36 - 0.035 * Math.exp(-((x / 0.35) ** 2)) + 0.05 * Math.sin(Math.min(1, t * 1.6) * Math.PI) - 0.15 * t * t;
-  const peak = t < 0.2 ? 0.88 + 0.12 * Math.sin((t / 0.2) * Math.PI / 2) ** 2 : ((1 - t) / 0.8) ** 1.12;
-  const low = Math.max(0, 1 - (t / 0.82) ** 2.5) ** 0.75;
-  return { line, top: line + 0.02 + 0.62 * peak, bottom: line - 0.02 - 1.08 * low };
+// Lip outline in centimetres, traced from the reference: [distance from the middle, top edge, line between the lips, bottom edge].
+const LIPS = [[0, -5.96, -6.5, -7.48], [0.25, -5.93, -6.5, -7.475], [0.5, -5.865, -6.47, -7.46], [0.8, -5.82, -6.41, -7.41], [1.1, -5.87, -6.375, -7.29],
+  [1.4, -5.98, -6.375, -7.08], [1.7, -6.12, -6.39, -6.8], [2, -6.29, -6.42, -6.56], [2.25, -6.45, -6.45, -6.45]];
+export function lips(x) { // smooth curve through the table, or null outside the mouth
+  if (x >= 2.25) return null;
+  let i = 0; while (x > LIPS[i + 1][0]) i++;
+  const b = LIPS[i], c = LIPS[i + 1], a = LIPS[i - 1] ?? [-c[0], ...c.slice(1)], d = LIPS[i + 2] ?? c, h = c[0] - b[0], t = (x - b[0]) / h;
+  const at = (k) => {
+    const m0 = ((c[k] - a[k]) / (c[0] - a[0])) * h, m1 = ((d[k] - b[k]) / (d[0] - b[0])) * h;
+    return (2 * t ** 3 - 3 * t * t + 1) * b[k] + (t ** 3 - 2 * t * t + t) * m0 + (3 * t * t - 2 * t ** 3) * c[k] + (t ** 3 - t * t) * m1;
+  };
+  return { top: at(1), line: at(2), bottom: at(3) };
 }
 
 // Painted in centimetres: x -10..10, y -13..13, origin at the middle of the face.
@@ -149,19 +153,19 @@ export function faceTexture() {
     g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore();
   };
   for (let i = 0; i < 420; i++) blob(r() * 18 - 9, r() * 24 - 12, 0.25 + r() * 1.1, 0.25 + r() * 0.9, r() > 0.5 ? '178,108,90,0.07' : '255,236,220,0.08');
-  blob(0, -2.9, 1.9, 1.1, '196,116,98,0.3');
-  blob(0, -9.2, 2, 1.1, '214,140,120,0.14');
-  blob(0, -4.3, 1.5, 0.5, '140,82,68,0.22');
-  blob(0, -7.75, 1.5, 0.38, '140,84,72,0.26');
+  blob(0, -2.9, 1.9, 1.1, '196,116,98,0.3'); blob(0, -3.45, 0.6, 0.42, '255,236,224,0.6');
+  blob(0, -8.8, 2, 1.0, '214,140,120,0.14');
+  blob(0, -4.4, 1.5, 0.42, '255,196,170,0.95');
+  blob(0, -7.85, 1.5, 0.35, '140,84,72,0.2');
   blob(0, -11.6, 8, 1.4, '95,58,48,0.45');
   for (const s of [-1, 1]) {
     blob(s * 4.6, -2.6, 2.6, 2, '205,118,100,0.14');
     blob(s * 1.3, 0.9, 0.9, 1.5, '105,60,52,0.5');
     blob(s * 3.15, 0.75, 2.4, 1.35, '96,54,48,0.62');
     blob(s * 3.0, -0.75, 1.9, 0.5, '150,94,88,0.28', s * 0.1);
-    blob(s * 0.78, -3.95, 0.38, 0.2, '60,28,22,0.9', s * 0.3);
-    blob(s * 2.1, -3.45, 0.25, 0.6, '150,88,74,0.3');
-    blob(s * 6.8, -6.5, 1.6, 4, '130,82,68,0.25', s * -0.25);
+    blob(s * 0.98, -4.2, 0.46, 0.17, '64,26,20,1', s * -0.2);
+    blob(s * 1.88, -3.6, 0.2, 0.6, '150,88,74,0.35');
+    blob(s * 6.8, -6.5, 1.6, 4, '130,82,68,0.14', s * -0.25);
     g.save(); g.scale(s, 1); // one eye, x growing outward
     const top = 'M1.75 .22 C2.2 .56 3.0 .74 3.65 .66 C4.15 .58 4.5 .36 4.66 .1', lid = new Path2D(top + ' C4.1 -.1 3.5 -.16 2.95 -.12 C2.4 -.07 2.0 .06 1.75 .22Z');
     g.strokeStyle = 'rgba(160,88,80,.7)'; g.lineWidth = 0.13; g.stroke(lid);
@@ -188,15 +192,18 @@ export function faceTexture() {
     if (b) { xs.reverse().forEach((x) => p.lineTo(x, lips(Math.abs(x))[b])); p.closePath(); }
     return p;
   };
-  g.save(); g.filter = 'blur(11px)';
-  g.fillStyle = '#bb837a'; g.fill(trace('top', 'line')); g.fillStyle = '#cd958c'; g.fill(trace('line', 'bottom'));
-  g.filter = 'blur(4px)'; g.globalAlpha = 0.45;
-  g.fillStyle = '#b87e76'; g.fill(trace('top', 'line')); g.fillStyle = '#ce968d'; g.fill(trace('line', 'bottom'));
-  g.globalAlpha = 1; g.filter = 'none'; g.save(); g.clip(trace('top', 'bottom'));
-  blob(0, -6.36, 2.1, 0.26, '120,58,54,0.4'); blob(0, -6.85, 0.95, 0.24, '236,182,170,0.32');
+  g.save(); g.filter = 'blur(7px)';
+  g.fillStyle = '#bd837e'; g.fill(trace('top', 'line')); g.fillStyle = '#da8d92'; g.fill(trace('line', 'bottom'));
+  g.filter = 'none'; g.save(); g.clip(trace('top', 'bottom'));
+  for (const s of [-1, 1]) { blob(s * 1.5, -6.2, 0.8, 0.35, '120,68,60,0.4'); blob(s * 1.5, -6.85, 0.55, 0.5, '165,98,90,0.35'); }
+  for (const s of [-1, 1]) { blob(s * 2.0, -6.2, 0.75, 0.3, '196,146,128,0.8'); blob(s * 1.75, -6.85, 0.5, 0.42, '214,160,144,0.7'); }
+  blob(0, -6.44, 1.8, 0.13, '130,56,56,0.3'); blob(0, -6.9, 1.05, 0.26, '246,182,186,0.45');
+  for (let i = 0; i < 70; i++) { const x = (r() - 0.5) * 3.2; g.strokeStyle = r() > 0.5 ? 'rgba(150,76,74,.06)' : 'rgba(250,206,200,.07)'; g.lineWidth = 0.02 + r() * 0.02; g.beginPath(); g.moveTo(x, -6.55); g.lineTo(x * 1.05, -6.8 - r() * 0.35); g.stroke(); }
   g.restore();
-  g.filter = 'blur(3px)'; g.strokeStyle = 'rgba(88,40,38,.8)'; g.lineWidth = 0.075; g.stroke(trace('line'));
-  for (const s of [-1, 1]) blob(s * 2.32, -6.47, 0.26, 0.17, '110,60,52,0.5');
+  g.filter = 'blur(2.5px)'; g.strokeStyle = 'rgba(84,32,30,.9)'; g.lineWidth = 0.085; g.stroke(trace('line'));
+  for (const s of [-1, 1]) blob(s * 2.28, -6.46, 0.24, 0.13, '96,54,42,0.55');
+  blob(0, -7.6, 1.0, 0.13, '110,60,46,0.5'); // shadow tucked under the lower lip
+  blob(-1.37, -7.37, 0.17, 0.17, '70,36,28,0.7'); // around the lip stud
   g.restore();
   for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(140,84,64,${0.08 + r() * 0.2})`; g.beginPath(); g.arc((r() - 0.5) * 11, -4.5 + r() * 5, 0.02 + r() * 0.03, 0, 7); g.fill(); }
   g.fillStyle = 'rgba(84,48,40,.8)'; g.beginPath(); g.arc(-3.9, -4.6, 0.075, 0, 7); g.fill();
