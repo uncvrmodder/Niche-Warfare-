@@ -50,6 +50,13 @@ function matTexture() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return textures.mat = t;
 }
 
+// Cropped hair seen from above: short dark strokes lying close together.
+function buzzTexture() {
+  if (textures.buzz) return textures.buzz;
+  const c = document.createElement('canvas'), r = rng(5); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 9000; i++) { const v = Math.round(60 + r() * 195), x = r() * 512, y = r() * 512; g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1 + r(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 4, y + 5 + r() * 7); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 6.5); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return textures.buzz = t;
+}
+
 class Cards {
   constructor() { this.pos = []; this.nor = []; this.col = []; this.uv = []; this.dir = []; this.idx = []; }
   // path: points from root to tip. face: which way the flat side looks. tone(t) gives a colour.
@@ -121,6 +128,19 @@ const lumps = (d) => 1 + 0.045 * Math.sin(d.x * 9 + d.y * 7 + 1) * Math.sin(d.z 
 const squeeze = (p, band) => (band ? 1 - 0.34 * Math.exp(-(((p.y - bandLine(p)) / 0.034) ** 2)) : 1);
 const bandLine = (p) => MID + 0.054 - 0.1 * (p.z + 0.08) * 0.35; // a headband sits a little lower at the back
 
+// The lower edge of a buzzed top by angle: square at the front, high over the ears, open at the back where the length starts.
+const cropEdge = (az) => { const a = Math.abs(az); return MID + (a < 0.5 ? 0.0615 : a < 0.85 ? lerp(0.0615, 0.057, smoothstep(a, 0.5, 0.85)) : a < 2.1 ? 0.057 : lerp(0.057, -0.07, smoothstep(a, 2.1, 2.5))); };
+const frontEdge = (x) => MID + 0.0598 - 0.003 * smoothstep(Math.abs(x), 0.03, 0.055);
+const growthAt = (y) => (QUARTER * 2 / Math.PI) * Math.acos(Math.min(1, (y - TOP) / HEAD.r.y));
+// The shaved scalp: a skin-tight copy of the head itself, solid under the crop and fading to stubble at the sides.
+export function shaved(head, root) {
+  const g = new THREE.BufferGeometry(), p = head.attributes.position.clone(), n = head.attributes.normal, col = [], c = new THREE.Color(root), keep = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), az = Math.atan2(x, -(z - 0.01)), a = Math.abs(az), edge = cropEdge(az), low = MID + (a < 1.35 ? lerp(0.05, -0.012, smoothstep(a, 0.85, 1.3)) : a < 1.9 ? lerp(-0.012, 0, smoothstep(a, 1.35, 1.9)) : lerp(0, -0.085, smoothstep(a, 1.9, 2.4)));
+    const top = smoothstep(y, edge - 0.0016, edge + 0.0008), side = (0.16 + 0.4 * smoothstep(y, edge - 0.032, edge)) * smoothstep(y, low, low + 0.02) * smoothstep(a, 0.65, 1.2); p.setXYZ(i, x + n.getX(i) * 0.0009, y + n.getY(i) * 0.0009, z + n.getZ(i) * 0.0009); col.push(c.r, c.g, c.b, Math.max(top, side)); keep.push(Math.max(top, side) > 0.004);
+  }
+  g.setAttribute('position', p); g.setAttribute('normal', n); g.setAttribute('uv', head.attributes.uv); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); const I = head.index.array, idx = []; for (let i = 0; i < I.length; i += 3) if (keep[I[i]] || keep[I[i + 1]] || keep[I[i + 2]]) idx.push(I[i], I[i + 1], I[i + 2]); g.setIndex(idx); return g;
+}
 const cuts = {
   // A wide natural afro: a dense soft middle, tufts breaking its outline, and single ringlets at the rim and over the forehead.
   cloud(cards, { root, mid, tip, coil = tip, crown = mid, size = 1, band = null, barrels = false }) {
@@ -191,6 +211,19 @@ const cuts = {
     for (let i = 0; i < 22; i++) { const a = (i / 22 - 0.5) * 1.5 + (r() - 0.5) * 0.08; lock(a, growth(a) - 0.03 - r() * 0.02, 0.055 + r() * 0.036, 0.010 + r() * 0.006, { sweep: Math.sign(a) * (r() * 0.2), wide: 0.0042 + r() * 0.002, R: 0.0065 + r() * 0.003, column: r() > 0.4 ? 0 : 2, tone: 1.05, sheets: 1 }); } // broken curls over the forehead
     for (let i = 0; i < 20; i++) { const a = (r() > 0.5 ? 1 : -1) * (1 + r() * 2.14), m = Math.abs(a); lock(a, growth(a) * (0.15 + r() * 0.6), 0.075 + r() * 0.05, 0.022 + r() * 0.012, { sweep: (r() - 0.5) * 0.7, wide: 0.007, R: 0.01 + r() * 0.004, column: 3, tone: 1.1, flip: 0.012 * r(), sheets: 1, stop: alongTo(end(a) - 0.012) }); if (m > 3.14) break; } // flyaways
   },
+  // Buzzed on top with a hard front edge, shaved at the sides, and grown long down the back.
+  skullet(cards, { root, mid, tip }) {
+    const r = rng(61), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip), out = (p) => p.clone().sub(HEAD.c).normalize();
+    for (let i = 0; i < 2100; i++) { // the crop, brushed forward
+      const a = (r() * 2 - 1) * Math.PI, y0 = cropEdge(a), low = y0 > TOP ? growthAt(y0) : alongTo(y0), s = Math.sqrt(r()) * (low + 0.004), L = 0.011 + r() * 0.006, base = scalp(a, s, 0.0012 + 0.0038 * smoothstep(-Math.abs(a), -1.5, -0.5)), fwd = V(0, 0, -1), n = out(base); fwd.addScaledVector(n, -fwd.dot(n)).normalize(); const shade = 0.6 + r() * 0.6, path = [0, 0.5, 1].map((t) => base.clone().addScaledVector(fwd, L * t).addScaledVector(n, 0.0042 * Math.sin(t * 2.2))); if (path[2].z < -0.05 && path[2].y < frontEdge(path[2].x) || Math.abs(a) < 2.1 && Math.min(path[0].y, path[2].y) < cropEdge(a) - 0.0015) continue;
+      cards.add(path, out, (t) => 0.0048 * (1 - 0.35 * t), Math.floor(r() * 2), (t) => A.clone().lerp(B, 0.3 + t * 0.6).multiplyScalar(shade), 0.1);
+    }
+    for (let i = 0; i < 190; i++) { // the long back, in soft waves
+      const group = Math.floor(r() * 26), g = (k) => { const q = Math.sin((group + 1) * 91.7 + k * 17.3) * 43758.5; return q - Math.floor(q); }, a0 = Math.PI + (g(1) - 0.5) * 1.35 + (r() - 0.5) * 0.17, from = QUARTER * (0.62 + r() * 0.8), end = alongTo(MID - 0.105 - g(2) * 0.055 - r() * 0.012 + 0.03 * Math.abs(a0 - Math.PI)), ph = g(3) * 6.28 + (r() - 0.5) * 0.7, k = 0.075 + g(4) * 0.05, lift = 0.004 + r() * 0.012 + g(5) * 0.005, shade = 0.7 + r() * 0.65, path = [], len = end - from, wave = len / 0.052 * 6.283, kick = g(6) * 0.016;
+      for (let j = 0; j <= 20; j++) { const t = j / 20, w = ph + t * wave * 0.8; path.push(scalp(a0 + k * Math.sin(w) * smoothstep(t, 0.15, 0.7), lerp(from, end, t), 0.002 + lift * smoothstep(t, 0, 0.4) + 0.0045 * (1 + Math.sin(w + 1.5)) * smoothstep(t, 0.2, 0.7) + kick * t ** 4)); }
+      cards.add(path, (p) => scalp(Math.atan2(p.x, -(p.z - 0.01)), 0.13).sub(HEAD.c).setY((p.y - TOP) * 0.9).normalize(), (t) => 0.0085 * (0.75 + 0.25 * smoothstep(t, 0, 0.3)) * (1 - 0.6 * t * t), Math.floor(r() * 3), (t) => A.clone().lerp(B, clamp(0.25 + t, 0, 1)).lerp(C, 0.7 * smoothstep(t, 0.35, 1)).multiplyScalar(shade), 0.25);
+    }
+  },
   // A grown-out shag: layers combed from the crown, a long broken fringe and pieces that frame the face.
   layers(cards, { root, mid, tip, sides = -0.066, back = -0.098, brow = -0.004, hat = false, wave = 0.07, volume = 1, curl = 0, turns = 14 }) {
     const r = rng(41), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip);
@@ -222,7 +255,7 @@ export function underlay(name, { root, mid, tip, crown = mid, size = 1, band = n
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return made[key] = g;
 }
-export const underMaterial = () => new THREE.MeshLambertMaterial({ map: matTexture(), vertexColors: true, side: THREE.DoubleSide });
+export const underMaterial = (name) => name === 'skullet' ? new THREE.MeshLambertMaterial({ map: buzzTexture(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }) : new THREE.MeshLambertMaterial({ map: matTexture(), vertexColors: true, side: THREE.DoubleSide });
 // A towelling headband pressed into the hair.
 export function headband() {
   if (made.band) return made.band;

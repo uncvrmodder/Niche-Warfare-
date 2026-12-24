@@ -114,8 +114,21 @@ const bare = (k) => once('bare' + k, () => {
 });
 const wrist = (k) => once('wrist' + k, () => { const g = bare(k).clone(); g.setIndex(new THREE.BufferAttribute(bare(k).userData.near, 1)); const p = g.attributes.position = g.attributes.position.clone(), t = g.attributes.uv, a = J['fore' + k], d = J['hand' + k].clone().sub(a).normalize(), v = V(); for (let i = 0; i < p.count; i++) { const q = 0.35 * smoothstep(t.getY(i), 0.13, 0.2); v.fromBufferAttribute(p, i); const c = a.clone().addScaledVector(d, v.clone().sub(a).dot(d)); v.lerp(c, q); p.setXYZ(i, v.x, v.y, v.z); } return g; }); // all a long sleeve leaves showing
 
+// Short pointed tufts standing off a garment, leaning down with the nap. Each keeps the cloth's own place in the pattern.
+function tufts(src, n) {
+  const p = src.attributes.position, N = src.attributes.normal, uv = src.attributes.uv, si = src.attributes.skinIndex, sw = src.attributes.skinWeight, I = src.index.array, pos = [], nor = [], tex = [], bi = [], bw = [], idx = [], a = V(), b = V(), c = V(), m = V(); let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const area = [0]; for (let i = 0; i < I.length; i += 3) { a.fromBufferAttribute(p, I[i]); b.fromBufferAttribute(p, I[i + 1]); c.fromBufferAttribute(p, I[i + 2]); area.push(area.at(-1) + b.sub(a).cross(c.sub(a)).length()); }
+  for (let k = 0; k < n; k++) {
+    const want = r() * area.at(-1); let lo = 0, hi = area.length - 1; while (hi - lo > 1) { const q = (lo + hi) >> 1; area[q] < want ? (lo = q) : (hi = q); } const i = I[lo * 3 + Math.floor(r() * 3)]; if (part2(p, i)) continue;
+    a.fromBufferAttribute(p, i); m.fromBufferAttribute(N, i).normalize(); const side = V(r() - 0.5, r() - 0.5, r() - 0.5).cross(m).normalize(), L = 0.015 + r() * 0.012, w = 0.0017 + r() * 0.0012; a.addScaledVector(side, (r() - 0.5) * 0.02); const q0 = pos.length / 3, tip = a.clone().addScaledVector(m, L * 0.42).add(V((r() - 0.5) * 0.008, -L * 0.9, 0)), mid = a.clone().addScaledVector(m, L * 0.36).add(V(0, -L * 0.35, 0));
+    for (const [v, u] of [[a.clone().addScaledVector(side, -w), 0], [a.clone().addScaledVector(side, w), 0], [mid.clone().addScaledVector(side, -w * 0.8), 1], [mid.clone().addScaledVector(side, w * 0.8), 1], [tip, 2]]) { pos.push(v.x, v.y, v.z); nor.push(m.x, m.y, m.z); tex.push(uv.getX(i) + u * 0.002, uv.getY(i) - u * 0.004); for (let j = 0; j < 4; j++) { bi.push(si.getComponent(i, j)); bw.push(sw.getComponent(i, j)); } }
+    idx.push(q0, q0 + 1, q0 + 2, q0 + 1, q0 + 3, q0 + 2, q0 + 2, q0 + 3, q0 + 4);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(bi), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(bw, 4)); g.setIndex(idx); return g;
+}
+const part2 = (p, i) => p.getZ(i) < -0.02 && Math.abs(p.getX(i)) < 0.092 && p.getY(i) > 0.8; // none on the open front
 // A shirt collar turned down over its own stand: wide points at the front, resting on the cloth below it.
-function foldedCollar(cut) {
+function foldedCollar(cut, big = 1) {
   const src = ['body', 'armR', 'armL'].map((n) => mesh(cut, n).attributes).flatMap((a) => Array.from({ length: a.position.count }, (_, i) => [V().fromBufferAttribute(a.position, i), V(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i))])).filter(([p]) => p.y > 1.3 && Math.abs(p.x) < 0.2);
   const rest = (p, off) => { const c = V(), n = V(); let sum = 0; for (const [q, m] of src) { const w = Math.exp(-q.distanceToSquared(p) / 0.0004); if (w < 1e-4) continue; c.addScaledVector(q, w); n.addScaledVector(m, w); sum += w; } if (sum < 1e-3) return p; c.divideScalar(sum); n.normalize(); return p.clone().addScaledVector(n, c.sub(p).dot(n) + off); };
   const c = mesh('base', 'collar_' + cut).attributes.position, N = 60, rim = Array.from({ length: N }, () => V(0, -9, 0)), angle = (x, z) => Math.atan2(x, z - 0.03); // 0 at the nape
@@ -123,7 +136,7 @@ function foldedCollar(cut) {
   const top = (a) => { const q = V(); let sum = 0; for (const p of rim) { if (p.y < 0) continue; let d = Math.abs(angle(p.x, p.z) - a); d = Math.min(d, Math.PI * 2 - d); const w = Math.exp(-d * d / 0.03); q.addScaledVector(p, w); sum += w; } return q.divideScalar(sum); };
   const A = 64, B = 9, end = 2.45, pos = [], uv = [], idx = [];
   for (let i = 0; i <= A; i++) {
-    const a = lerp(-end, end, i / A), s = Math.sign(a) || 1, f = smoothstep(Math.abs(a), 1.1, end), P = top(a), r = V(Math.sin(a), 0, Math.cos(a)), go = V(r.x, -0.55, r.z).normalize().lerp(V(s * 0.62, -0.95, -0.3).normalize(), f).normalize(), width = lerp(0.043, 0.074, f * f);
+    const a = lerp(-end, end, i / A), s = Math.sign(a) || 1, f = smoothstep(Math.abs(a), 1.1, end), P = top(a), r = V(Math.sin(a), 0, Math.cos(a)), go = V(r.x, -0.55, r.z).normalize().lerp(V(s * 0.62, -0.95, -0.3).normalize(), f).normalize(), width = lerp(0.043, 0.074, f * f) * big;
     for (let j = 0; j <= B; j++) { const t = j / B, up = Math.sin(Math.min(1, t * 3.2) * Math.PI) * 0.004, p = P.clone().addScaledVector(go, width * Math.max(0, t - 0.08)).add(V(0, up, 0)).addScaledVector(r, 0.004 * smoothstep(t, 0, 0.15)); p.lerp(rest(p, j === B ? 0.0025 : 0.0065), smoothstep(t, 0.12, 0.5)); pos.push(p.x, p.y, p.z); uv.push((i / A) * 0.95, t * 0.5); }
   }
   for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const q = i * (B + 1) + j, w = q + B + 1; idx.push(q, q + 1, w, q + 1, w + 1, w); }
@@ -153,13 +166,13 @@ export function dress(look, fit, H) {
   add(throat(cut), H.neck); add(windpipe(cut !== 'tee'), H.neck);
 
   const sweats = fit.pants.kind === 'sweats', pants = sweats ? 'sweats' : 'jeans', wash = fit.pants.wash ?? 'blue';
-  const map = once(pants + (sweats ? fit.pants.color : wash), () => (sweats ? TX.fleeceTexture(fit.pants.color) : TX.denimTexture(wash)));
+  const map = once(pants + (sweats ? fit.pants.color : wash), () => (sweats ? TX.fleeceTexture(fit.pants.color) : wash === 'leather' ? TX.hideTexture() : TX.denimTexture(wash))), hide = wash === 'leather';
   const drop = (g, k) => (low ? once(pants + k + 'low', () => { // slung low: shorter in the rise and slimmer over the hips
     const h = g.clone(), p = h.attributes.position = g.attributes.position.clone();
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), q = 1 - 0.04 * smoothstep(y, 0.5, 0.78) * (1 - smoothstep(y, 0.86, 0.97)); p.setXYZ(i, p.getX(i) * q, y > 0.7 ? 0.7 + (y - 0.7) * 0.76 : y, 0.035 + (p.getZ(i) - 0.035) * q + knee(y)); }
     return h;
   }) : g);
-  for (const k of ['R', 'L']) add(drop(low ? mesh(pants, 'leg' + k) : inside(mesh(pants, 'leg' + k), pants + k + cut, { tee: 0.745, knit: 0.82, hoodie: 0.77, jacket: 0.79 }[cut]), k), once(pants + k + (sweats ? fit.pants.color : wash) + (fit.pants.tint ?? ''), () => cloth({ map, normalMap: image(`${pants}_leg${k}_n.jpg`), color: fit.pants.tint ?? 0xffffff, roughness: 0.95 }, sweats ? { kind: 'fleece', repeat: [18, 32], depth: 0.5, fuzz: 0.8, rib: [0.948, 1, 60, 0.6] } : { kind: 'denim', repeat: [20, 40], depth: 0.5, fuzz: 0.35 })));
+  for (const k of ['R', 'L']) add(drop(low ? mesh(pants, 'leg' + k) : inside(mesh(pants, 'leg' + k), pants + k + cut, { tee: 0.745, knit: 0.82, hoodie: 0.77, jacket: 0.79 }[cut]), k), once(pants + k + (sweats ? fit.pants.color : wash) + (fit.pants.tint ?? ''), () => cloth({ map, normalMap: image(`${pants}_leg${k}_n.jpg`), color: fit.pants.tint ?? 0xffffff, roughness: hide ? 0.34 : 0.95 }, hide ? { kind: 'leather', repeat: [7, 14], depth: 0.35, fuzz: 0.05 } : sweats ? { kind: 'fleece', repeat: [18, 32], depth: 0.5, fuzz: 0.8, rib: [0.948, 1, 60, 0.6] } : { kind: 'denim', repeat: [20, 40], depth: 0.5, fuzz: 0.35 })));
   if (low) {
     const W = shell(pants + '/legR', pants + '/legL'), a = W.reach(0, 0.96) - 0.007, f = W.face(0, 0.96, true).z, b = W.face(0, 0.96, false).z, w = ['hips', 1];
     const tube = (y0, y1, n, off) => loft((q) => { const y = lerp(y0, y1, q); return { c: V(0, y, (f + b) / 2), rx: a + off(q), rz: (b - f) / 2 - 0.007 + off(q), x: X, z: Z, w }; }, n, 96, [1, 1], [false, false], 2.3);
@@ -192,9 +205,13 @@ export function dress(look, fit, H) {
     const m = cloth({ vertexColors: false, map: TX.clothTexture({ color: '#c9c1b8' }), normalMap: image('knit_body_n.jpg'), roughness: 1 }, { kind: 'knit', repeat: [7, 9], fuzz: 0.8 });
     for (const s of [-1, 1]) lay('drape' + s, () => band([S.face(s * 0.138, 1.01, true, 0.02), S.face(s * 0.127, 1.24, true, 0.021), S.face(s * 0.11, 1.4, true, 0.018), V(s * 0.108, over(0.108) + 0.02, 0.03), S.face(s * 0.117, 1.4, false, 0.02), S.face(s * 0.12, 1.25, false, 0.02), S.face(s * 0.124, 1.04, false, 0.02)], false, (q) => [0.05 - 0.02 * Math.sin(q * Math.PI) ** 10 + 0.004 * Math.sin(q * 40), 0.019 + 0.002 * Math.sin(q * 69)], () => ['chest', 1]), m);
   }
+  if (t.check?.kind === 'fur') { // tufts that break the outline of the pile
+    const m = once('pile' + t.color, () => { const q = std({ map: TX.clothTexture({ color: t.color, check: t.check }), roughness: 1, side: THREE.DoubleSide }); q.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); }; q.customProgramCacheKey = () => 'pile'; return q; }); // both sides lit as the outside of the pile
+    for (const part of ['body', 'armR', 'armL']) add(once('tufts' + cut + part, () => tufts(mesh(cut, part), part === 'body' ? 4200 : 2300)), m);
+  }
   if (t.art === 'open') { // the two edges of an open zip, meeting low on the chest, and the ring of the shirt under it
-    for (const s of [-1, 1]) lay('open' + s, () => band(TX.opening(t).map(([x, y]) => spot(s * x, y, true, 0.004)), false, () => [0.0075, 0.0034], () => ['chest', 1]), once('edge' + t.color + !!t.check, () => cloth({ vertexColors: false, map: TX.clothTexture({ color: t.color, check: t.check }), roughness: 0.95 }, { kind: 'fleece', repeat: [2, 24], fuzz: 0.6 })));
-    if (t.check) lay('fold', () => foldedCollar(cut), once('leaf' + t.color, () => { const m = cloth({ vertexColors: false, map: TX.clothTexture({ color: t.color, check: t.check, collar: true }), roughness: 0.95 }, { kind: 'fleece', repeat: [24, 6], fuzz: 0.6 }); m.side = THREE.DoubleSide; return m; }));
+    for (const s of [-1, 1]) lay('open' + s, () => band(TX.opening(t).map(([x, y]) => spot(s * x, y, true, 0.004)), false, () => [0.0075, 0.0034], () => ['chest', 1]), once('edge' + t.color + !!t.check + t.check?.kind, () => cloth({ vertexColors: false, map: TX.clothTexture({ color: t.color, check: t.check }), roughness: 0.95 }, { kind: 'fleece', repeat: [2, 24], fuzz: 0.6 })));
+    if (t.check && (!t.check.kind || t.check.kind === 'fur')) lay('fold' + !!t.check.kind, () => foldedCollar(cut, t.check.kind === 'fur' ? 1.45 : 1), once('leaf' + t.color + t.check?.kind, () => { const m = cloth({ vertexColors: false, map: TX.clothTexture({ color: t.color, check: t.check, collar: true }), roughness: 0.95 }, { kind: 'fleece', repeat: [24, 6], fuzz: 0.6 }); m.side = THREE.DoubleSide; return m; }));
     if (!t.check) for (const s of [-1, 1]) lay('teeth' + s, () => band(TX.opening(t).map(([x, y]) => spot(s * (x - 13), y, true, 0.0048)), false, () => [0.0022, 0.0018], () => ['chest', 1], 90), METAL.silver);
     if (!t.check) lay('closed', () => band([430, 520, 640, 760, 880].map((y) => spot(0, y, true, 0.0025)), false, () => [0.0026, 0.0018], () => ['chest', 1]), METAL.silver); if (!t.check) { const p = spot(0, 452, true, 0.007), g = new THREE.BoxGeometry(0.008, 0.024, 0.003); g.translate(p.x, p.y, p.z); pin(g, METAL.silver); }
     add(mesh('base', 'collar_tee'), once('inner' + t.under, () => cloth({ map: TX.clothTexture({ color: t.under }, 'tee'), normalMap: image('tee_body_n.jpg'), normalScale: new THREE.Vector2(0, 0) }, { kind: 'jersey', repeat: [26, 2], fuzz: 0.6, rib: [0, 1, 150, 0.5] })));
@@ -214,6 +231,10 @@ export function dress(look, fit, H) {
   }
   if (c === 'tags') hang('t', 0.165, 0.0023, 0.0008, METAL.silver);
   if (c === 'collar') hang('c', 0.062, 0.003, 0.0011, METAL.silver);
+  if (c === 'spark') { // thick links and a jagged silver spark, our own
+    hang('q', 0.17, 0.0078, 0.0021, METAL.silver, 0.078); const p = S.face(0, 1.3, true, 0.011), s = new THREE.Shape(); for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI * 2 + 0.26, q = i % 2 ? 0.0085 : i % 4 ? 0.0215 : 0.0265; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } s.holes.push(new THREE.Path().absarc(0, 0, 0.0048, 0, Math.PI * 2));
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.0028, bevelThickness: 0.0011, bevelSize: 0.0011, bevelSegments: 2 }); g.translate(p.x, p.y - 0.006, p.z - 0.002); pin(g, METAL.silver); const b = new THREE.TorusGeometry(0.0065, 0.0016, 8, 18); b.translate(p.x, p.y + 0.024, p.z); pin(b, METAL.silver);
+  }
   if (c === 'charms') { // two thin chains with small things picked up along the way
     hang('m', 0.1, 0.0017, 0.0005, METAL.gold); hang('m', 0.15, 0.0019, 0.0006, METAL.silver);
     const at = (x, y, off = 0.006) => S.face(x, y, true, off), set = (g, p, m) => { g.translate(p.x, p.y, p.z); pin(g, m); }, tint = (n, color, metalness = 0.2) => once('charm' + n, () => std({ color, roughness: 0.25, metalness }));

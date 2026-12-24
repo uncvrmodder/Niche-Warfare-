@@ -43,6 +43,8 @@ const SHAG = { cut: 'layers', root: '#1a110d', mid: '#443127', tip: '#75594a' };
 
 const AUBURN = { cut: 'curls', root: '#26140f', mid: '#5c2c1f', tip: '#96502f', shine: 0.75 }, BROWN = { cut: 'curls', root: '#2e1f17', mid: '#6b4934', tip: '#a0754f', shine: 0.75 }, DARK = { cut: 'curls', root: '#1f1611', mid: '#4a3325', tip: '#7c5a3f', shine: 0.75 };
 
+const TAIL = { cut: 'skullet', root: '#231b17', mid: '#46362b', tip: '#6b5241', shine: 0.5 };
+
 export const LOOKS = {
   nettspend: {
     name: 'Nettspend', gun: 'goldie', face: nettFace, skin: 0xdcb9a4, tattoos: true, lipStud: true, freckles: true, ears: false,
@@ -147,6 +149,23 @@ export const LOOKS = {
       { name: 'Red curtain', hair: DARK, top: { color: '#14181d', art: 'college', sleeves: true }, chain: 'charms', pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0xe6e2da, stripe: 0x17181a, sole: 0xf0ece2 } },
       { name: 'Flannel', hair: BROWN, top: { color: '#d9d0bd', art: 'open', under: '#141518', sleeves: true, bulk: 0.012, check: { ground: '#e4dccb', wide: '#4c4a4a', thin: '#7d2f33', line: '#8c3a3c' } }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8 } },
       { name: 'White waffle', septum: 0xd5d8dc, hair: BROWN, top: { color: '#e9e6df', art: 'faded', sleeves: true, weave: 'waffle' }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8 } },
+    ],
+  },
+  fakemink: {
+    name: 'Fakemink', gun: 'twobit', skin: 0xc9a083, ears: true, facialHair: 'goatee', slim: 0.02, narrow: 0.94, mole: [1.9, 6.1],
+    face: {
+      smoothCheeks: true, soft: 0.5,
+      skull: nettFace.skull.map(([y, w, f, b]) => [y, w * (y < -0.05 ? 1.025 : 1), f, b]),
+      jaw: nettFace.jaw.map(([x, y]) => [x * 1.09, y - 0.0012]), profile: nettFace.profile, reach: nettFace.reach,
+      lips: xavFace.lips.map(([x, a, b, c]) => [x * 0.94, a, b, c]), nose: { width: 1.06, lift: 0.0002 },
+    },
+    iris: ['#3a2519', '#352218', '#1a100c'],
+    paint: { base: '#cba386', neck: '#c9a083', under: '202,132,98,0.7', shine: '246,216,188,0.5', lipTop: '#ab6c60', lipLow: '#cb8078', lipEnd: '178,116,96,0.8', lipEndLow: '194,132,114,0.7', brow: [24, 17, 14], browWidth: 1.45, eyeWidth: 0.96, eyeHeight: 0.95 },
+    fits: [
+      { name: 'Red fur', hair: TAIL, top: { color: '#8c1420', art: 'open', under: '#121215', sleeves: true, bulk: 0.012, check: { kind: 'fur', ground: '#8c1420', bars: '#120b0d', light: '#c4303a' } }, pants: { kind: 'jeans', wash: 'black' }, chain: 'spark', shoes: { color: 0x141416, stripe: 0xe9e6df, sole: 0x1b1b1e } },
+      { name: 'Blue jumper', hair: TAIL, top: { color: '#79bdd4', art: 'baroque', edge: '#5f7680', sleeves: true }, pants: { kind: 'jeans', wash: 'leather', low: { color: '#e9e9ea', band: '#141416' } }, shoes: { color: 0x3a2418, panel: 0x8a5a34, sole: 0x141414 } },
+      { name: 'Silk roses', hair: TAIL, top: { color: '#ebe0c8', art: 'open', under: '#efece6', sleeves: true, bulk: 0.012, trim: '#ece5d4', check: { kind: 'floral', ground: '#ebe0c8', petals: ['#7d5136', '#a07a5a', '#b89aa6', '#c7a98b', '#8f6a72'], leaf: ['#b7a075', '#9c8a62', '#c9b48e'] } }, pants: { kind: 'jeans', wash: 'black' }, belt: { color: 0x3b2117 }, shoes: { color: 0x4a2318, panel: 0x5d2d1f, sole: 0x24130d, lace: 0x4a2318 } },
+      { name: 'Red shell', hair: TAIL, hood: true, top: { color: '#5a1219', art: 'zip', cut: 'jacket', sleeves: true, roughness: 0.42 }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x141416, stripe: 0xe9e6df, sole: 0x1b1b1e } },
     ],
   },
 };
