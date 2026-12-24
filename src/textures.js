@@ -30,6 +30,13 @@ function grain(g, w, h, amount, seed = 1) {
   g.putImageData(img, 0, 0);
 }
 
+// The same idea laid down as one tiled image, for cloth: quick enough for the largest canvases.
+let specks = null;
+function speckle(g, w, h, amount) {
+  if (!specks) { const [c, q] = canvas(256), im = q.createImageData(256, 256), r = rng(3); for (let i = 0; i < im.data.length; i += 4) { const v = r() > 0.5 ? 255 : 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = r() * 60; } q.putImageData(im, 0, 0); specks = c; }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = amount / 40; g.fillStyle = g.createPattern(specks, 'repeat'); g.fillRect(0, 0, w, h); g.restore();
+}
+
 // Soft dark and light patches: creases, stains, grime.
 function smudge(g, w, h, count, size, dark, light, seed) {
   const r = rng(seed);
@@ -42,16 +49,23 @@ function smudge(g, w, h, count, size, dark, light, seed) {
   }
 }
 
-// Wraps the torso once. The chest is at u = 0.75, and u runs right to left as seen from the front.
-// Shirt body: u runs round the chest (0.75 is the front), v from hem to collar.
-export function topTexture({ color, art }) {
-  const [c, g] = canvas(2048, 1024);
-  g.fillStyle = color; g.fillRect(0, 0, 2048, 1024);
-  const pale = art === 'tape' || color === '#efe7dc';
-  if (pale) smudge(g,2048,1024,90,150,'rgba(64,43,40,.1)','rgba(255,250,235,.13)',5);
-  else smudge(g, 2048, 1024, 90, 150, art === 'chest' ? 'rgba(70,50,30,.13)' : 'rgba(0,0,0,.4)', art === 'chest' ? 'rgba(255,250,235,.16)' : 'rgba(95,95,100,.13)', 5);
-  if (art === 'dots') dots(g, 2048, 1024, 128, 1024 / 9, 15, 13);
-  g.save(); g.translate(1536, 330); g.scale(-1, 1); g.textAlign = 'center';
+// Shirt body: u runs round the chest (0.75 is the front, and it runs right to left as seen from there), v is height,
+// from 0.792 m at the bottom to 1.512 m. stretch: how much wider than tall a pixel must be drawn to look square on the cloth.
+export const TOP_H = 1300;
+const HEM = { tee: 0.0736, knit: 0.1986, hoodie: 0.1292, jacket: 0.15 };
+const heavy = (color) => parseInt(color.slice(1, 3), 16) * 0.3 + parseInt(color.slice(3, 5), 16) * 0.59 + parseInt(color.slice(5, 7), 16) * 0.11;
+function sewn(g, x0, x1, y, light) { // a double row of stitches with the slight pucker beside it
+  g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x0, y - 4, x1 - x0, 13);
+  g.fillStyle = light ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.3)'; for (let x = x0; x < x1; x += 7) { g.fillRect(x, y, 5, 1.6); g.fillRect(x + 2, y + 6, 5, 1.6); }
+}
+export function topTexture({ color, art }, cut = 'tee', stretch = 1) {
+  const H = TOP_H, [c, g] = canvas(2048, H), pale = heavy(color) > 120, base = H * (1 - HEM[cut]);
+  g.fillStyle = color; g.fillRect(0, 0, 2048, H);
+  smudge(g, 2048, H, 70, 210, pale ? 'rgba(70,52,40,.07)' : 'rgba(0,0,0,.2)', pale ? 'rgba(255,252,242,.1)' : 'rgba(110,110,118,.07)', 5);
+  if (art === 'heather') heather(g, 2048, H);
+  if (art === 'halftone') halftone(g, 2048, H, 1);
+  if (art === 'dots') dots(g, 2048, H, 128, H / 11, 14, 14 / stretch * 0.98);
+  g.save(); g.translate(1536, 330); g.scale(-stretch, 1); g.textAlign = 'center';
   if (art === 'stripes') {
     g.strokeStyle='#e6dfdb'; g.lineWidth=5;
     for (const s of [-1,1]) for (const d of [0,16]) {
@@ -59,19 +73,25 @@ export function topTexture({ color, art }) {
       g.quadraticCurveTo(s*344,-275+d,s*522,-206+d); g.stroke();
     }
   } else if (art === 'zip') {
-    g.fillStyle = '#0f0e12'; g.fillRect(-14,-330,28,1024); g.fillRect(-355,-16,710,30);
+    g.fillStyle = '#0f0e12'; g.fillRect(-14,-330,28,H); g.fillRect(-355,-16,710,30);
     g.fillStyle = '#b8b6b4'; g.fillRect(-350,-6,700,9);
     for (let x=-350;x<=350;x+=6) g.fillRect(x,-9,3,15);
-    for (let y=-330;y<694;y+=7) g.fillRect(-7,y,14,5);
+    for (let y=-330;y<H-330;y+=7) g.fillRect(-7,y,14,5);
     g.fillStyle = '#eeeae7'; g.fillRect(-9,-13,18,62);
     g.fillStyle = '#514e4a'; g.fillRect(-5,29,10,10);
+  } else if (art === 'halftone') {
+    g.fillStyle = 'rgba(12,12,16,.85)'; g.fillRect(-30, -330, 7, H); g.fillRect(24, -330, 7, H); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(-22, -330, 45, H);
+    for (const q of [-1, 1]) { g.strokeStyle = 'rgba(12,12,16,.8)'; g.lineWidth = 7; g.beginPath(); g.moveTo(q * 150, 470); g.lineTo(q * 330, 250); g.stroke(); }
+  } else if (art === 'track') { // a zipped front, bright tape on the zips
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(-16, -330, 32, H); g.fillStyle = '#e0532c'; g.fillRect(-12, -330, 7, H); g.fillRect(5, -330, 7, H); g.fillStyle = '#b9bdc2'; for (let y = -330; y < H - 330; y += 8) g.fillRect(-4, y, 8, 4);
+    for (const q of [-1, 1]) { g.strokeStyle = '#e0532c'; g.lineWidth = 8; g.beginPath(); g.moveTo(q * 130, -40); g.quadraticCurveTo(q * 230, -70, q * 330, -40); g.stroke(); }
   } else if (art === 'piping') {
     g.fillStyle='#694436';
     g.beginPath(); g.moveTo(-196,-330); g.lineTo(196,-330); g.lineTo(0,54); g.fill();
     for (const s of [-1,1]) {
       g.save(); g.scale(s,1);
       g.lineWidth=7; g.strokeStyle='#efebdc';
-      g.beginPath(); g.moveTo(240,-330); g.lineTo(125,-183); g.lineTo(193,-112); g.lineTo(24,260); g.lineTo(24,694); g.stroke();
+      g.beginPath(); g.moveTo(240,-330); g.lineTo(125,-183); g.lineTo(193,-112); g.lineTo(24,260); g.lineTo(24,H); g.stroke();
       g.strokeRect(183,-34,239,196); g.strokeRect(183,-34,239,61);
       g.fillStyle='#b9b9b4';
       for (const [x,y] of [[298,0],[38,363],[38,513]]) { g.beginPath(); g.arc(x,y,11,0,Math.PI*2); g.fill(); }
@@ -106,8 +126,8 @@ export function topTexture({ color, art }) {
       g.fillStyle = '#d2cabc'; g.font = 'italic 900 58px sans-serif'; if (s === 1) g.fillText('07',166,35);
       g.restore();
     }
-    g.fillStyle = '#0b0a0f'; g.fillRect(-14,-330,28,1024);
-    g.fillStyle = '#bbb9ad'; for (let y=-330;y<694;y+=10) g.fillRect(-6,y,12,5);
+    g.fillStyle = '#0b0a0f'; g.fillRect(-14,-330,28,H);
+    g.fillStyle = '#bbb9ad'; for (let y=-330;y<H-330;y+=10) g.fillRect(-6,y,12,5);
   } else if (art === 'sun' || art === 'gothic') {
     g.fillStyle = art === 'sun' ? '#511d36' : '#e6cfac';
     g.translate(0,70);
@@ -127,17 +147,27 @@ export function topTexture({ color, art }) {
     g.fillStyle = '#0a0a0c'; g.fillRect(-140, 30, 280, 84); g.strokeStyle = '#2c2c32'; g.lineWidth = 4; g.strokeRect(-140, 30, 280, 84);
     g.fillStyle = '#f1efe9'; g.font = 'italic 900 66px "Helvetica Neue", Arial, sans-serif'; g.fillText('1c34', 0, 95);
   }
-  g.restore(); grain(g, 2048, 1024, 16);
+  g.restore();
+  if (cut === 'tee') sewn(g, 0, 2048, base - 38, !pale); else sewn(g, 0, 2048, base - 104, !pale);
+  speckle(g, 2048, H, 7);
   return texture(c);
+}
+function heather(g, w, h) { const r = rng(23), n = (w * h) / 130; for (let i = 0; i < n; i++) { g.fillStyle = r() > 0.5 ? 'rgba(250,250,252,.2)' : 'rgba(40,42,50,.2)'; g.fillRect(r() * w, r() * h, 1 + r() * 5, 1); } }
+function halftone(g, w, h, k) { // a colour print blown up until its dots show
+  const s = 30 * k, blob = (seed) => { const r = rng(seed), p = Array.from({ length: Math.round((w * h) / (52000 * k * k)) }, () => [r() * w, r() * h, (60 + r() * 90) * k]); return (x, y) => { let v = 0; for (const [a, b, q] of p) { const dx = Math.min(Math.abs(x - a), w - Math.abs(x - a)); v += Math.exp(-(dx * dx + (y - b) ** 2) / (q * q)); } return v; }; };
+  g.fillStyle = '#e9d9a8'; g.fillRect(0, 0, w, h);
+  [['#f0c21c', 0.1, 5], ['#d8372b', 0.5, 9], ['#1f8a72', 1, 14], ['#15151c', 0.75, 21]].forEach(([col, turn, seed], n) => { const f = blob(seed), nx = Math.round(w / s), ny = Math.round(h / s); g.fillStyle = col; for (let j = -1; j <= ny; j++) for (let i = 0; i < nx; i++) { const x = ((i + (j % 2 ? 0.5 : 0) + turn * 0.4) * w) / nx, y = (j + turn * 0.5) * s, q = s * Math.min(0.62, 0.16 + 0.3 * f(x, y) * [0.9, 0.85, 0.75, 0.6][n]); g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); if (x + q > w) { g.beginPath(); g.arc(x - w, y, q, 0, 7); g.fill(); } } });
 }
 function dots(g, w, h, sx, sy, rx, ry) { // staggered rows that tile
   g.fillStyle = '#efede6';
   for (let j = w > 1000 ? 1 : 0; j * sy < h - 1; j++) for (let i = 0; i * sx < w - 1; i++) { g.beginPath(); g.ellipse((i + (j % 2 ? 0.75 : 0.25)) * sx, (j + 0.5) * sy, rx, ry, 0, 0, 7); g.fill(); }
 }
-export function clothTexture({ color, art }) { // matching sleeves
-  const [c, g] = canvas(512), pale = art === 'chest' || art === 'tape' || color === '#efe7dc';
+export function clothTexture({ color, art }, cut = 'tee') { // matching sleeves: v from the shoulder to the cuff
+  const [c, g] = canvas(512), pale = heavy(color) > 120;
   g.fillStyle = color; g.fillRect(0, 0, 512, 512);
-  smudge(g, 512, 512, 40, 90, pale ? 'rgba(70,50,30,.13)' : 'rgba(0,0,0,.4)', pale ? 'rgba(255,250,235,.16)' : 'rgba(95,95,100,.13)', 6);
+  smudge(g, 512, 512, 16, 120, pale ? 'rgba(70,52,40,.06)' : 'rgba(0,0,0,.16)', pale ? 'rgba(255,252,242,.08)' : 'rgba(110,110,118,.04)', 6);
+  if (art === 'heather') heather(g, 512, 512);
+  if (art === 'halftone') halftone(g, 512, 512, 0.62);
   if (art === 'dots') dots(g, 512, 512, 512 / 6, 512 / 10, 10, 6.5);
   if (art === 'stripes') {
     g.fillStyle='#e6dfdb';
@@ -150,46 +180,91 @@ export function clothTexture({ color, art }) { // matching sleeves
     g.fillStyle = '#ad2639'; g.fillRect(0,82,512,58);
     g.fillStyle = '#e6e2d6'; g.fillRect(0,148,512,8);
   }
-  grain(g, 512, 512, 16);
+  const end = cut === 'tee' ? 0.5 : 0.765; sewn(g, 0, 512, 512 * (1 - end), !pale);
+  speckle(g, 512, 512, 7);
   return texture(c);
 }
-export function fleeceTexture() { // heather grey sweatpants, creased
-  const [c, g] = canvas(512, 1024), r = rng(41);
-  g.fillStyle = '#7f8388'; g.fillRect(0, 0, 512, 1024);
-  smudge(g, 512, 1024, 70, 120, 'rgba(40,42,48,.28)', 'rgba(230,230,232,.2)', 15);
-  g.filter = 'blur(6px)';
-  for (let i = 0; i < 60; i++) { const x = r() * 512, y = r() * 1024, w = 60 + r() * 120, k = (r() - 0.5) * 60; for (const [o, col] of [[0, 'rgba(30,32,38,.3)'], [7, 'rgba(235,235,238,.2)']]) { g.strokeStyle = col; g.lineWidth = 4 + r() * 6; g.beginPath(); g.moveTo(x, y + o); g.quadraticCurveTo(x + w / 2, y + o + k, x + w, y + o + k * 0.5); g.stroke(); } }
-  g.filter = 'none';
-  for (let i = 0; i < 9000; i++) { g.fillStyle = r() > 0.5 ? 'rgba(235,235,238,.13)' : 'rgba(35,36,42,.16)'; g.fillRect(r() * 512, r() * 1024, 1.5, 3 + r() * 6); }
-  grain(g, 512, 1024, 20); return texture(c);
+// Trouser legs: u runs round the leg (0 the outer seam, 0.5 the inner, 0.75 the front), v is height, 0 to 1 m.
+export function fleeceTexture(color = '#85888d') { // heather sweatpants
+  const W = 1024, H = 2048, [c, g] = canvas(W, H), r = rng(41), y = (m) => (1 - m) * H;
+  g.fillStyle = color; g.fillRect(0, 0, W, H);
+  smudge(g, W, H, 60, 260, 'rgba(40,42,48,.12)', 'rgba(240,240,244,.1)', 15);
+  for (let i = 0; i < 15000; i++) { g.fillStyle = r() > 0.5 ? 'rgba(245,245,248,.15)' : 'rgba(30,31,38,.17)'; g.fillRect(r() * W, r() * H, 1.5, 3 + r() * 7); }
+  for (const x of [0, W / 2, W]) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x - 2, 0, 4, H); g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(x - 9, 0, 18, H); }
+  g.strokeStyle = 'rgba(20,20,26,.55)'; g.lineWidth = 5; g.beginPath(); g.moveTo(W * 0.9, y(0.925)); g.lineTo(W * 0.985, y(0.8)); g.stroke(); // pocket
+  g.strokeStyle = 'rgba(20,20,26,.3)'; g.lineWidth = 2; g.beginPath(); g.moveTo(W * 0.875, y(0.925)); g.lineTo(W * 0.965, y(0.795)); g.stroke();
+  sewn(g, 0, W, y(0.945), false); sewn(g, 0, W, y(0.1), false);
+  speckle(g, W, H, 10); return texture(c);
 }
-export function boxerTexture() { // blue waistband showing above the sweats
-  const [c, g] = canvas(1024, 64);
-  g.fillStyle = '#2d4a86'; g.fillRect(0, 0, 1024, 64); g.fillStyle = '#1e3463'; g.fillRect(0, 30, 1024, 34); g.fillStyle = 'rgba(220,228,245,.75)'; for (let x = 0; x < 1024; x += 64) g.fillRect(x + 8, 11, 34, 6);
-  grain(g, 1024, 64, 14); return texture(c);
+export function boxerTexture({ color, check = 'rgba(235,240,250,.2)' }) { // checked cotton boxers
+  const [c, g] = canvas(1024, 128); g.fillStyle = color; g.fillRect(0, 0, 1024, 128);
+  g.fillStyle = 'rgba(0,0,0,.2)'; for (let x = 0; x < 1024; x += 32) g.fillRect(x, 0, 14, 128); for (let y = 0; y < 128; y += 42) g.fillRect(0, y, 1024, 18);
+  g.fillStyle = check; for (let x = 23; x < 1024; x += 32) g.fillRect(x, 0, 2, 128); for (let y = 30; y < 128; y += 42) g.fillRect(0, y, 1024, 3);
+  speckle(g, 1024, 128, 8); return texture(c);
+}
+export function towelTexture([middle, edge]) { // a sweatband: loops of terry with coloured edges
+  const [c, g] = canvas(256, 128), r = rng(3); g.fillStyle = middle; g.fillRect(0, 0, 256, 128); g.fillStyle = edge; g.fillRect(0, 0, 256, 36); g.fillRect(0, 92, 256, 36);
+  for (let i = 0; i < 3000; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.16)'; g.fillRect(r() * 256, r() * 128, 2, 3); } return texture(c);
+}
+export function bandTexture({ band, color }) { // elastic waistband with a woven stripe
+  const [c, g] = canvas(1024, 64); g.fillStyle = band; g.fillRect(0, 0, 1024, 64); g.fillStyle = color; g.fillRect(0, 13, 1024, 5); g.fillRect(0, 46, 1024, 5);
+  g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 0, 1024, 3); g.fillRect(0, 60, 1024, 4); speckle(g, 1024, 64, 8); return texture(c);
 }
 
-export function denimTexture() { // one leg: u around, v from hem to hip
-  const [c, g] = canvas(512, 1024), r = rng(12);
-  g.fillStyle = '#2a3546'; g.fillRect(0, 0, 512, 1024);
-  g.save(); g.translate(384, 330); g.scale(0.55, 2); // worn thigh
-  const q = g.createRadialGradient(0, 0, 0, 0, 0, 170);
-  q.addColorStop(0, 'rgba(134,156,184,.62)'); q.addColorStop(1, 'rgba(134,156,184,0)');
-  g.fillStyle = q; g.fillRect(-200, -200, 400, 400); g.restore();
+const WASH = { // cloth, worn colour, how worn, thread
+  blue: ['#2b3a55', '150,172,204', 0.62, '#a9793f'], indigo: ['#1c2536', '104,124,158', 0.45, '#8f6a3c'], light: ['#5f7898', '204,216,230', 0.7, '#c09a62'],
+  black: ['#17181c', '88,90,98', 0.42, '#3a3b42'], grey: ['#4b4f58', '168,172,180', 0.5, '#74777f'], sand: ['#a59a85', '222,214,196', 0.5, '#7d6e55'],
+};
+export function denimTexture(wash = 'blue') {
+  const [base, worn, much, thread] = WASH[wash], W = 1024, H = 2048, [c, g] = canvas(W, H), r = rng(12), y = (m) => (1 - m) * H;
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  const fade = (u, m, rx, ry, a) => { g.save(); g.translate(u * W, y(m)); g.scale(rx, ry); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (let i = 0; i <= 5; i++) q.addColorStop(i / 5, `rgba(${worn},${a * much * (0.5 + 0.5 * Math.cos(i / 5 * Math.PI))})`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
+  fade(0.75, 0.66, 250, 560, 1.15); fade(0.74, 0.42, 200, 330, 0.7); fade(0.25, 0.8, 210, 260, 0.75); fade(0.25, 0.36, 190, 380, 0.4); // thigh, knee, seat, calf
+  smudge(g, W, H, 70, 150, 'rgba(8,10,16,.16)', `rgba(${worn},.12)`, 9);
+  const line = (pts, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(...pts[0]); g.quadraticCurveTo(...pts[1], ...pts[2]); g.stroke(); };
+  const crease = (u, m, len, tilt, sag, w, a) => { const x = u * W, Y = y(m), X = x + len, Z = Y - tilt; line([[x, Y], [(x + X) / 2, (Y + Z) / 2 + sag], [X, Z]], w, `rgba(${worn},${a})`); line([[x, Y + w * 0.95], [(x + X) / 2, (Y + Z) / 2 + sag + w * 0.95], [X, Z + w * 0.95]], w * 0.8, `rgba(8,10,18,${a * 0.8})`); };
   g.filter = 'blur(5px)';
-  for (let i = 0; i < 70; i++) { // creases
-    const x = r() * 512, y = r() * 1024, w = 40 + r() * 110, k = (r() - 0.5) * 40;
-    for (const [o, col] of [[0, 'rgba(0,0,0,.33)'], [5, 'rgba(150,155,165,.15)']]) {
-      g.strokeStyle = col; g.lineWidth = 3 + r() * 5; g.beginPath(); g.moveTo(x, y + o); g.quadraticCurveTo(x + w / 2, y + o + k, x + w, y + o + k * 0.6); g.stroke();
-    }
-  }
+  for (let i = 0; i < 7; i++) crease(0.55 + r() * 0.03, 0.83 - i * 0.017, 210 + r() * 130, 34 - i * 20, 10 + r() * 14, 9 + r() * 5, 0.34 * much); // whiskers
+  for (let i = 0; i < 9; i++) crease(0.12 + r() * 0.05, 0.56 - i * 0.018, 170 + r() * 80, (r() - 0.5) * 60, 14 * (r() - 0.5), 8 + r() * 5, 0.26 * much); // behind the knee
+  for (let i = 0; i < 46; i++) crease(r(), 0.06 + 0.27 * r() ** 1.4, 90 + r() * 200, (r() - 0.5) * 70, (r() - 0.5) * 50, 6 + r() * 7, (0.12 + r() * 0.2) * much); // stacked above the shoe
   g.filter = 'none';
-  for (let i = 0; i < 2600; i++) { g.fillStyle = r() > 0.5 ? 'rgba(170,175,185,.07)' : 'rgba(0,0,0,.14)'; g.fillRect(r() * 512, r() * 1024, 1, 10 + r() * 50); }
-  g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, 5, 1024); g.fillRect(253, 0, 5, 1024);
-  grain(g, 512, 1024, 22);
+  for (let i = 0; i < 6500; i++) { g.fillStyle = r() > 0.5 ? `rgba(${worn},.1)` : 'rgba(6,8,14,.13)'; g.fillRect(r() * W, r() * H, 1.4, 12 + r() * 90); } // slubs
+  // Raised seams wear pale on top and dark beside.
+  const seam = (x, y0, y1) => { g.fillStyle = 'rgba(5,7,12,.5)'; g.fillRect(x - 3, y0, 3, y1 - y0); g.fillStyle = `rgba(${worn},${0.35 * much})`; g.fillRect(x + 1, y0, 12, y1 - y0); for (let t = y0; t < y1; t += 26 + r() * 30) { g.fillStyle = `rgba(${worn},${0.5 * much * r()})`; g.fillRect(x + 1, t, 13, 8 + r() * 12); } };
+  seam(4, 0, H); seam(W / 2, 0, H);
+  const stitch = (path, w = 2.4) => { g.save(); g.setLineDash([9, 4.5]); g.strokeStyle = thread; g.lineWidth = w; g.stroke(path); g.restore(); }, P = (d) => new Path2D(d), px = (u) => u * W;
+  for (const o of [16, 22]) { stitch(P(`M${W / 2 + o} 0V${H}`)); }
+  // Back pocket, front pocket, fly, waistband.
+  const pk = P(`M${px(0.13)} ${y(0.88)}H${px(0.37)}L${px(0.36)} ${y(0.755)}L${px(0.25)} ${y(0.73)}L${px(0.14)} ${y(0.755)}Z`); g.save(); g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 12; g.strokeStyle = 'rgba(5,7,12,.5)'; g.lineWidth = 4; g.stroke(pk); g.restore(); stitch(pk); stitch(P(`M${px(0.135)} ${y(0.862)}H${px(0.365)}`));
+  for (const o of [0, 9]) stitch(P(`M${px(0.86)} ${y(0.945) + o}Q${px(0.885)} ${y(0.865) + o} ${px(0.998)} ${y(0.85) + o}`)); g.fillStyle = 'rgba(5,7,12,.42)'; g.fill(P(`M${px(0.868)} ${y(0.945)}Q${px(0.89)} ${y(0.872)} ${px(0.998)} ${y(0.86)}V${y(0.945)}Z`));
+  for (const o of [0, 8]) stitch(P(`M${px(0.6) + o} ${y(0.945)}V${y(0.86)}Q${px(0.59) + o} ${y(0.825)} ${px(0.51)} ${y(0.815)}`));
+  g.fillStyle = 'rgba(5,7,12,.45)'; g.fillRect(0, y(0.947), W, 5); stitch(P(`M0 ${y(0.943) - 14}H${W}`)); stitch(P(`M0 ${y(0.985)}H${W}`));
+  for (const u of [0.02, 0.27, 0.68]) { g.fillStyle = base; g.fillRect(px(u), y(0.992), 22, 108); g.strokeStyle = 'rgba(5,7,12,.6)'; g.lineWidth = 2; g.strokeRect(px(u), y(0.992), 22, 108); }
+  for (const [u, m] of [[0.862, 0.938], [0.985, 0.853]]) { g.fillStyle = '#8a6a44'; g.beginPath(); g.arc(px(u), y(m), 6, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(5,7,12,.4)'; g.fillRect(0, y(0.092), W, 4); stitch(P(`M0 ${y(0.088)}H${W}`)); // hem, roped and rubbed pale
+  for (let x = 0; x < W; x += 20) { g.fillStyle = `rgba(${worn},${(0.2 + r() * 0.5) * much})`; g.beginPath(); g.ellipse(x, y(0.064), 13, 5, -0.7, 0, 7); g.fill(); }
+  speckle(g, W, H, 11);
   return texture(c);
 }
 
+export function shoeTexture({ color = 0xe9e6df, panel, stripe, sole = 0xe4e1da, lace = 0xe8e6e0 }, laces = false) { // the shoe's side, toe on the left
+  const W = 1024, H = 384, [c, g] = canvas(W, H), r = rng(51), hex = (n) => '#' + n.toString(16).padStart(6, '0'), X = (z) => ((z * 4 + 0.8) / 1.3) * W, Y = (y) => H - ((y * 4) / 0.5) * H;
+  const dark = heavy(hex(color)) < 90, path = (pts) => { const p = new Path2D(); p.moveTo(X(pts[0][0]), Y(pts[0][1])); for (const q of pts.slice(1)) q.length > 2 ? p.quadraticCurveTo(X(q[0]), Y(q[1]), X(q[2]), Y(q[3])) : p.lineTo(X(q[0]), Y(q[1])); return p; };
+  g.fillStyle = hex(color); g.fillRect(0, 0, W, H);
+  const tone = panel === undefined ? (dark ? 'rgba(255,255,255,.07)' : 'rgba(60,50,44,.13)') : hex(panel);
+  const parts = [path([[-0.2, 0], [-0.2, 0.09], [-0.15, 0.09, -0.128, 0.03], [-0.12, 0]]), path([[0.045, 0], [0.06, 0.06, 0.05, 0.14], [0.13, 0.14], [0.13, 0]]), path([[-0.105, 0.066], [-0.07, 0.05, -0.02, 0.066], [0.01, 0.078, 0.03, 0.095], [0.02, 0.135], [-0.12, 0.135]])];
+  for (const p of parts) { g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 9; g.shadowOffsetY = 3; g.fillStyle = tone; g.fill(p); g.restore(); }
+  if (stripe !== undefined) { const p = path([[-0.09, 0.028], [-0.04, 0.03, 0.05, 0.07], [0.052, 0.082], [-0.03, 0.044, -0.085, 0.044]]); g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 6; g.fillStyle = hex(stripe); g.fill(p); g.restore(); parts.push(p); }
+  g.setLineDash([7, 4]); g.lineWidth = 2; for (const p of parts) { g.save(); g.translate(0, 6); g.strokeStyle = dark ? 'rgba(230,230,235,.4)' : 'rgba(50,42,38,.4)'; g.stroke(p); g.restore(); } g.setLineDash([]);
+  g.fillStyle = 'rgba(0,0,0,.4)'; for (let i = 0; i < 7; i++) for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(X(-0.112 + i * 0.0065), Y(0.05 - j * 0.008 + i * 0.001), 3.2, 0, 7); g.fill(); }
+  if (laces) { g.fillStyle = hex(lace); g.fillRect(0, 0, W, Y(0.05)); }
+  const edge = new Path2D(); edge.moveTo(0, H); for (const [z, y] of [[-0.21, 0.038], [-0.185, 0.0365], [-0.15, 0.0305], [-0.08, 0.0305], [-0.04, 0.0315], [0.05, 0.0355], [0.105, 0.0385], [0.14, 0.039]]) edge.lineTo(X(z), Y(y)); edge.lineTo(W, H); edge.closePath();
+  g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 8; g.shadowOffsetY = -4; g.fillStyle = hex(sole); g.fill(edge); g.restore(); // rubber
+  g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 2.5; for (const o of [9, 40]) { g.save(); g.translate(0, o); g.stroke(edge); g.restore(); } g.fillStyle = 'rgba(0,0,0,.22)'; for (let x = 0; x < W; x += 9) g.fillRect(x, Y(0.011), 4, H);
+  smudge(g, W, H, 40, 90, 'rgba(40,34,30,.13)', 'rgba(255,255,255,.07)', 52); g.fillStyle = 'rgba(40,32,26,.12)'; g.fillRect(0, Y(0.018), W, H);
+  for (let i = 0; i < 60; i++) { g.strokeStyle = `rgba(30,25,22,${0.1 * r()})`; g.lineWidth = 1 + r() * 2; const x = r() * W, y = Y(0.02 + r() * 0.03); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 70, y + (r() - 0.5) * 16); g.stroke(); }
+  speckle(g, W, H, 8); const t = texture(c); t.repeat.set(1 / 1.3, 2); t.offset.set(0.8 / 1.3, 0); return t;
+}
 export function leatherTexture() { // scuffed white belt with punched holes
   const [c, g] = canvas(1024, 64), r = rng(8);
   g.fillStyle = '#d3d0c8'; g.fillRect(0, 0, 1024, 64);
@@ -358,7 +433,12 @@ export function faceTexture(look) {
     for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(140,84,64,${0.08 + r() * 0.2})`; g.beginPath(); g.arc((r() - 0.5) * 11, -4.5 + r() * 5, 0.02 + r() * 0.03, 0, 7); g.fill(); }
     g.fillStyle = 'rgba(84,48,40,.8)'; g.beginPath(); g.arc(-3.9, -4.6, 0.075, 0, 7); g.fill();
   }
-  if (look.facialHair) { // thin moustache, a patch under the lip, light sideburns and jaw stubble
+  if (look.facialHair === 'light') { // a faint moustache and a few hairs on the chin
+    const hairs = (n, at, a, len, turn) => { for (let i = 0; i < n; i++) { const [x, y] = at(), q = turn(x) + (r() - 0.5) * 0.7, l = len * (0.5 + r()); g.strokeStyle = `rgba(28,19,15,${a * (0.4 + r() * 0.6)})`; g.lineWidth = 0.018 + r() * 0.014; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q) * l, y + Math.sin(q) * l); g.stroke(); } };
+    for (const s of [-1, 1]) blob(s * 1.5, -5.62, 1.1, 0.24, '70,44,34,0.26', s * -0.2);
+    hairs(260, () => { const x = (0.5 + r() * 1.9) * (r() > 0.5 ? 1 : -1); return [x, -5.4 - Math.abs(x) * 0.16 + (r() - 0.5) * 0.3]; }, 0.26, 0.11, (x) => (x > 0 ? -0.75 : -2.4));
+    blob(0, -10.15, 1.5, 0.5, '60,38,30,0.24'); hairs(330, () => { const x = (r() + r() - 1) * 1.7; return [x, -9.75 - r() * 0.75 + x * x * 0.1]; }, 0.42, 0.17, () => -1.57);
+  } else if (look.facialHair) { // thin moustache, a patch under the lip, light sideburns and jaw stubble
     const hairs = (n, at, a, len, turn) => { for (let i = 0; i < n; i++) { const [x, y] = at(), q = turn(x) + (r() - 0.5) * 0.7, l = len * (0.5 + r()); g.strokeStyle = `rgba(30,20,16,${a * (0.4 + r() * 0.6)})`; g.lineWidth = 0.018 + r() * 0.014; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q) * l, y + Math.sin(q) * l); g.stroke(); } };
     const down = (x) => (x > 0 ? -0.75 : -2.4);
     for (const s of [-1, 1]) { blob(s * 1.35, -5.6, 1.35, 0.26, '58,36,28,0.4', s * -0.16); blob(s * 2.75, -6.3, 0.22, 0.6, '58,36,28,0.2'); blob(s * 6.7, -2.2, 0.6, 4, '40,26,20,0.16'); }

@@ -2,66 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Niche Warfare</title>
-<meta name="claude:search" content="A first-person 3D shooter prototype set in a dark brick warehouse at night. The player walks around, aims a gold pistol with a red laser sight and shoots walls and crates, in a VR headset or with keyboard and mouse. A mirror shows the player character. Play solo or online with up to four players.">
+<meta name="claude:search" content="Niche Warfare, a first-person shooter for VR headsets, desktop and phones. Fight bots or up to three friends in Depot 9, an underground freight depot with a main hall, bridge, upper deck, back rooms and a train tunnel. Pick a character, each with their own gun and outfits.">
 <link rel="icon" href="data:,">
 <style>
-html,body{margin:0;height:100%;background:#0b0c0e;color:#ece8dd;font:15px/1.5 system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:#0b0c0c;color:#e7e0cd;font:16px/1.5 "Barlow","Arial Narrow",system-ui,sans-serif;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
 canvas{display:block}
-#menu{position:fixed;left:max(24px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));max-width:340px;max-height:calc(100dvh - 48px);box-sizing:border-box;overflow:auto;background:#0b0c0ee0;padding:20px}
-#menu h1{margin:0 0 12px;font-size:26px;line-height:1.1;letter-spacing:-.02em}
-#menu p{margin:12px 0 0;color:#b9b5aa}
-button{font:600 15px system-ui,sans-serif;padding:12px 18px;border:0;margin-right:6px;cursor:pointer;background:#d92b21;color:#fff}
-button.alt{background:#2b2d32;color:#ece8dd}
-button:disabled{opacity:.45;cursor:default}
-button.pick{padding:8px 12px;margin:0 6px 6px 0;font-size:14px;background:#2b2d32;color:#ece8dd}
-button.pick[aria-pressed=true]{background:#ece8dd;color:#0b0c0e}
-#menu h2{margin:0 0 6px;font-size:14px;font-weight:600;color:#b9b5aa}#fits{margin-bottom:10px}
-button:focus-visible{outline:3px solid #fff}
-#dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #000;display:none}
-.playing #menu{display:none}.playing.fp #dot{display:block}
-#menu{width:min(360px,calc(100vw - 48px));max-width:none;border-top:3px solid #e64737;background:linear-gradient(135deg,#111216fa,#090a0ded);box-shadow:0 18px 64px #0006}
-#menu h1{font-size:31px;letter-spacing:-.055em;margin-bottom:22px}
-#menu h2,summary,.kicker{font:700 11px monospace;letter-spacing:.15em;text-transform:uppercase}
-.kicker{color:#ff7161;margin-bottom:6px}
-#who,#fits{margin-bottom:14px;display:flex;gap:5px;flex-wrap:wrap}
-button.pick{font-size:13px;padding:10px 9px;margin:0;flex:auto}
-button:hover:not(:disabled){filter:brightness(1.25)}
-.match,.actions{display:flex;align-items:center;gap:6px}
-.match{border-top:1px solid #ffffff26;padding:15px 0;justify-content:space-between;font-size:14px}
-.match label{display:flex;align-items:center;gap:6px;cursor:pointer}
-#online{accent-color:#df3d30;width:17px;height:17px;margin:0}
-#room{width:94px;box-sizing:border-box;border:1px solid #ffffff42;background:#202126;color:white;font:bold 14px monospace;padding:8px;text-align:center}
-#room:disabled{opacity:.42}
-.actions button{flex:auto;margin:0;padding:12px 6px}
-#menu p{font-size:13px;margin-top:8px}
-summary{cursor:pointer;margin-top:16px}
-#hud:not(:empty){position:fixed;bottom:6%;left:50%;transform:translateX(-50%);border-left:3px solid #f05241;background:#101116de;padding:10px 16px;font:bold 15px monospace;white-space:nowrap;pointer-events:none}
-@media(max-width:720px){#menu{bottom:8px;left:8px;width:calc(100% - 16px);padding:12px;max-height:52dvh}#menu h1{font-size:23px;margin-bottom:12px}.kicker{display:none}#who,#fits{margin-bottom:7px}.match{padding:8px 0}#hud:not(:empty){font-size:11px}}
-#who,#fits:has(button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
-#who button:last-child:nth-child(odd),#fits button:nth-child(5):last-child{grid-column:1/-1}
-#portrait{float:right;font-size:12px;margin:0;padding:7px 10px}
+#ui{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+#ui.point{cursor:pointer}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#0b0c0c}
+#load b{font-size:clamp(28px,6vw,54px);line-height:1;letter-spacing:.01em}
+#load p{margin:0;color:#a39d8e;max-width:34ch}
+#say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
-<div id="menu">
-  <div class="kicker">01 &nbsp; / &nbsp; Warehouse</div><button id="portrait" class="alt" aria-pressed="false">Close-up</button><h1>Niche Warfare</h1>
-  <h2>Character</h2><div id="who"></div>
-  <h2>Fit</h2><div id="fits"></div>
-  <div class="match">
-    <label><input type="checkbox" id="online" checked> Online · 4 max</label>
-    <label>Room <input id="room" maxlength="8" placeholder="PUBLIC" autocomplete="off" spellcheck="false"></label>
-  </div>
-  <div class="actions"><button id="flat">Play on desktop</button><button id="vr" class="alt" disabled>Enter VR</button></div>
-  <p id="status">Checking for a headset…</p>
-  <details><summary>Controls &amp; rooms</summary>
-  <p>Enter the same room code as your friends or leave it blank for the public room. Uncheck Online for solo practice.</p>
-  <p><b>VR:</b> left stick moves, right stick turns, right trigger shoots, X changes character, Y changes fit.<br>
-  <b>Desktop:</b> WASD moves, mouse aims, click shoots, V switches to third person, C changes character, F changes fit, Esc leaves the room.</p></details>
-</div>
-<div id="hud"></div><div id="dot"></div>
+<canvas id="ui" tabindex="0" aria-label="Game screen"></canvas>
+<div id="load"><b>Niche Warfare</b><p id="status">Opening the depot</p></div>
+<div id="say" role="status" aria-live="polite"></div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
