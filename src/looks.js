@@ -29,8 +29,8 @@ const xavFace = {
   nose: { width: 1.13, lift: 0.0022, round: 0.0026 },
 };
 
-const CLOUD = { cut: 'cloud', root: '#0e0908', mid: '#33231b', tip: '#6e5140', coil: '#241711' };
-const GREEN = { cut: 'cloud', root: '#2f9a18', mid: '#4fc426', tip: '#2f7d2a', coil: '#1c1712' };
+const CLOUD = { cut: 'cloud', root: '#150e0b', mid: '#4b3528', tip: '#8d6a51', coil: '#3a271d' };
+const GREEN = { cut: 'cloud', root: '#4a9a1c', mid: '#46a62c', tip: '#1f5a26', coil: '#241b15', crown: '#8fd433', barrels: true };
 const SHAG = { cut: 'layers', root: '#1a110d', mid: '#443127', tip: '#75594a' };
 
 export const LOOKS = {
@@ -41,16 +41,17 @@ export const LOOKS = {
     fits: [{ name: 'Early life crisis', hair: 'long', top: { color: '#212124', art: 'crisis' }, pants: { kind: 'jeans' }, belt: true, shoes: 'boots', chain: 'gold' }],
   },
   xavier: {
-    name: 'xaviersobased', gun: 'pump', face: xavFace, skin: 0xc79a7e, tattoos: false, lipStud: false, freckles: false, ears: true, facialHair: 'light',
+    name: 'xaviersobased', gun: 'pump', face: xavFace, skin: 0xc79a7e, ears: true, facialHair: 'light', studs: true,
     iris: ['#3a2417', '#35211a', '#1d120d'],
     paint: { base: '#ca9d82', neck: '#c79a7e', under: '226,158,126,0.95', shine: '240,206,180,0.5', lipTop: '#a86f66', lipLow: '#c47f7a', lipEnd: '178,122,100,0.8', lipEndLow: '192,134,114,0.7', brow: [48, 35, 28], browWidth: 1.08 },
     fits: [
+      { name: 'Arch tee', hair: CLOUD, top: { color: '#5fc440', art: 'arch' }, pants: { kind: 'jeans', wash: 'grey' }, chain: 'chunky', shoes: { color: 0x17181a, stripe: 0xf0efea } },
+      { name: 'Green curls', hair: GREEN, top: { color: '#1b1c1f', art: 'pocket', sleeves: true, weave: 'jersey' }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xf0efea } },
+      { name: 'Lime jersey', hair: { ...CLOUD, band: ['#eff1ea', '#17904a'] }, top: { color: '#7fc42b', art: 'jersey', under: '#eeeeea', edge: '#0f7a44' }, pants: { kind: 'jeans', wash: 'grey' }, shoes: { color: 0x17181a, stripe: 0xf0efea } },
+      { name: 'Navy zip', hair: CLOUD, top: { color: '#1b2140', art: 'open', under: '#33483f', sleeves: true, bulk: 0.012 }, hood: true, pants: { kind: 'jeans', wash: 'grey' }, shoes: { color: 0x17181a, stripe: 0xf0efea } },
       { name: 'Cover tee', hair: CLOUD, top: { color: '#8d9095', art: 'heather' }, pants: { kind: 'jeans', wash: 'light', low: { color: '#223c82', band: '#223c82', check: 'rgba(0,0,0,0)' } }, belt: { color: 0x213a7c }, shoes: { color: 0x17181a, stripe: 0xf0efea, sole: 0xf2efe8 } },
       { name: 'Halftone', hair: CLOUD, top: { color: '#c9a24a', art: 'halftone', sleeves: true, cut: 'jacket', trim: '#8a8d92' }, pants: { kind: 'jeans', wash: 'grey' }, shoes: { color: 0x7a5341, stripe: 0xe9e1d3, sole: 0xf0ebe0 } },
       { name: 'Blue hood', hair: CLOUD, top: { color: '#2b4660', art: 'track', sleeves: true, bulk: 0.012 }, hood: true, watch: true, pants: { kind: 'jeans', wash: 'grey' }, shoes: { color: 0x17181a, stripe: 0xf0efea } },
-      { name: 'Tied sweater', hair: CLOUD, top: { color: '#c8b698', art: 'chest', crew: true }, pants: { kind: 'jeans', wash: 'blue' }, sweater: '#b01226', shoes: 0xe9e6df },
-      { name: 'Grey sweats', hair: CLOUD, top: { color: '#17181d', sleeves: true, crew: true }, pants: { kind: 'sweats', low: true }, shoes: { color: 0x3d4046, stripe: 0xd9dbde }, chain: 'silver' },
-      { name: 'Polka hoodie', hair: 'beanie', hat: 0x121315, top: { color: '#111114', art: 'dots', sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', wash: 'black' }, hood: true, shoes: 0xe9e6df },
     ],
   },
   vesper: {
@@ -100,7 +101,7 @@ export const LOOKS = {
     ],
   },
   overtonight: {
-    name: 'Over Tonight', gun: 'nightshift', skin: 0xdab2a6,
+    name: 'Over Tonight', gun: 'nightshift', skin: 0xdab2a6, ears: true,
     face: {
       smoothCheeks: true,
       skull: [[-0.108,0.056,0.083,0.06],[-0.083,0.058,0.084,0.066],[-0.06,0.061,0.085,0.078],
@@ -120,12 +121,11 @@ export const LOOKS = {
     iris: ['#76492d','#54342a','#231512'],
     paint: { base:'#dcb4a8', neck:'#dab2a6', under:'162,83,66,0.58', shine:'255,233,212,0.53', lipTop:'#b87070', lipLow:'#d88989', lipEnd:'187,118,109,0.8', lipEndLow:'206,141,132,0.7', brow:[56,34,28], browWidth:1.12, eyeWidth:0.8, eyeHeight:0.84 },
     fits: [
+      { name:'Front Row', hair:SHAG, top:{ color:'#141518' }, pants:{ kind:'jeans', wash:'black' }, shoes:{ color:0x1b1c20, stripe:0xd9d7d0 }, wristband:0xcfd3dc },
       { name:'After Hours', hair:SHAG, hat:0x15161b, top:{ color:'#17181d', sleeves:true }, pants:{ kind:'jeans', wash:'black' }, shoes:{ color:0x1b1c20, stripe:0xd9d7d0 } },
-      { name:'Rooftop', hair:SHAG, top:{ color:'#e9e4da' }, pants:{ kind:'jeans', wash:'blue' }, shoes:0xefe9dc, chain:'collar' },
+      { name:'Skate Ramp', hair:SHAG, hat:0x111216, top:{ color:'#16171b', sleeves:true, bulk:0.012 }, hood:true, pants:{ kind:'sweats', color:'#45464c' }, shoes:{ color:0xd9cfbd, stripe:0xefe9dc, sole:0xe9dfca } },
+      { name:'Rooftop', hair:SHAG, top:{ color:'#e9e4da' }, pants:{ kind:'jeans', wash:'black' }, shoes:0xefe9dc },
       { name:'Alley', hair:SHAG, top:{ color:'#1d3529' }, pants:{ kind:'jeans', wash:'sand' }, shoes:{ color:0x26272b, stripe:0xe6e2d8 } },
-      { name:'Low Knit', hair:SHAG, hat:0x15212b, lowHat:true, top:{ color:'#182339', sleeves:true }, pants:{ kind:'sweats', low:{ color:'#3a3f4a', band:'#d9d9dc' } }, shoes:0xdddcd8, chain:'collar' },
-      { name:'Double Stripe', hair:SHAG, hat:0x16121b, top:{ color:'#201821', art:'stripes', sleeves:true, cut:'jacket', roughness:0.58 }, pants:{ kind:'jeans', wash:'indigo' }, shoes:0x1a161c },
-      { name:'Blackout', hair:SHAG, hat:0x111019, emblem:true, top:{ color:'#121218' }, pants:{ kind:'jeans', wash:'black' }, shoes:{ color:0x15151a, sole:0x24242a }, wristband:true },
     ],
   },
 };
