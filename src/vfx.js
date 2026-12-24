@@ -57,12 +57,12 @@ export class Vfx {
   add(kind, p, o = {}) { if (this.list.length >= MAX) this.list.shift(); const q = { k: KIND[kind], p: p.clone(), v: V(), age: 0, life: 0.3, s0: 0.02, s1: 0.02, c: [1, 1, 1], a: 1, add: 1, g: 0, drag: 0, rot: rnd(0, 6.28), spin: 0, len: 0, seed: Math.random(), fade: 1, ...o }; this.list.push(q); return q; }
 
   muzzle(p, dir, flash = 'small', own = false) {
-    const k = { small: 1, medium: 1.35, large: 1.9 }[flash] ?? 1, up = dir.clone(); const hot = [7, 4.2, 1.7];
-    this.add('star', p.clone().addScaledVector(dir, 0.03 * k), { life: 0.045, s0: 0.085 * k, s1: 0.12 * k, c: hot, fade: 0.5 }); this.add('star', p.clone().addScaledVector(dir, 0.09 * k), { life: 0.035, s0: 0.05 * k, s1: 0.075 * k, c: hot, fade: 0.5 });
-    this.add('streak', p, { life: 0.04, s0: 0.022 * k, s1: 0.03 * k, dir: dir.clone().multiplyScalar(0.24 * k), c: [6, 3.4, 1.3] }); this.add('glow', p, { life: 0.06, s0: 0.32 * k, s1: 0.4 * k, c: [1.1, 0.62, 0.25], a: 0.55 });
+    const k = { small: 1, medium: 1.35, large: 1.9 }[flash] ?? 1, up = dir.clone(); const hot = [7, 4.2, 1.7], m = own ? 0.72 : 1; // your own flash is right in your eyes, so it is smaller
+    this.add('star', p.clone().addScaledVector(dir, 0.03 * k), { life: 0.045, s0: 0.085 * k * m, s1: 0.12 * k * m, c: hot, fade: 0.5 }); this.add('star', p.clone().addScaledVector(dir, 0.09 * k), { life: 0.035, s0: 0.05 * k * m, s1: 0.075 * k * m, c: hot, fade: 0.5 });
+    this.add('streak', p, { life: 0.04, s0: 0.022 * k, s1: 0.03 * k, dir: dir.clone().multiplyScalar(0.24 * k), c: [6, 3.4, 1.3] }); this.add('glow', p, { life: 0.06, s0: 0.3 * k * m, s1: 0.38 * k * m, c: [1.1, 0.62, 0.25], a: own ? 0.26 : 0.5 });
     const n = this.few ? 1 : own ? 3 : 2; for (let i = 0; i < n; i++) this.add('smoke', p.clone().addScaledVector(dir, 0.04 + i * 0.05), { v: dir.clone().multiplyScalar(rnd(0.7, 1.7)).add(V(rnd(-0.2, 0.2), rnd(0.1, 0.35), rnd(-0.2, 0.2))), life: rnd(0.45, 0.95), s0: 0.03 * k, s1: rnd(0.14, 0.24) * k, c: [0.62, 0.62, 0.64], a: own ? 0.16 : 0.22, add: 0, drag: 4, spin: rnd(-1, 1) });
     for (let i = 0; i < (this.few ? 2 : 4 * k); i++) this.add('streak', p, { v: up.clone().multiplyScalar(rnd(5, 13)).add(V(rnd(-2, 2), rnd(-1.5, 2), rnd(-2, 2))), life: rnd(0.05, 0.13), s0: 0.0028, s1: 0.001, len: 0.02, c: [6, 3.2, 1], g: 6 });
-    const l = this.lights[this.nextLight ^= 1]; Object.assign(l, { t: 1, p: p.clone().addScaledVector(dir, 0.15), k: k * (own ? 4.6 : 6) });
+    const l = this.lights[this.nextLight ^= 1]; Object.assign(l, { t: 1, p: p.clone().addScaledVector(dir, 0.15), k: k * (own ? 2.5 : 4.4) });
   }
   tracer(a, b, speed = 170) { const d = V().subVectors(b, a), L = d.length(); if (L < 1.4) return; d.divideScalar(L); this.add('streak', a.clone().addScaledVector(d, 0.5), { v: d.clone().multiplyScalar(speed), life: (L - 0.5) / speed, s0: 0.0075, s1: 0.0075, stretch: Math.min(3.2, L * 0.4), c: [4.4, 2.9, 1.5], a: 0.85, fade: 0, until: L }); }
   impact(p, n, surf, power = 1) {
