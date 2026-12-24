@@ -1,4 +1,4 @@
-// Signs, posters, floor paint and graffiti: where each picture sits in decals.png and where it goes on the map.
+// Depot 9's signs, posters, floor paint and graffiti: where each picture sits in media/depot/decals.png and where it goes on the map.
 export const ATLAS = [2048, 2048];
 export const PICS = { // x, y, w, h in the atlas
   depot: [0, 0, 1024, 256], tunnel: [0, 256, 512, 128], generator: [0, 384, 512, 128], lockers: [0, 512, 512, 128], office: [0, 640, 512, 128], deck: [0, 768, 512, 128], hall: [0, 896, 512, 128],

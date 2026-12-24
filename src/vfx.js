@@ -8,7 +8,7 @@ const MAX = 512, HOLES = 128, SHELLS = 40;
 const SURF = ['concrete', 'metal', 'wood', 'brick', 'gravel', 'card', 'tile'];
 const DUST = { concrete: [0.55, 0.53, 0.49], brick: [0.5, 0.45, 0.4], tile: [0.75, 0.76, 0.72], wood: [0.48, 0.41, 0.32], card: [0.5, 0.44, 0.35], gravel: [0.33, 0.3, 0.27], metal: [0.35, 0.35, 0.36] };
 const KIND = { smoke: 0, streak: 1, star: 2, glow: 3, chip: 4, ring: 5 };
-const volume = /* glsl */`precision highp sampler3D; uniform sampler3D uVol; vec3 room(vec3 p) { vec3 q = clamp((p - vec3(-21.51, -1.34, -15.41)) / vec3(43.4, 8.16, 32.86), .01, .99); vec3 a = texture(uVol, q).rgb; return a * a * 6. + vec3(.03); }`;
+const volume = /* glsl */`precision highp sampler3D; uniform sampler3D uVol; uniform vec3 uVol0, uVolS; vec3 room(vec3 p) { vec3 q = clamp((p - uVol0) / uVolS, .01, .99); vec3 a = texture(uVol, q).rgb; return a * a * 6. + vec3(.03); }`;
 
 export class Vfx {
   constructor(scene, world, sfx, { software = false } = {}) {
@@ -19,7 +19,7 @@ export class Vfx {
     const s = 64, d = new Uint8Array(s * s * 4); { const f = (o) => { const g = Array.from({ length: o * o }, Math.random), q = (x) => x * x * (3 - 2 * x); return (x, y) => { const X = x / s * o, Y = y / s * o, i = X | 0, j = Y | 0, a = q(X - i), b = q(Y - j), h = (u, v) => g[(u % o) + (v % o) * o]; return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; }; }, L = [f(4), f(8), f(16), f(32)]; for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { const v = L[0](x, y) * 0.5 + L[1](x, y) * 0.26 + L[2](x, y) * 0.15 + L[3](x, y) * 0.09; d.fill(v * 255, (y * s + x) * 4, (y * s + x) * 4 + 4); } }
     const cloud = new THREE.DataTexture(d, s, s); cloud.wrapS = cloud.wrapT = THREE.RepeatWrapping; cloud.minFilter = THREE.LinearMipmapLinearFilter; cloud.magFilter = THREE.LinearFilter; cloud.generateMipmaps = true; cloud.needsUpdate = true;
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
-      uniforms: { uVol: shared.uVol, cloud: { value: cloud } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      uniforms: { uVol: shared.uVol, uVol0: shared.uVol0, uVolS: shared.uVolS, cloud: { value: cloud } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: `${volume} attribute vec4 at, dir, tone; attribute vec3 info; varying vec2 q; varying vec4 c; varying vec3 i;
         void main() { q = position.xy; i = info; vec4 m = viewMatrix * vec4(at.xyz, 1.); vec3 light = info.y > .5 ? vec3(1.) : room(at.xyz); if (info.y < .5) light = mix(light, vec3(dot(light, vec3(.3, .59, .11))), .6) * .42 / (1. + .28 * max(light.r, max(light.g, light.b))); c = vec4(tone.rgb * light, tone.a);
           if (dir.w > .5) { vec3 e = (viewMatrix * vec4(at.xyz + dir.xyz, 1.)).xyz, a = m.xyz, ax = e - a; vec3 side = normalize(cross(ax + vec3(1e-5), a)); float w = max(at.w, -a.z * .0011); m.xyz = mix(a, e, q.y * .5 + .5) + side * q.x * w; }
@@ -40,7 +40,7 @@ export class Vfx {
     // ---- Bullet holes
     const h = new THREE.InstancedBufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); h.setIndex([0, 1, 2, 0, 2, 3]);
     this.h = { at: new THREE.InstancedBufferAttribute(new Float32Array(HOLES * 4), 4), nor: new THREE.InstancedBufferAttribute(new Float32Array(HOLES * 4), 4) }; h.setAttribute('at', this.h.at); h.setAttribute('nor', this.h.nor); h.instanceCount = 0; this.holeGeo = h; this.hole = 0;
-    this.holes = new THREE.Mesh(h, new THREE.ShaderMaterial({ uniforms: { uVol: shared.uVol, uLift: shared.uLift, cloud: { value: cloud } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    this.holes = new THREE.Mesh(h, new THREE.ShaderMaterial({ uniforms: { uVol: shared.uVol, uVol0: shared.uVol0, uVolS: shared.uVolS, uLift: shared.uLift, cloud: { value: cloud } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
       vertexShader: `${volume} attribute vec4 at, nor; varying vec2 q; varying float k; varying vec3 E; varying float s; void main() { vec3 n = nor.xyz, t = normalize(abs(n.y) > .9 ? cross(n, vec3(1., 0., 0.)) : cross(vec3(0., 1., 0.), n)), b = cross(n, t); float a = fract(at.x * 7.13 + at.z * 3.7) * 6.28; q = position.xy; s = a; k = floor(nor.w); E = room(at.xyz + n * .2); vec2 r = mat2(cos(a), sin(a), -sin(a), cos(a)) * q * at.w; gl_Position = projectionMatrix * viewMatrix * vec4(at.xyz + t * r.x + b * r.y + n * .003, 1.); }`,
       fragmentShader: `uniform sampler2D cloud; uniform float uLift; varying vec2 q; varying float k, s; varying vec3 E; void main() { float r = length(q), t = atan(q.y, q.x), n = texture2D(cloud, q * .3 + s).r, core = smoothstep(.24, .16, r + (n - .5) * .1), a; vec3 c;
           if (k == 1.) { float rim = smoothstep(.2, .3, r) * smoothstep(.46, .32, r); c = mix(vec3(.02), vec3(.75, .73, .7) * (.6 + .5 * sin(t + 1.)), rim); a = max(core, rim * .85); a = max(a, smoothstep(.9, .3, r) * .3 * n); }
@@ -54,6 +54,9 @@ export class Vfx {
     const body = new THREE.CylinderGeometry(0.0048, 0.005, 0.019, 9); this.brass = new THREE.MeshStandardMaterial({ color: 0xd1a045, metalness: 0.9, roughness: 0.3 });
     this.shells = new THREE.InstancedMesh(body, this.brass, SHELLS); this.shells.frustumCulled = false; this.shells.castShadow = false; this.shells.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(SHELLS * 3).fill(1), 3); lit(this.shells); scene.add(this.shells); this.cases = []; const zero = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < SHELLS; i++) this.shells.setMatrixAt(i, zero); this.caseAt = 0;
   }
+  setWorld(world) { this.world = world; this.clear(); }
+  clear() { // sweep the floor
+    this.list = []; this.hole = 0; this.holes.geometry.instanceCount = 0; this.cases = this.cases.map(() => null); this.caseAt = 0; const far = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < SHELLS; i++) this.shells.setMatrixAt(i, far); this.shells.instanceMatrix.needsUpdate = true; }
   add(kind, p, o = {}) { if (this.list.length >= MAX) this.list.shift(); const q = { k: KIND[kind], p: p.clone(), v: V(), age: 0, life: 0.3, s0: 0.02, s1: 0.02, c: [1, 1, 1], a: 1, add: 1, g: 0, drag: 0, rot: rnd(0, 6.28), spin: 0, len: 0, seed: Math.random(), fade: 1, ...o }; this.list.push(q); return q; }
 
   muzzle(p, dir, flash = 'small', own = false) {

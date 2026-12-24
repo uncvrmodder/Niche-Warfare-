@@ -1,6 +1,5 @@
 // Computer players. They use the same poses, collision, guns and hit rules as people.
-import { WAYPOINTS, WALK } from './arena.js';
-import { LINKS } from './nav.js';
+import { WALK } from './arena.js';
 import { walk, sees, blocked, groundAt } from './physics.js';
 import { gunFor } from './weapons.js';
 
@@ -11,18 +10,18 @@ export const SKILLS = [ // reaction seconds, aim error (radians), how fast the a
   { name: 'Hard', react: 0.24, err: 0.045, settle: 2.8, turn: 9, rest: 0.28, pace: 1.12 },
 ];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const dist = (i, j) => Math.hypot(WAYPOINTS[i][0] - WAYPOINTS[j][0], (WAYPOINTS[i][1] - WAYPOINTS[j][1]) * 1.4, WAYPOINTS[i][2] - WAYPOINTS[j][2]);
-function route(from, to) { // A* over the waypoints
+function route({ points, links }, from, to) { // A* over the waypoints
+  const dist = (i, j) => Math.hypot(points[i][0] - points[j][0], (points[i][1] - points[j][1]) * 1.4, points[i][2] - points[j][2]);
   const g = new Map([[from, 0]]), came = new Map(), open = new Set([from]), done = new Set();
   while (open.size) {
     let at = -1, best = Infinity; for (const i of open) { const f = g.get(i) + dist(i, to); if (f < best) { best = f; at = i; } }
     if (at === to) { const p = [to]; while (came.has(p[0])) p.unshift(came.get(p[0])); return p; }
     open.delete(at); done.add(at);
-    for (const j of LINKS[at]) { if (done.has(j)) continue; const c = g.get(at) + dist(at, j); if (c < (g.get(j) ?? Infinity)) { g.set(j, c); came.set(j, at); open.add(j); } }
+    for (const j of links[at]) { if (done.has(j)) continue; const c = g.get(at) + dist(at, j); if (c < (g.get(j) ?? Infinity)) { g.set(j, c); came.set(j, at); open.add(j); } }
   }
   return null;
 }
-function nearest(x, y, z) { let b = 0, m = Infinity; WAYPOINTS.forEach((w, i) => { const d = Math.hypot(w[0] - x, (w[1] - y) * 3, w[2] - z); if (d < m) { m = d; b = i; } }); return b; }
+function nearest({ points, dead }, x, y, z) { let b = 0, m = Infinity; points.forEach((w, i) => { if (dead.has(i)) return; const d = Math.hypot(w[0] - x, (w[1] - y) * 3, w[2] - z); if (d < m) { m = d; b = i; } }); return b; }
 
 export class Bot {
   constructor(me, match) { this.me = me; this.match = match; this.seed = Math.floor(match.random() * 1e6); }
@@ -66,12 +65,12 @@ export class Bot {
     } else {
       this.squat = 0; this.track = 0;
       if (!this.path?.length) {
-        const here = nearest(p.x, p.y, p.z); let goal;
-        if (this.last && now - this.seenAt < 9000 && !hurt) { goal = nearest(this.last.x, this.last.y, this.last.z); this.last = null; }
-        else goal = Math.floor(rnd() * WAYPOINTS.length);
-        this.path = route(here, goal) ?? [here]; if (this.path.length > 1 && Math.hypot(WAYPOINTS[here][0] - p.x, WAYPOINTS[here][2] - p.z) < 0.5) this.path.shift();
+        const map = match.map, here = nearest(map, p.x, p.y, p.z); let goal;
+        if (this.last && now - this.seenAt < 9000 && !hurt) { goal = nearest(map, this.last.x, this.last.y, this.last.z); this.last = null; }
+        else do goal = Math.floor(rnd() * map.points.length); while (map.dead.has(goal));
+        this.path = route(map, here, goal) ?? [here]; if (this.path.length > 1 && Math.hypot(map.points[here][0] - p.x, map.points[here][2] - p.z) < 0.5) this.path.shift();
       }
-      const w = WAYPOINTS[this.path[0]], dx = w[0] - p.x, dz = w[2] - p.z, d = Math.hypot(dx, dz);
+      const w = match.map.points[this.path[0]], dx = w[0] - p.x, dz = w[2] - p.z, d = Math.hypot(dx, dz);
       if (d < 0.4) { this.path.shift(); this.stuck = 0; }
       else { gx = dx / d; gz = dz / d; this.stuck += dt; if (this.stuck > 4) { this.path = null; this.stuck = 0; } }
       wantYaw = d > 0.2 ? Math.atan2(-dx, -dz) + Math.sin(now / 900 + this.seed) * 0.35 : this.yaw;

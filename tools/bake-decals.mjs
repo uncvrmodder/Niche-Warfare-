@@ -1,6 +1,6 @@
-// Paints src/media/decals.png. Needs the npm package @napi-rs/canvas; pass its folder: node tools/bake-decals.mjs <node_modules>
+// Paints src/media/depot/decals.png. Needs the npm package @napi-rs/canvas; pass its folder: node tools/bake-decals.mjs <node_modules>
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
-import { ATLAS, PICS } from '../src/decals.js';
+import { ATLAS, PICS } from '../src/maps/depot-signs.js';
 const { createCanvas, GlobalFonts } = createRequire(path.resolve(process.argv[2]) + '/')('@napi-rs/canvas'), media = new URL('../src/media/', import.meta.url).pathname;
 GlobalFonts.registerFromPath(media + 'stencil.woff2', 'Stencil'); GlobalFonts.registerFromPath(media + 'barlow700.woff2', 'Barlow');
 const cv = createCanvas(...ATLAS), g = cv.getContext('2d'); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -44,4 +44,4 @@ poster('poster3', '#31536a', (q, w, h) => { q.fillStyle = '#e9e1cc'; q.fillRect(
 on('line1', (q, w, h) => { text(q, 'KOVALINE', w / 2, h / 2 + 4, 108, '#e9e3d2', 'Barlow', 'center', w - 10); worn(q, w, h, 1.4, 4); }); on('line2', (q, w, h) => { q.fillStyle = '#e4dcc6'; q.fillRect(8, 22, 84, 84); q.clearRect(30, 44, 40, 40); text(q, 'NORDSUND', 104, h / 2 + 4, 82, '#e4dcc6', 'Barlow', 'left', w - 112); worn(q, w, h, 1.4, 4); });
 on('serial', (q, w, h) => { text(q, 'DPNU 409 218 7', w / 2, h / 2 + 2, 48, '#e9e3d2', 'Barlow', 'center', w - 8); worn(q, w, h, 0.8, 2); });
 on('leak', (q, w, h) => { for (let i = 0; i < 46; i++) { const x = w / 2 + (R() + R() - 1) * w * 0.42, l = h * (0.25 + R() * 0.7) * (1 - Math.abs(x - w / 2) / w), a = q.createLinearGradient(0, 0, 0, l); a.addColorStop(0, `rgba(38,30,20,${0.1 + R() * 0.28})`); a.addColorStop(1, 'rgba(38,30,20,0)'); q.fillStyle = a; const t = 2 + R() * 16; q.fillRect(x - t / 2, 0, t, l); } });
-fs.writeFileSync(media + 'decals.png', cv.toBuffer('image/png')); console.log('decals.png written');
+fs.writeFileSync(media + 'depot/decals.png', cv.toBuffer('image/png')); console.log('decals.png written');

@@ -11,9 +11,9 @@ export function attach(server, { tick = TICK } = {}) {
     if (!/^[A-Z0-9]{1,8}$/.test(code ?? '')) return socket.close(1008, 'Invalid room');
     let room = rooms.get(code);
     if (room && room.humans >= RULES.humans) return socket.close(1008, 'Room full');
-    if (!room) { // whoever opens the room picks its bots
+    if (!room) { // whoever opens the room picks its bots and map
       const n = (k, d, max) => Math.max(0, Math.min(max, Math.floor(Number(q.get(k) ?? d)) || 0));
-      rooms.set(code, room = new Match({ bots: n('bots', 0, 5), skill: n('skill', 1, 2), now: clock() }));
+      rooms.set(code, room = new Match({ bots: n('bots', 0, 5), skill: n('skill', 1, 2), map: q.get('map') ?? 'random', now: clock() }));
     }
     const send = (m) => { if (socket.readyState === WebSocket.OPEN && (m.type !== 'state' || socket.bufferedAmount < 65536)) socket.send(JSON.stringify(m)); };
     const p = room.join(send, { name: q.get('name') ?? '', vr: q.get('vr') === '1', now: clock() });

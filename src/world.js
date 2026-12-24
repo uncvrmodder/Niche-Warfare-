@@ -1,27 +1,25 @@
-// Draws Depot 9: baked light, bumpy surfaces with moving highlights, signs, lamps, haze and the locker-room mirror.
+// Draws a map: baked light, bumpy surfaces with moving highlights, signs, lamps, haze and a mirror if it has one.
 import * as THREE from 'three';
-import { build, lightUV, VOLUME } from './geometry.js';
-import { MIRROR, DECK, solids } from './arena.js';
-import { boxes, groundAt } from './physics.js';
-import { PICS, PLACED, ON, ATLAS } from './decals.js';
+import { build, lightUV } from './geometry.js';
+import { groundAt, use } from './physics.js';
 
 const media = (f) => new URL('./media/' + f, import.meta.url).href;
-const SCALE = 6, MATS = ['floor', 'concrete', 'brick', 'block', 'tile', 'ribbed', 'paint', 'plate', 'gravel', 'wood', 'crate', 'card'];
+const SCALE = 6;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const HAZE = [0.020, 0.024, 0.027];
 
 // Light shared by everything: two muzzle flashes, the light volume and the reflections.
 export const shared = {
   uVol: { value: null }, uVolDir: { value: null }, uFlashP: { value: [V(), V()] }, uFlashC: { value: [V(), V()] }, uEnv: { value: null }, uEnvOn: { value: 0 }, uTime: { value: 0 }, uLift: { value: 1 },
   uTouch: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uTouchN: { value: 0 }, // where feet and fallen bodies meet the ground
+  uVol0: { value: V() }, uVolS: { value: V(1, 1, 1) }, uVolN: { value: V(1, 1, 1) }, uHaze: { value: V() }, uGlassZ: { value: 0 }, // set by the map
   uStage: { value: 0 }, uKey: { value: V(0, 3.4, 0) }, uKeyC: { value: V(1, 0.93, 0.82) }, // the front screen: the depot goes dark except for one lamp over the character
 };
-const n = VOLUME.n, vol0 = [VOLUME.x0, VOLUME.y0, VOLUME.z0], size = n.map((k, i) => k * VOLUME.step[i]), f3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(',')})`;
+const f3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(',')})`;
 const LIGHT_GLSL = /* glsl */`
 precision highp sampler3D;
-uniform sampler3D uVol, uVolDir; uniform vec3 uFlashP[2]; uniform vec3 uFlashC[2]; uniform float uLift, uStage; uniform vec3 uKey, uKeyC;
+uniform sampler3D uVol, uVolDir; uniform vec3 uVol0, uVolS, uVolN; uniform vec3 uFlashP[2]; uniform vec3 uFlashC[2]; uniform float uLift, uStage; uniform vec3 uKey, uKeyC;
 void volumeLight(vec3 p, vec3 n, out vec3 E, out vec3 D) {
-  vec3 q = (p + n * .16 - ${f3(vol0)} + .5 * ${f3(VOLUME.step)}) / ${f3(size)}; q = clamp(q, .5 / ${f3(n)}, 1. - .5 / ${f3(n)});
+  vec3 q = clamp((p + n * .16 - uVol0) / uVolS, .5 / uVolN, 1. - .5 / uVolN);
   vec3 a = texture(uVol, q).rgb; E = a * a * ${SCALE.toFixed(1)}; D = texture(uVolDir, q).rgb * 2. - 1.;
   if (uStage > .0) { vec3 d = uKey - p; float r2 = dot(d, d); d /= sqrt(r2); E = E * mix(1., .05, uStage) + uStage * uKeyC * smoothstep(.5, .93, d.y) / (r2 + .4); D = mix(D, d * .97, uStage); }
 }
@@ -57,7 +55,7 @@ const fragment = /* glsl */`
 varying vec3 vP, vN, vTint; varying vec2 vUv; varying float vDepth;
 uniform sampler2D map, bumps; uniform vec3 uEye; uniform float uRough, uMetal, uClip;
 uniform vec4 uTouch[16]; uniform int uTouchN;
-uniform samplerCube uEnv; uniform float uEnvOn;
+uniform samplerCube uEnv; uniform float uEnvOn; uniform vec3 uHaze, uProbe, uBoxLo, uBoxHi, uDado;
 #ifdef FLAT
 varying vec2 vL; uniform sampler2D uLight, uLightDir;
 #endif
@@ -72,7 +70,7 @@ void main() {
   vec3 ng = normalize(vN), col = texture2D(map, vUv).rgb, b = texture2D(bumps, vUv).rgb, t = vTint;
   float hi = max(col.r, max(col.g, col.b)), sat = (hi - min(col.r, min(col.g, col.b))) / (hi + .02);
   #ifdef DADO
-  float h = vP.y > ${(DECK - 0.05).toFixed(2)} && vP.x < -11.3 ? vP.y - ${DECK.toFixed(2)} : vP.y, edge = 1.32 + (b.b - .6) * .06;
+  float h = vP.y > uDado.y - .05 && vP.x < uDado.z ? vP.y - uDado.y : vP.y, edge = 1.32 + (b.b - .6) * .06;
   t = mix(DADO_LOW, DADO_HIGH, smoothstep(edge - .006, edge + .006, h)); t = mix(t, vec3(.12, .11, .1), smoothstep(.02, .0, abs(h - edge - .035)) * .8); t *= mix(.62, 1., smoothstep(-.05, .5, h));
   #endif
   col *= mix(t, vec3(1.), smoothstep(.22, .5, sat) * STAIN);
@@ -96,9 +94,9 @@ void main() {
   float fr = pow(1. - nv, 5.); vec3 F = F0 + (max(vec3(1. - rough), F0) - F0) * fr;
   vec3 spec = L * nl * min(r2 * r2 / (3.1416 * k * k), 14.) * .25 / max(.18, mix(nv, 1., r2 * .5)) * F * 3.;
   float lum = dot(E, vec3(.3, .59, .11));
-  if (uEnvOn > 0.) { vec3 R = reflect(-view, nrm), c = vec3(${((-11 + 11) / 2).toFixed(1)}, 2.6, -3.), lo = vec3(-21., -.2, -15.), hi2 = vec3(21., 7., 15.); vec3 tt = max((hi2 - vP) / R, (lo - vP) / R); float d = min(min(tt.x, tt.y), tt.z); R = vP + R * d - c; vec3 env = textureLod(uEnv, R, rough * 6.5).rgb; spec += env * F * (1. - rough * .75) * smoothstep(.0, .5, lum + .12) * 1.4; }
+  if (uEnvOn > 0.) { vec3 R = reflect(-view, nrm), tt = max((uBoxHi - vP) / R, (uBoxLo - vP) / R); float d = min(min(tt.x, tt.y), tt.z); R = vP + R * d - uProbe; vec3 env = textureLod(uEnv, R, rough * 6.5).rgb; spec += env * F * (1. - rough * .75) * smoothstep(.0, .5, lum + .12) * 1.4; }
   vec3 outc = col * (1. - uMetal * .75) * E * .3183 * uLift + spec * uLift + fl * F * .1;
-  outc = mix(${f3(HAZE)}, outc, exp(-vDepth * .013)); outc = mix(outc, vec3(dot(outc, vec3(.3, .59, .11))) * vec3(.93, 1., 1.03), uStage * .62);
+  outc = mix(uHaze, outc, exp(-vDepth * .013)); outc = mix(outc, vec3(dot(outc, vec3(.3, .59, .11))) * vec3(.93, 1., 1.03), uStage * .62);
   gl_FragColor = vec4(outc, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -106,7 +104,7 @@ void main() {
 
 const loader = new THREE.TextureLoader();
 const tex = (file, srgb, wrap = true, aniso = 4) => new Promise((ok, no) => loader.load(media(file), (t) => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; ok(t); }, undefined, no));
-async function volume(file) { // unpack the slices into a real 3D texture
+async function volume(file, n) { // unpack the slices into a real 3D texture
   const t = await tex(file, false, false, 1), im = t.image, [nx, ny, nz] = n, c = document.createElement('canvas'); c.width = nx * ny; c.height = nz; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height).data, o = new Uint8Array(nx * ny * nz * 4);
   for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const a = (z * nx * ny + y * nx + x) * 4, b = (z * ny * nx + y * nx + x) * 4; o[a] = d[b]; o[a + 1] = d[b + 1]; o[a + 2] = d[b + 2]; o[a + 3] = 255; }
@@ -120,11 +118,11 @@ function patch(m) {
   patched.add(m); const before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
   m.customProgramCacheKey = () => (key ? key() : '') + 'depot';
   m.onBeforeCompile = function (s, r) {
-    before?.call(this, s, r); for (const k of ['uVol', 'uVolDir', 'uFlashP', 'uFlashC', 'uLift', 'uStage', 'uKey', 'uKeyC']) s.uniforms[k] = shared[k];
+    before?.call(this, s, r); for (const k of ['uVol', 'uVolDir', 'uVol0', 'uVolS', 'uVolN', 'uGlassZ', 'uFlashP', 'uFlashC', 'uLift', 'uStage', 'uKey', 'uKeyC']) s.uniforms[k] = shared[k];
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 dw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n dw = instanceMatrix * dw;\n#endif\n dw = modelMatrix * dw; vDepotM = determinant(mat3(modelMatrix)) < 0. ? 1. : 0.; vDepotP = dw.xyz; }');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM;' + LIGHT_GLSL)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM; uniform float uGlassZ;' + LIGHT_GLSL)
       .replace('#include <lights_fragment_maps>', /* glsl */`
-      { vec3 dn = normalize((vec4(normal, 0.) * viewMatrix).xyz), dp = vDepotP, E, D; if (vDepotM > .5) { dn.z = -dn.z; dp.z = ${(2 * MIRROR.z).toFixed(3)} - dp.z; }
+      { vec3 dn = normalize((vec4(normal, 0.) * viewMatrix).xyz), dp = vDepotP, E, D; if (vDepotM > .5) { dn.z = -dn.z; dp.z = 2. * uGlassZ - dp.z; }
         volumeLight(dp, vec3(0.), E, D); E *= uLift; float len = min(1., length(D)), sh = 1.;
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         if (vDepotM < .5) sh = receiveShadow ? ${SHADOW || '1.'} : 1.;
@@ -147,29 +145,35 @@ function patch(m) {
   m.needsUpdate = true;
 }
 
-export async function createWorld(renderer, scene, { software = false } = {}) {
-  const [light, lightDir, vol, volDir, decals, ...pairs] = await Promise.all([tex('light.jpg', false, false), tex('lightdir.jpg', false, false), volume('volume.png'), volume('volumedir.png'), tex('decals.png', true, false, 8), ...MATS.flatMap((m) => [tex(m + '.jpg', true), tex(m + '_n.jpg', false)])]);
-  light.generateMipmaps = lightDir.generateMipmaps = false; light.minFilter = lightDir.minFilter = THREE.LinearFilter;
-  shared.uVol.value = vol; shared.uVolDir.value = volDir;
-  const g = build(), group = new THREE.Group(), twin = new THREE.Group(), textures = Object.fromEntries(MATS.map((m, i) => [m, [pairs[i * 2], pairs[i * 2 + 1]]])); textures.metal = textures.paint;
-  scene.add(group);
-  const blank = new THREE.CubeTexture(); shared.uEnv.value = blank;
+// Surface pictures are shared between maps and stay loaded.
+const surfaces = new Map(), surface = (m) => { const k = m === 'metal' ? 'paint' : m; if (!surfaces.has(k)) surfaces.set(k, Promise.all([tex(k + '.jpg', true), tex(k + '_n.jpg', false)])); return surfaces.get(k); };
+export async function createWorld(renderer, scene, map, { software = false } = {}) {
+  const g = build(map), at = map.id + '/', mats = [...new Set([...g.flats.map((f) => f.m), ...Object.keys(g.shapes)])], vol = map.volume, junk = [];
+  const [light, lightDir, volA, volB, decals, ...pairs] = await Promise.all([tex(at + 'light.jpg', false, false), tex(at + 'lightdir.jpg', false, false), volume(at + 'volume.png', vol.n), volume(at + 'volumedir.png', vol.n), tex(at + 'decals.png', true, false, 8), ...mats.map(surface)]);
+  light.generateMipmaps = lightDir.generateMipmaps = false; light.minFilter = lightDir.minFilter = THREE.LinearFilter; junk.push(light, lightDir, volA, volB, decals);
+  use(map.space); const group = new THREE.Group(), twin = new THREE.Group(), textures = Object.fromEntries(mats.map((m, i) => [m, pairs[i]])), M = map.mirror, { ATLAS, PICS, PLACED, ON } = map.signs;
+  const own = { uProbe: { value: V(...map.probe.at) }, uBoxLo: { value: V(...map.probe.lo) }, uBoxHi: { value: V(...map.probe.hi) }, uDado: { value: V(0, map.dado?.y[1] ?? 1e3, map.dado?.x ?? 1e3) } };
+  function enter() { // point everything that is lit at this map
+    use(map.space); shared.uVol.value = volA; shared.uVolDir.value = volB; shared.uVol0.value.set(vol.x0 - vol.step[0] / 2, vol.y0 - vol.step[1] / 2, vol.z0 - vol.step[2] / 2); shared.uVolS.value.set(...vol.n.map((k, i) => k * vol.step[i])); shared.uVolN.value.set(...vol.n); shared.uHaze.value.set(...map.haze); shared.uGlassZ.value = M?.z ?? 0; scene.background.setRGB(...map.haze); shared.uEnv.value = env ?? blank; shared.uEnvOn.value = env ? 1 : 0; if (pmrem) { scene.environment = pmrem.texture; scene.environmentIntensity = 2.6; } scene.add(group, mirror, flip);
+  }
+  let env = null, pmrem = null;
+  const blank = new THREE.CubeTexture();
   // One light from straight above gives moving people a shadow. Its brightness is 0: the light itself is baked.
-  const sun = new THREE.DirectionalLight(0xffffff, 0); sun.castShadow = true; sun.shadow.mapSize.setScalar(software ? 512 : 1024); sun.shadow.radius = 5; sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02; Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.1, far: 9 }); scene.add(sun, sun.target);
+  const sun = new THREE.DirectionalLight(0xffffff, 0); sun.castShadow = true; sun.shadow.mapSize.setScalar(software ? 512 : 1024); sun.shadow.radius = 5; sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02; Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.1, far: 9 }); group.add(sun, sun.target);
 
   const LOW = { brick: [0.17, 0.26, 0.22], block: [0.2, 0.29, 0.26] }, HIGH = { brick: [0.86, 0.83, 0.7], block: [0.88, 0.86, 0.76] };
   const ROUGH = { plate: 0.8, paint: 0.95, floor: 0.9, ribbed: 0.95 }, eyeU = { value: V() }, eyeM = { value: V() };
   function material(m, flat, mirror) {
-    const u = THREE.UniformsUtils.merge([THREE.UniformsLib.lights, { map: { value: null }, bumps: { value: null }, uRough: { value: ROUGH[m] ?? 1 }, uMetal: { value: m === 'plate' || m === 'metal' ? 0.65 : 0 }, uClip: { value: mirror ? MIRROR.z - 0.004 : -100 }, uLight: { value: null }, uLightDir: { value: null } }]);
-    Object.assign(u, shared); [u.map.value, u.bumps.value] = textures[m]; u.uLight.value = light; u.uLightDir.value = lightDir; u.uEye = mirror ? eyeM : eyeU;
-    const defines = { STAIN: m === 'ribbed' || m === 'paint' || m === 'metal' || m === 'brick' ? '1.' : '0.' }; if (flat) defines.FLAT = 1; if (flat && LOW[m]) { defines.DADO = 1; defines.DADO_LOW = f3(LOW[m]); defines.DADO_HIGH = f3(HIGH[m]); }
+    const u = THREE.UniformsUtils.merge([THREE.UniformsLib.lights, { map: { value: null }, bumps: { value: null }, uRough: { value: ROUGH[m] ?? 1 }, uMetal: { value: m === 'plate' || m === 'metal' ? 0.65 : 0 }, uClip: { value: mirror ? M.z - 0.004 : -1000 }, uLight: { value: null }, uLightDir: { value: null } }]);
+    Object.assign(u, shared, own); [u.map.value, u.bumps.value] = textures[m]; u.uLight.value = light; u.uLightDir.value = lightDir; u.uEye = mirror ? eyeM : eyeU;
+    const defines = { STAIN: m === 'ribbed' || m === 'paint' || m === 'metal' || m === 'brick' ? '1.' : '0.' }; if (flat) defines.FLAT = 1; if (flat && LOW[m] && map.dado) { defines.DADO = 1; defines.DADO_LOW = f3(LOW[m]); defines.DADO_HIGH = f3(HIGH[m]); }
     const mat = new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: vertex, fragmentShader: fragment, lights: true });
     if (mirror) Object.assign(mat, STENCIL); return mat;
   }
   const STENCIL = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc };
   const F = THREE.Float32BufferAttribute, add = (m, geo, flat) => {
     geo.computeBoundingSphere(); const a = new THREE.Mesh(geo, material(m, flat, false)); a.receiveShadow = true; a.matrixAutoUpdate = false; a.renderOrder = 1; group.add(a);
-    const b = new THREE.Mesh(geo, material(m, flat, true)); b.receiveShadow = true; b.renderOrder = 4; twin.add(b); return a;
+    if (M) { const b = new THREE.Mesh(geo, material(m, flat, true)); b.receiveShadow = true; b.renderOrder = 4; twin.add(b); } return a;
   };
   const by = {}; for (const f of g.flats) (by[f.m] ??= []).push(f);
   for (const m in by) {
@@ -182,8 +186,8 @@ export async function createWorld(renderer, scene, { software = false } = {}) {
   // ---- Dark seams where things meet the floor -----------------------------------------------------------
   {
     const pos = [], a = [], idx = [], out = 0.17;
-    boxes.forEach((b, at) => {
-      const S = solids[at]; if (!b.shoot || b.y1 - b.y0 < 0.12 || S.k === 'bench' || S.k === 'rail') return; const P = (x, z) => [b.x + x * b.c + z * b.s, b.z - x * b.s + z * b.c];
+    map.space.boxes.forEach((b, at) => {
+      const S = map.solids[at]; if (!b.shoot || b.y1 - b.y0 < 0.12 || S.k === 'bench' || S.k === 'rail') return; const P = (x, z) => [b.x + x * b.c + z * b.s, b.z - x * b.s + z * b.c];
       const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [P(i * b.hw, j * b.hd), P(i * (b.hw + out), j * (b.hd + out))]);
       for (let k = 0; k < 4; k++) { // each side in short pieces, left out where the floor beside it is missing or lower
         const [p0, q0] = ring[k], [p1, q1] = ring[(k + 1) % 4], n = Math.max(1, Math.ceil(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 0.8)), mix = (u, v, t) => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t];
@@ -204,7 +208,7 @@ export async function createWorld(renderer, scene, { software = false } = {}) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new F(pos, 3)); geo.setAttribute('normal', new F(nor, 3)); geo.setAttribute('uv', new F(uv, 2)); geo.setIndex(idx);
     const mat = new THREE.ShaderMaterial({ uniforms: { ...shared, map: { value: decals } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       vertexShader: 'varying vec3 vP, vN; varying vec2 vUv; varying float vDepth; void main() { vP = position; vN = normal; vUv = uv; vec4 m = modelViewMatrix * vec4(position, 1.); vDepth = length(m.xyz); gl_Position = projectionMatrix * m; }',
-      fragmentShader: `varying vec3 vP, vN; varying vec2 vUv; varying float vDepth; uniform sampler2D map;\n#include <common>\n${LIGHT_GLSL}\nvoid main() { vec4 c = texture2D(map, vUv); if (c.a < .02) discard; vec3 E, D; volumeLight(vP, vN * 1.6, E, D); E = E * max(.25, 1. + 1.6 * dot(vN, D)) + flashLight(vP, vN); vec3 o = mix(${f3(HAZE)}, c.rgb * E * .3183 * uLift * .9, exp(-vDepth * .013)); gl_FragColor = vec4(o, c.a * .92);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
+      fragmentShader: `varying vec3 vP, vN; varying vec2 vUv; varying float vDepth; uniform sampler2D map; uniform vec3 uHaze;\n#include <common>\n${LIGHT_GLSL}\nvoid main() { vec4 c = texture2D(map, vUv); if (c.a < .02) discard; vec3 E, D; volumeLight(vP, vN * 1.6, E, D); E = E * max(.25, 1. + 1.6 * dot(vN, D)) + flashLight(vP, vN); vec3 o = mix(uHaze, c.rgb * E * .3183 * uLift * .9, exp(-vDepth * .013)); gl_FragColor = vec4(o, c.a * .92);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
     const m = new THREE.Mesh(geo, mat); m.renderOrder = 5; group.add(m);
   }
 
@@ -227,32 +231,37 @@ export async function createWorld(renderer, scene, { software = false } = {}) {
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute vec4 at; attribute vec3 col; varying vec2 q; varying vec3 c; void main() { q = position.xy; c = col; vec4 m = viewMatrix * vec4(at.xyz, 1.); float d = length(m.xyz); m.xyz *= 1. - min(.25 / d, .4); m.xy += q * at.w * (.35 + .035 * d); gl_Position = projectionMatrix * m; }', fragmentShader: 'varying vec2 q; varying vec3 c; void main() { float r = length(q); float a = pow(max(0., 1. - r), 3.) * .55 + pow(max(0., 1. - r), 14.) * 1.4; gl_FragColor = vec4(c * a, 1.); }' })); m.frustumCulled = false; m.renderOrder = 8; group.add(m); }
   { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new F(shafts.pos, 3)); geo.setAttribute('a', new F(shafts.a, 1)); geo.setAttribute('col', new F(shafts.col, 3)); geo.setIndex(shafts.idx); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: shared, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'attribute float a; attribute vec3 col; varying float v, f; varying vec3 c, w; void main() { v = a; c = col; w = position; vec4 m = modelViewMatrix * vec4(position, 1.); f = abs(dot(normalize(m.xyz), normalize(normalMatrix * normal))); gl_Position = projectionMatrix * m; }', fragmentShader: 'uniform float uTime; varying float v, f; varying vec3 c, w; void main() { float n = .8 + .2 * sin(w.x * 1.7 + w.y * 2.3 + uTime * .35) * sin(w.z * 2.1 - w.y * 1.1 - uTime * .27); gl_FragColor = vec4(c * pow(v, 1.3) * smoothstep(.02, .75, f) * n, 1.); }' })); m.renderOrder = 9; group.add(m); }
-  { const N = software ? 120 : 420, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const h = i % 3 ? [-10, 21, -14, 22] : [12, 8, -12, 24]; p[i * 3] = h[0] + Math.random() * h[1]; p[i * 3 + 1] = Math.random() * 6; p[i * 3 + 2] = h[2] + Math.random() * h[3]; }
+  { const N = software ? 120 : 420, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const h = map.dust[i % 3 ? 0 : i % map.dust.length]; p[i * 3] = h[0] + Math.random() * h[1]; p[i * 3 + 1] = h[4] + Math.random() * h[5]; p[i * 3 + 2] = h[2] + Math.random() * h[3]; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: { ...shared, uPix: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `precision highp sampler3D; uniform float uTime, uPix; varying vec3 c; ${LIGHT_GLSL.replace('precision highp sampler3D;', '')} void main() { vec3 p = position; p.x += sin(uTime * .13 + position.z * 3.) * .5; p.y = mod(position.y + uTime * .035 + sin(uTime * .3 + position.x * 5.) * .12, 6.); p.z += cos(uTime * .11 + position.x * 2.) * .5; vec3 E, D; volumeLight(p, vec3(0.), E, D); vec4 m = modelViewMatrix * vec4(p, 1.); float d = -m.z; c = min(E, vec3(1.5)) * .1 * smoothstep(.3, 1.2, d) * smoothstep(9., 4., d); gl_PointSize = clamp(9. / d, 1.5, 5.); gl_Position = projectionMatrix * m; }`, fragmentShader: 'varying vec3 c; void main() { float r = length(gl_PointCoord - .5); gl_FragColor = vec4(c * smoothstep(.5, .1, r), 1.); }' })); m.frustumCulled = false; m.renderOrder = 10; group.add(m); }
 
   // ---- Mirror: cut a window with the stencil buffer and draw the flipped room (and flipped player) in it ----
-  const mirror = new THREE.Group(), flip = new THREE.Group(); flip.scale.z = -1; flip.position.z = 2 * MIRROR.z; flip.add(twin); scene.add(mirror, flip);
-  const pane = new THREE.PlaneGeometry(MIRROR.w, MIRROR.h), centre = V(MIRROR.x, MIRROR.y + MIRROR.h / 2, MIRROR.z);
+  const mirror = new THREE.Group(), flip = new THREE.Group(); flip.scale.z = -1; flip.position.z = 2 * (M?.z ?? 0); flip.add(twin); mirror.visible = flip.visible = false;
+  if (M) {
+  const pane = new THREE.PlaneGeometry(M.w, M.h), centre = V(M.x, M.y + M.h / 2, M.z);
   const cut = new THREE.Mesh(pane, new THREE.ShaderMaterial({ vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.); }', colorWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp })); cut.position.copy(centre); cut.renderOrder = 2;
   const wipe = new THREE.Mesh(pane, new THREE.ShaderMaterial({ vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99999; }', fragmentShader: 'void main() { gl_FragColor = vec4(.01, .012, .013, 1.); }', depthFunc: THREE.AlwaysDepth, ...STENCIL })); wipe.position.copy(centre); wipe.renderOrder = 3;
   const seal = new THREE.Mesh(pane, new THREE.MeshBasicMaterial({ color: 0x9fb8b4, transparent: true, opacity: 0.05 })); seal.position.copy(centre); seal.renderOrder = 6; mirror.add(cut, wipe, seal);
+  }
   const glassy = new WeakMap(); // the mirror's copy needs its own materials, because characters share theirs
   const copy = (m) => { let c = glassy.get(m); if (!c) { c = m.clone(); if (patched.has(m)) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; patched.add(c); } if (m.normalScale) c.normalScale = m.normalScale; Object.assign(c, STENCIL); glassy.set(m, c); } return c; };
   function reflect(root) { root.traverse((o) => { if (o.isMesh && !o.userData.glass) { o.userData.glass = true; o.renderOrder = 4; o.castShadow = false; o.material = Array.isArray(o.material) ? o.material.map(copy) : copy(o.material); } }); flip.add(root); return root; }
 
-  // ---- Reflections: photograph the hall once ----------------------------------------------------------------
+  enter();
+  // ---- Reflections: photograph the place once -----------------------------------------------------------------
   if (!software) {
-    mirror.visible = flip.visible = false; const rt = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, type: THREE.HalfFloatType }), cam = new THREE.CubeCamera(0.1, 60, rt), tone = renderer.toneMapping; cam.position.set(0, 2.6, -3); renderer.toneMapping = THREE.NoToneMapping; scene.add(cam); eyeU.value.copy(cam.position); cam.update(renderer, scene); scene.remove(cam); renderer.toneMapping = tone; shared.uEnv.value = rt.texture; shared.uEnvOn.value = 1;
-    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromCubemap(rt.texture).texture; scene.environmentIntensity = 2.6; pm.dispose();
+    const away = scene.children.filter((o) => o !== group && !o.isLight && o.visible); for (const o of away) o.visible = false; mirror.visible = flip.visible = false; const rt = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, type: THREE.HalfFloatType }), cam = new THREE.CubeCamera(0.1, 90, rt), tone = renderer.toneMapping, stage = shared.uStage.value, xr = renderer.xr.enabled; renderer.xr.enabled = false; shared.uStage.value = 0; cam.position.set(...map.probe.at); renderer.toneMapping = THREE.NoToneMapping; group.add(cam); eyeU.value.copy(cam.position); cam.update(renderer, scene); group.remove(cam); renderer.toneMapping = tone; shared.uStage.value = stage;
+    const pm = new THREE.PMREMGenerator(renderer); pmrem = pm.fromCubemap(rt.texture); env = rt.texture; pm.dispose(); renderer.xr.enabled = xr; for (const o of away) o.visible = true; junk.push(rt, pmrem); enter();
   }
   return {
-    group, flip, mirror, reflect, sun, stats: g,
+    map, group, flip, mirror, reflect, sun, stats: g, enter, hide() { scene.remove(group, mirror, flip); },
     // eye: where the camera is. focus: the middle of the shadowed area.
     update(time, eye, focus) {
-      shared.uTime.value = time; eyeU.value.copy(eye); eyeM.value.set(eye.x, eye.y, 2 * MIRROR.z - eye.z); // the flipped room sees the eye from behind the glass
-      const near = eye.x < -11 && eye.z > MIRROR.z && eye.z < 9.2 && eye.y < 3.2; mirror.visible = flip.visible = near;
-      const y = focus.y > DECK - 0.6 ? 6.6 : focus.x < -11.2 || focus.z > 9.2 ? 3.1 : 5.3; sun.position.set(Math.round(focus.x * 4) / 4, y, Math.round(focus.z * 4) / 4); sun.target.position.set(sun.position.x + 0.35, y - 3, sun.position.z + 0.5); sun.target.updateMatrixWorld();
+      shared.uTime.value = time; eyeU.value.copy(eye); if (M) { eyeM.value.set(eye.x, eye.y, 2 * M.z - eye.z); mirror.visible = flip.visible = map.mirrorSeen(eye); } // the flipped room sees the eye from behind the glass
+      sun.position.set(Math.round(focus.x * 4) / 4, map.roof(focus), Math.round(focus.z * 4) / 4); sun.target.position.set(sun.position.x + 0.35, sun.position.y - 3, sun.position.z + 0.5); sun.target.updateMatrixWorld();
     },
     flash(i, p, r, gg, b) { shared.uFlashP.value[i].copy(p); shared.uFlashC.value[i].set(r, gg, b); },
+    leave() { // give the memory back, but keep the surfaces that other maps use
+      for (const o of [...flip.children]) if (o !== twin) flip.remove(o); this.hide(); for (const root of [group, mirror, twin]) root.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) m?.dispose(); }); sun.shadow.map?.dispose(); for (const t of junk) t.dispose();
+    },
   };
 }

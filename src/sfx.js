@@ -1,10 +1,10 @@
 // Plays the sounds in 3D: distance, walls in the way, and the echo of whichever room you and the sound are in.
 import { SOUNDS, RATE } from './sounds.js';
-import { ROOMS } from './arena.js';
 import { castWorld } from './physics.js';
 
 const pick = {}; for (const k of Object.keys(SOUNDS)) { const m = /^(.*?)(\d)$/.exec(k); if (m) (pick[m[1]] ??= []).push(k); }
-export const roomAt = (x, y, z) => ROOMS.find((r) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1 && y >= r.y0 - 0.2 && y < r.y1) ?? ROOMS[0];
+let map = null; const EMPTY = { name: '', echo: 0.5 };
+export const roomAt = (x, y, z) => map?.rooms.find((r) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1 && y >= r.y0 - 0.2 && y < r.y1) ?? map?.rooms[0] ?? EMPTY;
 
 export class Sfx {
   constructor() { this.ctx = null; this.volume = 0.9; this.ear = { x: 0, y: 1.6, z: 0 }; this.live = 0; this.last = {}; }
@@ -29,8 +29,9 @@ export class Sfx {
   }
   ambience() {
     const loop = (k, out, g) => { const s = this.ctx.createBufferSource(), a = this.ctx.createGain(); s.buffer = this.buffers[k]; s.loop = true; a.gain.value = g; s.connect(a).connect(out); s.start(0, Math.random() * 4); return a; };
-    this.air = loop('room', this.duck, 0.05); this.wind = loop('tunnel', this.duck, 0); const p = this.panner({ x: -16.4, y: 1, z: -11.2 }, 1.6, 1.5); p.connect(this.duck); this.engine = loop('engine', p, 0.42);
+    this.air = loop('room', this.duck, 0.05); this.wind = loop('tunnel', this.duck, 0); const p = this.hum = this.panner({ x: 0, y: -50, z: 0 }, 1.6, 1.5); p.connect(this.duck); this.engine = loop('engine', p, 0.42); if (map) this.setMap(map);
   }
+  setMap(m) { map = m; const n = this.hum, e = m.sound.engine; if (!n) return; this.engine.gain.value = e ? 0.42 : 0; if (e) { if (n.positionX) { n.positionX.value = e[0]; n.positionY.value = e[1]; n.positionZ.value = e[2]; } else n.setPosition(...e); } }
   panner(p, ref = 1.6, roll = 1.1) { const n = this.ctx.createPanner(); n.panningModel = this.live > 10 ? 'equalpower' : 'HRTF'; n.distanceModel = 'inverse'; n.refDistance = ref; n.rolloffFactor = roll; n.maxDistance = 80; if (n.positionX) { n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; } else n.setPosition(p.x, p.y, p.z); return n; }
   // at: world position, or nothing for sounds inside your own head. wet: how much echo.
   play(name, { at, gain = 1, rate = 1, vary = 0.04, wet = 0.35, delay = 0, ref, roll, low, ui } = {}) {
@@ -54,8 +55,8 @@ export class Sfx {
   update(dt, pos, fwd, up, down) {
     this.ear = { x: pos.x, y: pos.y, z: pos.z }; const c = this.ctx; if (!c) return; const l = c.listener;
     if (l.positionX) { l.positionX.value = pos.x; l.positionY.value = pos.y; l.positionZ.value = pos.z; l.forwardX.value = fwd.x; l.forwardY.value = fwd.y; l.forwardZ.value = fwd.z; l.upX.value = up.x; l.upY.value = up.y; l.upZ.value = up.z; } else { l.setPosition(pos.x, pos.y, pos.z); l.setOrientation(fwd.x, fwd.y, fwd.z, up.x, up.y, up.z); }
-    const r = roomAt(pos.x, pos.y, pos.z); if (this.wind) { this.wind.gain.setTargetAtTime(r.name === 'Freight tunnel' ? 0.15 : 0.02, c.currentTime, 0.5); this.air.gain.setTargetAtTime(r.echo > 0.8 ? 0.06 : 0.035, c.currentTime, 0.5); }
+    const r = roomAt(pos.x, pos.y, pos.z); if (this.wind) { this.wind.gain.setTargetAtTime(r.name === map?.sound.wind ? 0.15 : r.open ? 0.11 : 0.02, c.currentTime, 0.5); this.air.gain.setTargetAtTime(r.echo > 0.8 ? 0.06 : 0.035, c.currentTime, 0.5); }
     this.muffle.frequency.setTargetAtTime(down ? 700 : 18000, c.currentTime, down ? 0.05 : 0.25);
-    this.drip = (this.drip ?? 3) - dt; if (this.drip < 0) { this.drip = 2 + Math.random() * 7; this.play('drip', { at: { x: 16 + Math.random() * 4, y: -0.8, z: Math.random() * 26 - 13 }, gain: 0.5, vary: 0.2, wet: 0.9 }); }
+    this.drip = (this.drip ?? 3) - dt; const w = map?.sound.drip; if (this.drip < 0 && w) { this.drip = 2 + Math.random() * 7; this.play('drip', { at: { x: w[0] + Math.random() * w[1], y: w[2], z: w[3] + Math.random() * w[4] }, gain: 0.5, vary: 0.2, wet: 0.9 }); }
   }
 }

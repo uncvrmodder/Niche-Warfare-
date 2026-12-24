@@ -1,6 +1,6 @@
 // Falling bodies: sixteen joints held together by their bones, dropped into the real map.
 import * as THREE from 'three';
-import { boxes } from './physics.js';
+import { current } from './physics.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const NAMES = ['hips', 'chest', 'neck', 'head', 'armR', 'foreR', 'handR', 'legR', 'shinR', 'footR', 'armL', 'foreL', 'handL', 'legL', 'shinL', 'footL'];
@@ -32,7 +32,7 @@ export class Ragdoll {
     }
     this.near(); this.gun = null; for (let i = 0; i < 4; i++) for (const n of NAMES) { const a = this.p[n].clone(), q = this.q[n].clone(); this.collide(n); this.q[n].copy(q).add(this.p[n]).sub(a); } this.bumped = 0; // someone pressed against a wall starts clear of it, without a kick
   }
-  near() { const c = this.p.hips; this.home = c.clone(); this.boxes = boxes.filter((b) => b.shoot && Math.hypot(b.x - c.x, b.z - c.z) < b.reach + 2.6 && b.y0 < c.y + 2.4 && b.y1 > c.y - 2.6); }
+  near() { const c = this.p.hips; this.home = c.clone(); this.boxes = current().boxes.filter((b) => b.shoot && Math.hypot(b.x - c.x, b.z - c.z) < b.reach + 2.6 && b.y0 < c.y + 2.4 && b.y1 > c.y - 2.6); }
   collide(n) {
     const p = this.p[n], q = this.q[n], r = this.r[n];
     for (const b of this.boxes) {

@@ -1,25 +1,34 @@
-// Collision and ray tests against the arena. No rendering code, so the server runs exactly the same rules.
-import { solids, ramps } from './arena.js';
-
-export const RADIUS = 0.3, STEP = 0.42, FLOOR_MIN = -1.2;
+// Collision and ray tests against a map. No rendering code, so the server runs exactly the same rules.
+export const RADIUS = 0.3, STEP = 0.42;
 const SURF = { floor: 'concrete', concrete: 'concrete', gravel: 'gravel', brick: 'brick', block: 'brick', tile: 'tile', plate: 'metal', metal: 'metal', paint: 'metal', ribbed: 'metal', crate: 'wood', wood: 'wood', card: 'card' };
-const boxes = solids.map((s) => ({ x: s.x, z: s.z, hw: s.w / 2, hd: s.d / 2, y0: s.y, y1: s.y + s.h, c: Math.cos(s.r), s: Math.sin(s.r), turned: Math.abs(s.r) > 1e-4,
-  reach: Math.hypot(s.w, s.d) / 2, surf: s.surf ?? SURF[s.m], walk: s.walk !== false, soft: !!s.soft, shoot: s.shoot !== false }));
-// People bump into these; stairs are walked as slopes instead.
-const bodies = boxes.filter((b) => !b.soft), targets = boxes.filter((b) => b.shoot);
-export { boxes };
+const CELL = 4;
+// One version of one map, ready to be bumped into. use() makes it the one that every function below talks about.
+export class Space {
+  constructor({ solids, ramps }) {
+    this.boxes = solids.map((s) => ({ x: s.x, z: s.z, hw: s.w / 2, hd: s.d / 2, y0: s.y, y1: s.y + s.h, c: Math.cos(s.r), s: Math.sin(s.r), turned: Math.abs(s.r) > 1e-4,
+      reach: Math.hypot(s.w, s.d) / 2, surf: s.surf ?? SURF[s.m], walk: s.walk !== false, soft: !!s.soft, shoot: s.shoot !== false }));
+    // People bump into these; stairs are walked as slopes instead.
+    this.bodies = this.boxes.filter((b) => !b.soft); this.targets = this.boxes.filter((b) => b.shoot);
+    this.ramps = ramps.map((r) => ({ ...r, xa: Math.min(r.x0, r.x1), xb: Math.max(r.x0, r.x1), za: Math.min(r.z0, r.z1), zb: Math.max(r.z0, r.z1) })); this.cells = new Map(); // which boxes are near each 4 m square
+    for (const b of this.bodies) { const ex = Math.abs(b.hw * b.c) + Math.abs(b.hd * b.s) + 0.7, ez = Math.abs(b.hw * b.s) + Math.abs(b.hd * b.c) + 0.7; for (let i = Math.floor((b.x - ex) / CELL); i <= Math.floor((b.x + ex) / CELL); i++) for (let j = Math.floor((b.z - ez) / CELL); j <= Math.floor((b.z + ez) / CELL); j++) { const k = i * 1000 + j; this.cells.get(k)?.push(b) ?? this.cells.set(k, [b]); } }
+  }
+  near(x, z) { return this.cells.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL)) ?? NONE; }
+}
+const NONE = [];
+let S = new Space({ solids: [], ramps: [] });
+export const use = (space) => { S = space; }, current = () => S;
 
 export function groundAt(x, z, from) { // the highest floor no more than a step above `from`
   let best = -Infinity;
-  for (const b of bodies) {
+  for (const b of S.near(x, z)) {
     if (!b.walk || b.y1 > from + STEP || b.y1 <= best) continue;
     const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > b.reach * b.reach) continue;
     const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
     if (Math.abs(lx) <= b.hw && Math.abs(lz) <= b.hd) best = b.y1;
   }
-  for (const r of ramps) {
-    if (x < r.x0 || x > r.x1) continue;
-    const t = (z - r.z0) / (r.z1 - r.z0); if (t < -0.02 || t > 1.02) continue;
+  for (const r of S.ramps) {
+    const along = r.way === 'x'; if (along ? z < r.za || z > r.zb : x < r.xa || x > r.xb) continue;
+    const t = along ? (x - r.x0) / (r.x1 - r.x0) : (z - r.z0) / (r.z1 - r.z0); if (t < -0.02 || t > 1.02) continue;
     const y = r.y0 + (r.y1 - r.y0) * Math.min(1, Math.max(0, t));
     if (y <= from + STEP && y > best) best = y;
   }
@@ -31,7 +40,7 @@ export function pushOut(p, y, tall = 1.75, r = RADIUS) {
   let touched = false;
   for (let pass = 0; pass < 3; pass++) {
     let moved = false;
-    for (const b of bodies) {
+    for (const b of S.near(p.x, p.z)) {
       if (b.y1 <= y + STEP || b.y0 >= y + tall) continue;
       const dx = p.x - b.x, dz = p.z - b.z, reach = b.reach + r; if (dx * dx + dz * dz > reach * reach) continue;
       const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
@@ -47,12 +56,12 @@ export function pushOut(p, y, tall = 1.75, r = RADIUS) {
   return touched;
 }
 export function blocked(x, z, y, tall = 1.2, r = 0.12) { const p = { x, z }; pushOut(p, y, tall, r); return Math.hypot(p.x - x, p.z - z) > 0.08; }
-export const headroom = (x, z, y) => { let top = 9; for (const b of bodies) if (b.y0 > y + 0.6 && b.y0 < top) { const dx = x - b.x, dz = z - b.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) < b.hw + 0.12 && Math.abs(lz) < b.hd + 0.12) top = b.y0; } return top - y; };
+export const headroom = (x, z, y) => { let top = y + 9; for (const b of S.near(x, z)) if (b.y0 > y + 0.6 && b.y0 < top) { const dx = x - b.x, dz = z - b.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) < b.hw + 0.12 && Math.abs(lz) < b.hd + 0.12) top = b.y0; } return top - y; };
 
 // Closest solid along a ray. Returns null or { t, nx, ny, nz, surf }. o and d are {x, y, z}; d is unit length.
 export function castWorld(o, d, max = 80, any = false) {
   let best = max, hit = null, axis = 0;
-  for (const b of targets) {
+  for (const b of S.targets) {
     const ox = o.x - b.x, oz = o.z - b.z;
     // quick reject: closest approach in plan
     const along = -(ox * d.x + oz * d.z), len2 = d.x * d.x + d.z * d.z, k = len2 > 1e-9 ? Math.max(0, along / len2) : 0;

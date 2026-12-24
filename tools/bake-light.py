@@ -5,7 +5,7 @@ import numpy as np
 from numba import njit, prange
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 from PIL import Image
-t00 = time.time(); S = json.load(open(sys.argv[1] + '/scene.json')); Q = float(sys.argv[2]) if len(sys.argv) > 2 else 1; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'media')
+t00 = time.time(); S = json.load(open(sys.argv[1] + '/scene.json')); Q = float(sys.argv[2]) if len(sys.argv) > 2 else 1; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'media', S['map']); os.makedirs(OUT, exist_ok=True)
 F = np.array(S['F'], np.float64); NF = len(F); T = np.array(S['T'], np.float64).reshape(-1, 3, 3); ALB = np.array(S['A'], np.float32); LW, LH = S['light']['w'], S['light']['h']
 O, U, V, N = F[:, 0:3], F[:, 3:6], F[:, 6:9], F[:, 9:12]
 tri = np.concatenate([np.stack([O, O + U, O + U + V], 1), np.stack([O, O + U + V, O + V], 1), T]).astype(np.float32); own = np.concatenate([np.arange(NF), np.arange(NF), NF + np.arange(len(T))]).astype(np.int32)

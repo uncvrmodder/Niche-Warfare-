@@ -1,8 +1,9 @@
 // One match: who is in it, where they are, who shot whom, the score and the clock.
 // The server runs this for online rooms and the browser runs the same thing for solo play, so there is one set of rules.
 import { LOOKS } from './looks.js';
-import { SPAWNS, RULES } from './arena.js';
-import { castWorld, blocked, groundAt } from './physics.js';
+import { RULES } from './arena.js';
+import { choose, layout } from './maps.js';
+import { castWorld, blocked, groundAt, use } from './physics.js';
 import { castBody, gunFor, pellets, ZONES } from './weapons.js';
 import { Bot, BOT_NAMES } from './bots.js';
 
@@ -12,34 +13,36 @@ const r2 = (n) => Math.round(n * 100) / 100, r3 = (n) => Math.round(n * 1000) / 
 export const forward = ([, , , x, y, z, w]) => ({ x: -2 * (x * z + w * y), y: -2 * (y * z - w * x), z: -(1 - 2 * (x * x + y * y)) });
 const cleanName = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9 _-]/g, '').trim().slice(0, 12);
 
-export function validPose(p) {
+export function validPose(p, { x0, x1, z0, z1 }) {
   if (!p || !part(p.eye) || !Number.isFinite(p.f) || !Number.isFinite(p.scale) || p.scale < 0.8 || p.scale > 1.2 ||
     typeof p.who !== 'string' || !Object.hasOwn(LOOKS, p.who) || !Number.isInteger(p.fit) || !LOOKS[p.who].fits[p.fit]) return false;
   const [x, y, z] = p.eye, tall = y - p.f;
-  if (tall < 0.35 || tall > 2.4 || Math.abs(x) > 22 || Math.abs(z) > 18) return false;
+  if (tall < 0.35 || tall > 2.4 || x < x0 || x > x1 || z < z0 || z > z1) return false;
   const g = groundAt(x, z, p.f); if (g === -Infinity || p.f < g - 0.25 || p.f > g + 5) return false;
   if (blocked(x, z, Math.max(p.f, g), Math.min(tall, 1.2))) return false;
   return [p.R, p.L].every((a) => a === null || (part(a) && Math.hypot(a[0] - x, a[1] - y, a[2] - z) < 1.6));
 }
 
 export class Match {
-  constructor({ bots = 0, skill = 1, limit = RULES.limit, minutes = RULES.minutes, now = 0, random = Math.random } = {}) {
+  constructor({ bots = 0, skill = 1, limit = RULES.limit, minutes = RULES.minutes, now = 0, random = Math.random, map = 'random', first = null } = {}) {
+    this.wantMap = map; this.map = first ? layout(first) : choose(map, null, random); this.nextMap = null; use(this.map.space);
     this.players = new Map(); this.next = 1; this.want = bots; this.skill = skill; this.limit = limit; this.length = minutes * 60000; this.random = random;
     this.phase = 'play'; this.ends = now + this.length; this.sent = -Infinity; this.last = now; this.noise = [];
     this.fill(now);
   }
   get humans() { return [...this.players.values()].filter((p) => !p.bot).length; }
 
+  // Several matches can run side by side on different maps, so each says which one it means before it does anything.
   join(send, { name = '', vr = false, now = 0 } = {}) {
-    const p = this.enter({ send, vr, name: cleanName(name) }, now);
-    send({ type: 'welcome', id: p.id, limit: this.limit, phase: this.phase });
+    use(this.map.space); const p = this.enter({ send, vr, name: cleanName(name) }, now);
+    send({ type: 'welcome', id: p.id, limit: this.limit, phase: this.phase, map: this.map.wire });
     this.spawn(p, now); this.fill(now); return p;
   }
   enter(o, now) {
     const p = { id: this.next++, score: 0, deaths: 0, streak: 0, life: 0, fired: -Infinity, hp: RULES.hp, pose: null, who: null, dead: 0, hist: [], ammo: 0, loading: 0, hurt: -Infinity, shield: 0, moved: now, ...o };
     p.name ||= p.bot ? 'BOT' : 'PLAYER ' + p.id; this.players.set(p.id, p); return p;
   }
-  leave(p, now = this.last) { this.players.delete(p.id); this.all({ type: 'left', id: p.id, name: p.name }); this.fill(now); }
+  leave(p, now = this.last) { use(this.map.space); this.players.delete(p.id); this.all({ type: 'left', id: p.id, name: p.name }); this.fill(now); }
   fill(now) { // bots make up the numbers and step aside for people
     const bots = [...this.players.values()].filter((p) => p.bot), need = Math.max(0, this.want - Math.max(0, this.humans - 1));
     for (const b of bots.slice(need)) { this.players.delete(b.id); this.all({ type: 'left', id: b.id }); }
@@ -55,10 +58,10 @@ export class Match {
   spawn(p, now) {
     const foes = [...this.players.values()].filter((o) => o !== p && !o.dead && o.pose);
     let best = null, top = -Infinity;
-    for (const s of SPAWNS) {
+    for (const s of this.map.spawns) {
       let near = 40, seen = 0;
       for (const o of foes) { const [x, y, z] = o.pose.eye, d = Math.hypot(x - s[0], (y - s[1] - 1.6) * 2, z - s[2]); near = Math.min(near, d); if (d < 30 && !castWorld({ x: s[0], y: s[1] + 1.6, z: s[2] }, { x: (x - s[0]) / d, y: (y - s[1] - 1.6) / d, z: (z - s[2]) / d }, d - 0.3, true)) seen++; }
-      const v = Math.min(near, 16) - seen * 7 + this.random() * 5 - (p.lastSpawn === s ? 6 : 0);
+      const v = Math.min(near, 16) - seen * 40 + this.random() * 5 - (p.lastSpawn === s ? 6 : 0);
       if (v > top) { top = v; best = s; }
     }
     p.lastSpawn = best; const [x, y, z, yaw] = best;
@@ -69,7 +72,7 @@ export class Match {
   message(p, m, now) {
     if (!m || typeof m !== 'object') return;
     if (m.name !== undefined) { p.name = cleanName(m.name) || p.name; return; }
-    if (m.life !== p.life || p.dead || !validPose(m)) return;
+    use(this.map.space); if (m.life !== p.life || p.dead || !validPose(m, this.map.bounds)) return;
     const [x, , z] = m.eye;
     if (Math.hypot(x - p.x, z - p.z) > 0.45 + Math.min(now - p.moved, 1000) * 0.0085) { p.send({ type: 'correct', x: p.x, y: p.y, z: p.z }); return; }
     this.place(p, m, now);
@@ -126,15 +129,16 @@ export class Match {
     this.all({ type: 'kill', by: p.id, id: q.id, zone, gun: gunFor(p.who).id ?? gunFor(p.who).name, dir: [r2(dir.x), r2(dir.y), r2(dir.z)], streak: p.streak, pose: q.pose });
     if (p.score >= this.limit) this.finish(now);
   }
-  finish(now) { this.phase = 'over'; this.ends = now + RULES.over * 1000; this.all({ type: 'over', board: this.board() }); }
+  finish(now) { this.phase = 'over'; this.ends = now + RULES.over * 1000; this.nextMap = choose(this.wantMap, this.map.id, this.random); this.all({ type: 'over', board: this.board(), next: this.nextMap.wire }); }
   board() { return [...this.players.values()].sort((a, b) => b.score - a.score || a.deaths - b.deaths).map((p) => p.id); }
 
   step(now) {
+    use(this.map.space);
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)); this.last = now;
     this.noise = this.noise.filter((n) => now - n.at < 700);
     if (now >= this.ends) {
       if (this.phase === 'play') this.finish(now);
-      else { this.phase = 'play'; this.ends = now + this.length; for (const p of this.players.values()) Object.assign(p, { score: 0, deaths: 0, streak: 0 }); this.all({ type: 'begin' }); for (const p of this.players.values()) this.spawn(p, now); }
+      else { this.phase = 'play'; this.ends = now + this.length; for (const p of this.players.values()) Object.assign(p, { score: 0, deaths: 0, streak: 0 }); this.map = this.nextMap ?? this.map; this.nextMap = null; use(this.map.space); this.all({ type: 'begin', map: this.map.wire }); for (const p of this.players.values()) this.spawn(p, now); }
     }
     for (const p of this.players.values()) {
       if (p.dead) { if (now >= p.dead && this.phase === 'play') this.spawn(p, now); continue; }
