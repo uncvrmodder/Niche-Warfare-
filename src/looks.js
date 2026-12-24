@@ -184,7 +184,7 @@ export const LOOKS = {
     ],
   },
   bleood: {
-    name: 'Bleood', gun: 'redwood', skin: 0x74503c, ears: true, facialHair: 'thin', handInk: { R: 'star', L: 'clef' }, slim: 0.026, narrow: 0.93,
+    name: 'Bleood', gun: 'redwood', skin: 0x694734, ears: true, facialHair: 'thin', handInk: { R: 'star', L: 'clef' }, slim: 0.026, narrow: 0.93,
     face: {
       smoothCheeks: true, soft: 0.35, build: { bone: 1.8, hollow: 1.4, hood: 1, corner: 0.6 },
       form: { forehead: 2, nose: 2.4, chin: 4.5, cheek: 0.035, jaw: -0.05, chinW: -0.07, noseW: 0.12, bridge: 0.6, mouthW: 0.05, lips: 0.14, pout: 1.2, brow: 1, chinOut: 1.4, eyes: -0.03, tilt: 0.7, fat: -1.4 },
@@ -193,7 +193,7 @@ export const LOOKS = {
       lips: xavFace.lips.map(([x, a, b, c]) => [x * 1.02, a + 0.05 * (1 - x / 2.5), b, c - 0.06 * (1 - x / 2.5)]), nose: { width: 1.16, lift: 0.001, round: 0.002 },
     },
     iris: ['#2c1a12', '#28170f', '#140b08'],
-    paint: { base: '#7a5540', neck: '#74503c', under: '104,64,46,0.4', shine: '178,132,104,0.4', lipTop: '#6d4238', lipLow: '#95615a', lipEnd: '104,66,52,0.8', lipEndLow: '122,80,66,0.7', brow: [20, 14, 11], browWidth: 1.1, eyeWidth: 0.98, eyeHeight: 0.92 },
+    paint: { base: '#6f4c39', neck: '#694734', under: '96,60,44,0.3', shine: '166,122,96,0.38', lipTop: '#6d4238', lipLow: '#95615a', lipEnd: '104,66,52,0.8', lipEndLow: '122,80,66,0.7', brow: [20, 14, 11], browWidth: 1.1, eyeWidth: 0.98, eyeHeight: 0.92 },
     fits: [
       { name: 'Silver sleeves', hair: HONEY, top: { color: '#17161a', art: 'varsity', bulk: 0.012, sleeves: true, roughness: 0.42, sleeve: { color: '#83858c', roughness: 0.32, metalness: 0.85 }, trim: '#111114' }, pants: { kind: 'jeans', wash: 'black', slim: 0.74 }, shoes: { kind: 'sheepskin', color: 0x1a1a1d, wool: 0x2a2a2e, sole: 0x141416 } },
       { name: 'Blackout tee', hair: HONEY, watch: 'steel', top: { color: '#17171a', art: 'blackout' }, pants: { kind: 'jeans', wash: 'black', slim: 0.74 }, shoes: { kind: 'sheepskin', color: 0x1a1a1d, wool: 0x2a2a2e, sole: 0x141416 } },
