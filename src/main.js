@@ -43,6 +43,9 @@ function dress() {
   const old = me, oldTwin = twin; me = acquire(set.who, set.fit); scene.add(me.holder); twin = acquire(set.who, set.fit, true); world.reflect(twin.holder);
   if (old && !old.fallen) release(old); if (oldTwin) release(oldTwin);
 }
+// Building a character takes a moment, so it happens in quiet seconds on the menu and behind a short wait before a match, never in a fight.
+const built = new Set(); let crew = [], quiet = 0;
+function build(who, fit) { const k = who + ':' + fit; if (built.has(k)) return; built.add(k); const a = acquire(who, fit); a.group.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const t of [m.map, m.normalMap, m.roughnessMap, m.bumpMap, m.alphaMap]) if (t?.image?.width) renderer.initTexture(t); }); release(a); }
 const body = { x: 0, y: 0, z: 0 }, fall = { vy: 0, grounded: true };
 let mode = 'menu', third = false, yaw = 0, pitch = 0, tall = EYE, scale = 1, seated = 0, settle = 0, panelView = null;
 let id = 0, life = 0, hp = 100, ammo = 13, reloading = 0, cooldown = 0, kick = 0, heat = 0, shots = 0, ads = 0, speed = 0, stride = 0, fired = null, nextSend = 0, dead = null, shield = false, snapped = false, slow = V(), punch = 0, punchYaw = 0, shake = 0;
@@ -58,7 +61,7 @@ const net = new Net((m) => {
     case 'welcome': id = m.id; match = null; feed = []; results = null; break;
     case 'spawn': { const again = dead; dead = null; life = m.life; hp = 100; ammo = gun().mag; reloading = 0; heat = 0; hurts = []; if (again || !me || me.fallen) dress(); me.holder.visible = true; place(m.x, m.y, m.z, m.yaw); results = null; sfx.play('spawn', { gain: 0.6, wet: 0.2 }); vrPanelIfOpen(); break; }
     case 'correct': place(m.x, m.y, m.z); break;
-    case 'state': { match = m; const p = m.players.find((q) => q.id === id); if (p) { if (!dead) hp = p.hp; shield = p.shield; } people.state(m, id); break; }
+    case 'state': { match = m; const p = m.players.find((q) => q.id === id); if (p) { if (!dead) hp = p.hp; shield = p.shield; } if (!crew.length) people.state(m, id); break; }
     case 'reload': { const p = people.all.get(m.id); if (p?.last) reloadSounds(gunFor(p.who), p.last); break; }
     case 'shot': shotSeen(m); break;
     case 'kill': killSeen(m); break;
@@ -125,7 +128,7 @@ const keysDown = new Set(), on = (...k) => (k.some((c) => keysDown.has(c)) ? 1 :
 const touch = phone || saved.touch ? { on: {}, stick: null, look: null, ids: {} } : null; let mouse = false, aimHeld = false, click = false;
 
 function updateFlat(dt) {
-  const play = mode === 'flat' && !dead && !results; let ix = 0, iy = 0;
+  const play = mode === 'flat' && !dead && !results && !crew.length; let ix = 0, iy = 0;
   if (play) { ix = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'); iy = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp'); if (touch?.stick) { ix = touch.stick.dx; iy = touch.stick.dy; } }
   const crouch = play && on('ControlLeft', 'KeyC'), run = play && !crouch && ads < 0.3 && (on('ShiftLeft', 'ShiftRight') || touch?.stick && touch.stick.dy < -0.92) && iy < 0, l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
   const want = crouch ? 1.12 : EYE; if (want < tall || headroom(body.x, body.z, body.y) > 1.75) tall += (want - tall) * (1 - Math.exp(-dt * 11)); ads += ((play && (aimHeld || touch?.on.aim) && !run && reloading <= 0 ? 1 : 0) - ads) * (1 - Math.exp(-dt * 13));
@@ -183,7 +186,7 @@ const rows = () => (match?.players ?? []).slice().sort((a, b) => b.score - a.sco
 const menuState = (panel) => ({ panel, mode: set.mode, who: ids.indexOf(set.who), names: ids.map((k) => LOOKS[k].name), fits: LOOKS[set.who].fits.map((f) => f.name), fit: set.fit, gun: gunCard(), bots: set.bots, skill: set.skill, skills: SKILLS.map((s) => s.name), name: set.name, room: set.room, vrOK, onlineOK: online, onlineNote: lostNote || 'Playing with friends needs the hosted version of the game. This page can only run solo matches.', busy, copied: copied > 0, controls, edit, touch: phone });
 const pauseState = (panel) => ({ panel, solo: net.kind !== 'online', room: set.room || 'PUBLIC', volume: set.volume, sens: set.sens, turn: TURNS[set.turn], rows: rows(), controls, edit, touch: phone });
 function hudState() {
-  const all = match?.players ?? [], mine = all.find((p) => p.id === id), best = all.filter((p) => p.id !== id).sort((a, b) => b.score - a.score)[0], left = Math.ceil((match?.left ?? 0) / 1000), g = gun(), f = camera.getWorldDirection(V()), look = Math.atan2(f.x, f.z);
+  const all = match?.players ?? [], mine = all.find((p) => p.id === id), best = all.filter((p) => p.id !== id).sort((a, b) => b.score - a.score)[0], left = Math.ceil((match?.left ?? RULES.minutes * 60000) / 1000), g = gun(), f = camera.getWorldDirection(V()), look = Math.atan2(f.x, f.z);
   return { hp, dead, shield, ammo, mag: g.mag, gunName: g.name, reload: reloading > 0 ? 1 - reloading / g.reload : 0, clock: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'), hurry: left < 30, score: mine?.score ?? 0, lead: best?.score ?? 0, leadName: best?.name ?? '', limit: RULES.limit, feed, marker, banner, notice, board: showBoard, rows: showBoard ? rows() : [], spread: clamp((tall < 1.3 ? 0.4 : 0.7) + speed * 0.13 + heat * 0.8 + (fall.grounded ? 0 : 1), 0, 3), ads, now: clockT, touch, third2: false, hurts: hurts.map((h) => ({ t: h.t, angle: look - h.a })) };
 }
 function drawScreen() {
@@ -209,10 +212,10 @@ function wear(who, fit) { if (who === set.who && fit === set.fit) return; const 
 // ---- Starting, pausing and leaving ----------------------------------------------------------------------------------------
 function start(m) {
   sfx.volume = set.volume; sfx.wake(); mode = m; sheet = null; controls = false; edit = null; lostNote = ''; third = false; people.clear(); feed = []; banner = null; marker = null; dead = null; results = null; life = 0; id = 0; punch = heat = kick = 0; const o = { bots: set.bots, skill: set.skill, name: set.name, vr: m === 'vr' };
-  if (set.mode === 'online' && online) { net.online({ ...o, room: set.room || 'PUBLIC' }); say('Joining room ' + (set.room || 'PUBLIC'), 3); } else net.solo({ ...o, bots: Math.max(1, set.bots) }); setTimeout(() => sfx.play('begin', { gain: 0.7 }), 350); if (m === 'flat' && !touch) lock();
+  if (set.mode === 'online' && online) { net.online({ ...o, room: set.room || 'PUBLIC' }); say('Joining room ' + (set.room || 'PUBLIC'), 3); } else net.solo({ ...o, bots: Math.max(1, set.bots) }); crew = (net.match ? [...net.match.players.values()].filter((p) => p.bot).map((p) => [p.who, p.fit]) : ids.map((k) => [k, 0])).filter(([k, f]) => !built.has(k + ':' + f)); setTimeout(() => sfx.play('begin', { gain: 0.7 }), 350); if (m === 'flat' && !touch) lock();
 }
 const lock = () => { overlay.focus(); overlay.requestPointerLock?.()?.catch?.(() => {}); };
-function leave(note = '') { net.leave(); people.clear(); mode = 'menu'; sheet = null; panelView = null; results = null; dead = null; match = null; showBoard = false; lostNote = note; id = life = 0; keysDown.clear(); mouse = aimHeld = click = false; if (document.pointerLockElement) document.exitPointerLock(); if (!me || !me.holder.visible) dress(); lobby(); }
+function leave(note = '') { net.leave(); crew = []; people.clear(); mode = 'menu'; sheet = null; panelView = null; results = null; dead = null; match = null; showBoard = false; lostNote = note; id = life = 0; keysDown.clear(); mouse = aimHeld = click = false; if (document.pointerLockElement) document.exitPointerLock(); if (!me || !me.holder.visible) dress(); lobby(); }
 function pause() { if (mode === 'flat' && !sheet) { sheet = 'pause'; keysDown.clear(); mouse = aimHeld = click = false; if (document.pointerLockElement) document.exitPointerLock(); } }
 function resume() { sheet = null; controls = false; if (mode === 'flat' && !touch) lock(); }
 const STAGE = { x: 1.6, y: 0, z: -4.2, yaw: 2.75 };
@@ -257,7 +260,8 @@ function watchPace(dt) {
   const fps = pace.n / pace.t; pace.t = pace.n = 0; const want = renderer.xr.isPresenting ? 60 : 40; if (fps < want && pace.level < 3) { pace.level++; pace.wait = 1.5; applyLevel(); } else if (fps > 58 && pace.level && !pace.fixed && (pace.good = (pace.good ?? 0) + 1) > 6) { pace.fixed = true; pace.level--; pace.wait = 1.5; applyLevel(); } else if (fps <= 58) pace.good = 0;
 }
 function frame(time) {
-  timer.update(time); watchPace(timer.getDelta()); const dt = clamp(timer.getDelta(), 0, 0.05); clockT += dt; const vr = renderer.xr.isPresenting; paused = net.kind === 'solo' && (!!sheet || !!panelView);
+  timer.update(time); watchPace(timer.getDelta()); const dt = clamp(timer.getDelta(), 0, 0.05); clockT += dt; const vr = renderer.xr.isPresenting; paused = net.kind === 'solo' && (!!sheet || !!panelView || crew.length > 0);
+  if (crew.length) { if (crew.seen) build(...crew.shift()); crew.seen = true; if (!crew.length) notice = ''; else { notice = 'Getting everyone ready'; noticeT = 1; } } else if (mode === 'menu') { if ((quiet += dt) > 1.1) { quiet = 0; const next = ids.find((k) => !built.has(k + ':0')); if (next) build(next, 0); } }
   net.step(dt, paused); const live = paused ? 0 : dt; cooldown -= live; kick = Math.max(0, kick - live * 9); heat = Math.max(0, heat - live * 1.7); shake = Math.max(0, shake - dt * 3); copied -= dt; if ((noticeT -= dt) < 0) notice = '';
   if (reloading > 0 && (reloading -= live) <= 0) { reloading = 0; ammo = gun().mag; } if (marker && (marker.t += dt) > 0.6) marker = null; if (banner) banner.t += dt; feed = feed.filter((f) => (f.t += dt) < 6); hurts = hurts.filter((h) => (h.t += dt) < 0.9); if (dead) dead.t += live;
   if (vr) updateVR(dt); else updateFlat(live || (mode === 'menu' ? dt : 0)); click = false;
