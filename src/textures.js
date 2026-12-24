@@ -260,7 +260,7 @@ function dots(g, w, h, sx, sy, rx, ry) { // staggered rows that tile
   for (let j = w > 1000 ? 1 : 0; j * sy < h - 1; j++) for (let i = 0; i * sx < w - 1; i++) { g.beginPath(); g.ellipse((i + (j % 2 ? 0.75 : 0.25)) * sx, (j + 0.5) * sy, rx, ry, 0, 0, 7); g.fill(); }
 }
 export function clothTexture({ color, art, lines, check, collar, waffle }, cut = 'tee') { // matching sleeves: v from the shoulder to the cuff
-  if (lines || check) { const [c, g] = canvas(512, 2048); if (lines) pinstripes(g, 512, 2048, lines, 17); else plaid(g, 512, 2048, check, collar ? 512 / 6 : 512 / 5, collar ? 4096 : 168); smudge(g, 512, 2048, 14, 160, 'rgba(0,0,0,.14)', 'rgba(255,255,255,.05)', 6); speckle(g, 512, 2048, 6); return texture(c); }
+  if (lines || check) { const [c, g] = canvas(512, 2048); if (lines) pinstripes(g, 512, 2048, lines, 17); else plaid(g, 512, 2048, check, collar ? (check.kind ? 66 : 512 / 6) : check.kind ? 80 : 512 / 5, collar ? (check.kind ? 890 : 4096) : check.kind ? 200 : 168); smudge(g, 512, 2048, 14, 160, 'rgba(0,0,0,.14)', 'rgba(255,255,255,.05)', 6); speckle(g, 512, 2048, 6); return texture(c); }
   const [c, g] = canvas(512), pale = heavy(color) > 120;
   g.fillStyle = color; g.fillRect(0, 0, 512, 512);
   smudge(g, 512, 512, 16, 120, pale ? 'rgba(70,52,40,.06)' : 'rgba(0,0,0,.16)', pale ? 'rgba(255,252,242,.08)' : 'rgba(110,110,118,.04)', 6);

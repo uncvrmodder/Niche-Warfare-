@@ -109,10 +109,12 @@ export function hairMaterial(kind, shine = 0.3, tip = 1) {
 // The surface hair lies on, by angle round the head (0 the face) and distance combed down from the crown:
 // over the skull, then in along the nape and neck. Every lock is laid on it, so none can come away.
 const QUARTER = 0.135, TOP = HEAD.c.y;
+const NAPE = [[-0.06, 0.05], [-0.04, 0.0525], [-0.0125, 0.0632], [0.014, 0.0702], [0.031, 0.0775], [0.05, 0.0885], [0.075, 0.1], [0.1, 0.1045], [0.115, 0.103]]; // how far back the head and neck reach, by height
+const behind = (y) => { if (y <= NAPE[0][0]) return NAPE[0][1]; for (let i = 1; i < NAPE.length; i++) if (y < NAPE[i][0]) return lerp(NAPE[i - 1][1], NAPE[i][1], smoothstep(y, NAPE[i - 1][0], NAPE[i][0]) * 0.4 + 0.6 * (y - NAPE[i - 1][0]) / (NAPE[i][0] - NAPE[i - 1][0])); return NAPE.at(-1)[1]; };
 function scalp(az, along, out = 0) {
   const front = Math.max(0, Math.cos(az));
   if (along < QUARTER) { const a = (along / QUARTER) * Math.PI / 2, n = V(Math.sin(a) * Math.sin(az), Math.cos(a), -Math.sin(a) * Math.cos(az)); return n.clone().multiply(HEAD.r).add(HEAD.c).addScaledVector(n.clone().divide(HEAD.r).normalize(), out); }
-  const y = TOP - (along - QUARTER), k = smoothstep(TOP - y, 0.012, 0.115), rx = lerp(HEAD.r.x, 0.059, k), rz = lerp(HEAD.r.z, 0.06, k * (1 - front)), z = lerp(HEAD.c.z, 0.02, k * (1 - front));
+  const y = TOP - (along - QUARTER), k = smoothstep(TOP - y, 0.012, 0.115), rx = lerp(HEAD.r.x, 0.0575, k), z = lerp(HEAD.c.z, 0.012, k * (1 - front)), rz = Math.cos(az) > 0 ? HEAD.r.z : behind(y) - z;
   return V(Math.sin(az) * (rx + out), y, z - Math.cos(az) * (rz + out));
 }
 const alongTo = (y) => QUARTER + TOP - y;
@@ -125,19 +127,19 @@ const PUFF = { c: V(0, MID + 0.046, 0.012), side: 0.143, up: 0.128, down: 0.135,
 const puffPoint = (d, k) => V(PUFF.c.x + d.x * PUFF.side * k, PUFF.c.y + d.y * (d.y > 0 ? PUFF.up : PUFF.down) * k, PUFF.c.z + d.z * (d.z < 0 ? PUFF.front : PUFF.back) * k);
 const puffFloor = (az) => { const a = Math.abs(az); return MID + (a < 0.66 ? 0.04 : a < 1.25 ? lerp(0.04, -0.05, smoothstep(a, 0.66, 1.25)) : lerp(-0.05, -0.088, smoothstep(a, 1.25, 2.2))); };
 const lumps = (d) => 1 + 0.045 * Math.sin(d.x * 9 + d.y * 7 + 1) * Math.sin(d.z * 8 - d.y * 6) + 0.03 * Math.sin(d.x * 19 + d.z * 17);
-const squeeze = (p, band) => (band ? 1 - 0.34 * Math.exp(-(((p.y - bandLine(p)) / 0.034) ** 2)) : 1);
+const squeeze = (p, band) => (band ? 1 - 0.43 * Math.exp(-(((p.y - bandLine(p)) / 0.034) ** 2)) : 1);
 const bandLine = (p) => MID + 0.054 - 0.1 * (p.z + 0.08) * 0.35; // a headband sits a little lower at the back
 
 // The lower edge of a buzzed top by angle: square at the front, high over the ears, open at the back where the length starts.
-const cropEdge = (az) => { const a = Math.abs(az); return MID + (a < 0.5 ? 0.0615 : a < 0.85 ? lerp(0.0615, 0.057, smoothstep(a, 0.5, 0.85)) : a < 2.1 ? 0.057 : lerp(0.057, -0.07, smoothstep(a, 2.1, 2.5))); };
-const frontEdge = (x) => MID + 0.0598 - 0.003 * smoothstep(Math.abs(x), 0.03, 0.055);
+const cropEdge = (az) => { const a = Math.abs(az); return MID + (a < 0.5 ? 0.0555 + 0.0035 * smoothstep(a, 0.2, 0.5) : a < 0.95 ? lerp(0.059, 0.047, smoothstep(a, 0.62, 0.95)) : a < 2.1 ? 0.047 : lerp(0.047, -0.07, smoothstep(a, 2.1, 2.5))); };
+const frontEdge = (x) => MID + 0.053 + 0.0045 * smoothstep(Math.abs(x), 0.022, 0.046) - 0.009 * smoothstep(Math.abs(x), 0.05, 0.064);
 const growthAt = (y) => (QUARTER * 2 / Math.PI) * Math.acos(Math.min(1, (y - TOP) / HEAD.r.y));
 // The shaved scalp: a skin-tight copy of the head itself, solid under the crop and fading to stubble at the sides.
 export function shaved(head, root) {
   const g = new THREE.BufferGeometry(), p = head.attributes.position.clone(), n = head.attributes.normal, col = [], c = new THREE.Color(root), keep = [];
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), az = Math.atan2(x, -(z - 0.01)), a = Math.abs(az), edge = cropEdge(az), low = MID + (a < 1.35 ? lerp(0.05, -0.012, smoothstep(a, 0.85, 1.3)) : a < 1.9 ? lerp(-0.012, 0, smoothstep(a, 1.35, 1.9)) : lerp(0, -0.085, smoothstep(a, 1.9, 2.4)));
-    const top = smoothstep(y, edge - 0.0016, edge + 0.0008), side = (0.16 + 0.4 * smoothstep(y, edge - 0.032, edge)) * smoothstep(y, low, low + 0.02) * smoothstep(a, 0.65, 1.2); p.setXYZ(i, x + n.getX(i) * 0.0009, y + n.getY(i) * 0.0009, z + n.getZ(i) * 0.0009); col.push(c.r, c.g, c.b, Math.max(top, side)); keep.push(Math.max(top, side) > 0.004);
+    const soft = lerp(0.0035, 0.02, smoothstep(a, 0.6, 1.05)), rough = 0.0012 * Math.sin(az * 47) + 0.0009 * Math.sin(az * 83 + 1), top = smoothstep(y + rough, edge - soft * 0.55, edge + soft * 0.6), side = 0.93 * smoothstep(y + rough * 2, edge - 0.072, edge + 0.006) ** 1.3 * smoothstep(y, low, low + 0.014) * smoothstep(a, 0.72, 1.0); p.setXYZ(i, x + n.getX(i) * 0.0009, y + n.getY(i) * 0.0009, z + n.getZ(i) * 0.0009); col.push(c.r, c.g, c.b, Math.max(top, side)); keep.push(Math.max(top, side) > 0.004);
   }
   g.setAttribute('position', p); g.setAttribute('normal', n); g.setAttribute('uv', head.attributes.uv); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); const I = head.index.array, idx = []; for (let i = 0; i < I.length; i += 3) if (keep[I[i]] || keep[I[i + 1]] || keep[I[i + 2]]) idx.push(I[i], I[i + 1], I[i + 2]); g.setIndex(idx); return g;
 }
@@ -148,14 +150,14 @@ const cuts = {
     const spread = (N, each) => { for (let i = 0; i < N; i++) { const y = 1 - ((i + 0.5) / N) * 1.9, m = Math.sqrt(Math.max(0, 1 - y * y)), q = i * 2.39996 + r() * 0.4, d = V(Math.cos(q) * m, y, Math.sin(q) * m), az = Math.atan2(d.x, -d.z); each(d, az, Math.max(0, Math.cos(az))); } };
     const lock = (start, d, L, w, column, tone, slice, droop, wild) => { const path = [start.clone()], p = start.clone(), turn = r() * 6.28; d.normalize(); for (let s = 1; s <= 4; s++) { d.addScaledVector(DOWN, droop).add(V(Math.sin(turn + s * 1.6), Math.sin(turn * 2 + s), Math.cos(turn + s * 1.6)).multiplyScalar(wild)).normalize(); p.addScaledVector(d, L / 4); path.push(p.clone()); } const axis = jitter(1).normalize(), roll = r() * 3.14, along = d.clone(); cards.add(path, () => axis.clone().applyAxisAngle(along, roll), w, column, tone, 0.3, slice); };
     spread(1050, (d, az, front) => { // tufts
-      const k = (0.7 + r() * 0.14) * lumps(d) * size, p = puffPoint(d, k); p.sub(PUFF.c).multiplyScalar(squeeze(p, band)).add(PUFF.c); const low = puffFloor(az); if (p.y < low - 0.004 + r() * 0.01) return; if (band && Math.abs(p.y - bandLine(p)) < 0.02) return;
+      const k = (0.7 + r() * 0.14) * lumps(d) * size, p = puffPoint(d, k); p.sub(PUFF.c).multiplyScalar(squeeze(p, band)).add(PUFF.c); const low = puffFloor(az); if (p.y < low - 0.004 + r() * 0.01) return; const over = band ? p.y - bandLine(p) : 1; if (over > -0.026 && over < 0.026) return; const rise = band && over > 0 ? 1.1 * (1 - smoothstep(over, 0.026, 0.07)) : 0;
       const side = 1 - Math.max(0, d.y), shade = 0.6 + r() * 0.55, w = (0.012 + r() * 0.008) * size, high = smoothstep(d.y + (r() - 0.5) * 0.5, 0.25, 0.95), tone = (t) => A.clone().lerp(B.clone().lerp(E, high), clamp(0.35 + t * 0.7, 0, 1) * Math.min(1, shade)).lerp(C, smoothstep(t, 0.5, 1) * 0.7 * shade);
-      lock(p, d.clone().add(jitter(0.9)).addScaledVector(DOWN, side * 0.35 + front * 0.3), (0.03 + r() * 0.016) * size, (t) => w * (0.8 + 0.4 * Math.sin(Math.min(1, t * 1.2 + 0.15) * 2.4)), r() < 0.86 ? Math.floor(r() * 2) : 3, tone, null, 0.12, 0.25);
+      lock(p, d.clone().add(jitter(0.9)).addScaledVector(DOWN, side * 0.35 + front * 0.3 - rise * 1.3), (0.03 + r() * 0.016) * size, (t) => w * (0.8 + 0.4 * Math.sin(Math.min(1, t * 1.2 + 0.15) * 2.4)), r() < 0.86 ? Math.floor(r() * 2) : 3, tone, null, rise ? 0.02 : 0.12, 0.25);
     });
     spread(560, (d, az, front) => { // ringlets
-      const p = puffPoint(d, (0.95 + r() * 0.12) * lumps(d) * size); p.sub(PUFF.c).multiplyScalar(squeeze(p, band)).add(PUFF.c); const low = puffFloor(az), rim = Math.exp(-(((p.y - low) / 0.03) ** 2)); if (p.y < low + 0.002 || (band && Math.abs(p.y - bandLine(p)) < 0.024)) return; if (r() > 0.55 + rim * 0.45 && !barrels) return; if (barrels) p.lerp(PUFF.c, 0.05);
-      const n = Math.floor(r() * 3), u = 0.5 + 0.25 * (0.172 + n * 0.328), shade = 0.75 + r() * 0.5, w = (0.0062 + r() * 0.0026) * size * (barrels ? 1.25 : 1), tone = (t) => B.clone().lerp(D, barrels ? smoothstep(t, 0, 0.25) : smoothstep(t, 0.05, 0.5)).multiplyScalar(shade);
-      lock(p, d.clone().multiplyScalar(1 - 0.5 * front).add(jitter(0.7)).addScaledVector(DOWN, 0.35 + rim * 0.9), (0.024 + r() * 0.014) * size * (1 + 0.2 * rim), (t) => w * (1 - 0.25 * t), 2, tone, [u - 0.036, u + 0.036], 0.3, 0.12);
+      const p = puffPoint(d, (0.95 + r() * 0.12) * lumps(d) * size); p.sub(PUFF.c).multiplyScalar(squeeze(p, band)).add(PUFF.c); const low = puffFloor(az), rim = Math.exp(-(((p.y - low) / 0.03) ** 2)); if (p.y < low + 0.002 || (band && Math.abs(p.y - bandLine(p) - 0.012) < 0.042) || (rim > 0.3 && Math.abs(az) > 1.9)) return; if (r() > 0.55 + rim * 0.45 && !barrels) return; if (barrels) p.lerp(PUFF.c, 0.05);
+      const n = Math.floor(r() * 3), u = 0.5 + 0.25 * (0.172 + n * 0.328), shade = 0.75 + r() * 0.5, w = (0.0062 + r() * 0.0026) * size * (barrels ? 1.25 : 1), full = r() < (barrels ? 0.45 : 0.72), tone = (t) => B.clone().lerp(D, (full && barrels ? 0.3 : 1) * (barrels ? smoothstep(t, 0, 0.25) : smoothstep(t, 0.05, 0.5))).multiplyScalar(shade);
+      lock(p, d.clone().multiplyScalar(1 - 0.5 * front).add(jitter(0.7)).addScaledVector(DOWN, 0.35 + rim * 0.9), (0.024 + r() * 0.014) * size * (1 + 0.2 * rim), (t) => (full ? w * 2 : w) * (1 - 0.25 * t), full ? Math.floor(r() * 2) : 2, tone, full ? null : [u - 0.036, u + 0.036], 0.3, 0.12);
     });
     for (let i = 0; i < 70; i++) { const az = (i % 2 ? 1 : -1) * (1.62 + r() * 0.75), y = MID - 0.075 + r() * 0.085, p = scalp(az, alongTo(y), 0.004 + r() * 0.03), w = 0.013 + r() * 0.006, shade = 0.55 + r() * 0.5; lock(p, V(p.x * 6, -0.35, 0.35).add(jitter(0.7)), 0.032 + r() * 0.014, () => w, Math.floor(r() * 2), (t) => A.clone().lerp(B, clamp(0.3 + t * 0.6, 0, 1) * shade).lerp(C, smoothstep(t, 0.5, 1) * 0.6 * shade), null, 0.2, 0.25); } // behind the ears
     if (!band) for (let i = 0; i < 84; i++) { // the front row, dropping over the forehead
@@ -214,13 +216,13 @@ const cuts = {
   // Buzzed on top with a hard front edge, shaved at the sides, and grown long down the back.
   skullet(cards, { root, mid, tip }) {
     const r = rng(61), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip), out = (p) => p.clone().sub(HEAD.c).normalize();
-    for (let i = 0; i < 2100; i++) { // the crop, brushed forward
-      const a = (r() * 2 - 1) * Math.PI, y0 = cropEdge(a), low = y0 > TOP ? growthAt(y0) : alongTo(y0), s = Math.sqrt(r()) * (low + 0.004), L = 0.011 + r() * 0.006, base = scalp(a, s, 0.0012 + 0.0038 * smoothstep(-Math.abs(a), -1.5, -0.5)), fwd = V(0, 0, -1), n = out(base); fwd.addScaledVector(n, -fwd.dot(n)).normalize(); const shade = 0.6 + r() * 0.6, path = [0, 0.5, 1].map((t) => base.clone().addScaledVector(fwd, L * t).addScaledVector(n, 0.0042 * Math.sin(t * 2.2))); if (path[2].z < -0.05 && path[2].y < frontEdge(path[2].x) || Math.abs(a) < 2.1 && Math.min(path[0].y, path[2].y) < cropEdge(a) - 0.0015) continue;
-      cards.add(path, out, (t) => 0.0048 * (1 - 0.35 * t), Math.floor(r() * 2), (t) => A.clone().lerp(B, 0.3 + t * 0.6).multiplyScalar(shade), 0.1);
+    for (let i = 0; i < 2700; i++) { // the crop, brushed forward
+      const a = (r() * 2 - 1) * Math.PI, y0 = cropEdge(a), low = y0 > TOP ? growthAt(y0) : alongTo(y0), s = Math.sqrt(r()) * (low + 0.004), L = 0.011 + r() * 0.006, base = scalp(a, s, 0.0012 + 0.0038 * smoothstep(-Math.abs(a), -1.5, -0.5)), fwd = V(0, 0, -1), n = out(base); fwd.addScaledVector(n, -fwd.dot(n)).normalize(); const shade = 0.6 + r() * 0.6, path = [0, 0.5, 1].map((t) => base.clone().addScaledVector(fwd, L * t).addScaledVector(n, 0.0042 * Math.sin(t * 2.2))); if (path[2].z < -0.05 && path[2].y < frontEdge(path[2].x) - r() * r() * 0.009 || Math.abs(a) < 2.1 && Math.min(path[0].y, path[2].y) < cropEdge(a) - 0.004 + r() * 0.03 * smoothstep(Math.abs(a), 0.6, 1)) continue;
+      cards.add(path, out, (t) => 0.0036 * (1 - 0.35 * t), Math.floor(r() * 2), (t) => A.clone().lerp(B, 0.3 + t * 0.6).multiplyScalar(shade), 0.1);
     }
     for (let i = 0; i < 190; i++) { // the long back, in soft waves
-      const group = Math.floor(r() * 26), g = (k) => { const q = Math.sin((group + 1) * 91.7 + k * 17.3) * 43758.5; return q - Math.floor(q); }, a0 = Math.PI + (g(1) - 0.5) * 1.35 + (r() - 0.5) * 0.17, from = QUARTER * (0.62 + r() * 0.8), end = alongTo(MID - 0.105 - g(2) * 0.055 - r() * 0.012 + 0.03 * Math.abs(a0 - Math.PI)), ph = g(3) * 6.28 + (r() - 0.5) * 0.7, k = 0.075 + g(4) * 0.05, lift = 0.004 + r() * 0.012 + g(5) * 0.005, shade = 0.7 + r() * 0.65, path = [], len = end - from, wave = len / 0.052 * 6.283, kick = g(6) * 0.016;
-      for (let j = 0; j <= 20; j++) { const t = j / 20, w = ph + t * wave * 0.8; path.push(scalp(a0 + k * Math.sin(w) * smoothstep(t, 0.15, 0.7), lerp(from, end, t), 0.002 + lift * smoothstep(t, 0, 0.4) + 0.0045 * (1 + Math.sin(w + 1.5)) * smoothstep(t, 0.2, 0.7) + kick * t ** 4)); }
+      const group = Math.floor(r() * 26), g = (k) => { const q = Math.sin((group + 1) * 91.7 + k * 17.3) * 43758.5; return q - Math.floor(q); }, a0 = Math.PI + (g(1) - 0.5) * 1.85 + (r() - 0.5) * 0.17, from = QUARTER * (0.62 + r() * 0.8), end = alongTo(MID - 0.105 - g(2) * 0.055 - r() * 0.012 + 0.03 * Math.abs(a0 - Math.PI)), ph = g(3) * 6.28 + (r() - 0.5) * 0.7, k = 0.075 + g(4) * 0.05, lift = 0.004 + r() * 0.012 + g(5) * 0.005, shade = 0.7 + r() * 0.65, path = [], len = end - from, wave = len / 0.052 * 6.283, kick = g(6) * 0.006 - 0.003;
+      for (let j = 0; j <= 20; j++) { const t = j / 20, w = ph + t * wave * 0.8; path.push(scalp(a0 + k * Math.sin(w) * smoothstep(t, 0.15, 0.7), lerp(from, end, t), 0.002 + lift * smoothstep(t, 0, 0.4) * (1 - 0.72 * smoothstep(t, 0.45, 0.85)) + 0.0045 * (1 + Math.sin(w + 1.5)) * smoothstep(t, 0.2, 0.7) + kick * t ** 4)); }
       cards.add(path, (p) => scalp(Math.atan2(p.x, -(p.z - 0.01)), 0.13).sub(HEAD.c).setY((p.y - TOP) * 0.9).normalize(), (t) => 0.0085 * (0.75 + 0.25 * smoothstep(t, 0, 0.3)) * (1 - 0.6 * t * t), Math.floor(r() * 3), (t) => A.clone().lerp(B, clamp(0.25 + t, 0, 1)).lerp(C, 0.7 * smoothstep(t, 0.35, 1)).multiplyScalar(shade), 0.25);
     }
   },
@@ -250,7 +252,7 @@ export function underlay(name, { root, mid, tip, crown = mid, size = 1, band = n
   const g = new THREE.SphereGeometry(1, 72, 48), p = g.attributes.position, uv = g.attributes.uv, col = [], d = V(), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip);
   for (let i = 0; i < p.count; i++) {
     d.fromBufferAttribute(p, i).normalize(); const q = puffPoint(d, 0.76 * lumps(d) * size * (1 + 0.02 * Math.sin(d.x * 41 + d.y * 37) * Math.sin(d.z * 43))); q.sub(PUFF.c).multiplyScalar(squeeze(q, band)).add(PUFF.c);
-    const low = puffFloor(Math.atan2(d.x, -d.z)) + 0.004, under = smoothstep(low - q.y, -0.01, 0.03); if (q.y < low) q.y = low + (low - q.y) * 0.12; q.x *= 1 - 0.5 * under; q.z = lerp(q.z, 0.02, 0.5 * under); p.setXYZ(i, q.x, q.y, q.z);
+    const low = puffFloor(Math.atan2(d.x, -d.z)) + 0.004, under = smoothstep(low - q.y, -0.01, 0.03); if (q.y < low) q.y = low + (low - q.y) * 0.12; q.x *= 1 - 0.5 * under; q.z = lerp(q.z, 0.02, 0.5 * under); if (band) { const k = 1 - smoothstep(Math.abs(q.y - bandLine(q)), 0.026, 0.044); if (k > 0) { const s = scalp(Math.atan2(q.x, -(q.z - HEAD.c.z)), q.y > TOP ? growthAt(q.y) : alongTo(q.y), 0.001); q.x = lerp(q.x, s.x, k); q.z = lerp(q.z, s.z, k); } } p.setXYZ(i, q.x, q.y, q.z);
     uv.setXY(i, uv.getX(i) * 7, uv.getY(i) * 4); const c = A.clone().lerp(B, clamp(0.55 + 0.35 * d.y, 0, 1) * (1 - under)).lerp(new THREE.Color(crown), 0.5 * smoothstep(d.y, 0.3, 1)); col.push(c.r, c.g, c.b);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return made[key] = g;
@@ -260,7 +262,7 @@ export const underMaterial = (name) => name === 'skullet' ? new THREE.MeshLamber
 export function headband() {
   if (made.band) return made.band;
   const pos = [], uv = [], idx = [], N = 96, prof = [[-0.022, -0.001], [-0.022, 0.0035], [-0.015, 0.0064], [0, 0.0074], [0.015, 0.0064], [0.022, 0.0035], [0.022, -0.001]];
-  for (let i = 0; i <= N; i++) { const az = (i / N) * Math.PI * 2 - Math.PI, back = 1 - Math.max(0, Math.cos(az)), y0 = bandLine(scalp(az, QUARTER)); prof.forEach(([y, o], j) => { const q = scalp(az, y0 + y > TOP ? (QUARTER * 2 / Math.PI) * Math.acos(Math.min(1, (y0 + y - TOP) / HEAD.r.y)) : alongTo(y0 + y), o + 0.006 + back * 0.02); pos.push(q.x, q.y, q.z); uv.push((i / N) * 20, j / (prof.length - 1)); }); }
+  for (let i = 0; i <= N; i++) { const az = (i / N) * Math.PI * 2 - Math.PI, back = 1 - Math.max(0, Math.cos(az)), y0 = bandLine(scalp(az, QUARTER)); prof.forEach(([y, o], j) => { const q = scalp(az, y0 + y > TOP ? (QUARTER * 2 / Math.PI) * Math.acos(Math.min(1, (y0 + y - TOP) / HEAD.r.y)) : alongTo(y0 + y), o + 0.01 + back * 0.02); pos.push(q.x, q.y, q.z); uv.push((i / N) * 20, j / (prof.length - 1)); }); }
   const M = prof.length; for (let i = 0; i < N; i++) for (let j = 0; j < M - 1; j++) { const a = i * M + j, b = a + M; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return made.band = g;
 }

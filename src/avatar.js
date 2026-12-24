@@ -420,7 +420,7 @@ export class Avatar {
   constructor(id = 'nettspend', fitIndex = 0) {
     const a = assets(id, fitIndex), { look, fit } = a;
     this.group = new THREE.Group();
-    this.bones = {}; this.slim = look.slim ?? 0; // how much narrower the shoulders are than the base body's, on each side
+    this.bones = {}; this.slim = look.slim ?? 0.014; // how much narrower the shoulders are than the base body's, on each side
     for (const n of NAMES) { const b = this.bones[n] = new THREE.Bone(); b.position.copy(J[n]); this.group.add(b); }
     this.group.updateMatrixWorld(true);
     const hinges = HINGES.map(([a, b]) => { const h = new THREE.Bone(), A = this.bones[a], B = this.bones[b]; h.updateMatrix = function () { this.position.copy(B.position); this.quaternion.slerpQuaternions(A.quaternion, B.quaternion, 0.5); this.matrix.compose(this.position, this.quaternion, this.scale); }; h.position.copy(J[b]); this.group.add(h); return h; });
@@ -431,10 +431,10 @@ export class Avatar {
     this.group.updateMatrixWorld(true); const skeleton = new THREE.Skeleton([...NAMES.map((n) => this.bones[n]), ...hinges, ...twists]);
     for (const [geo, mat] of a.body) {
       const m = new THREE.SkinnedMesh(untwist(geo), mat);
-      m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+      m.castShadow = !geo.userData.light; m.receiveShadow = true; m.frustumCulled = false;
       this.group.add(m); m.bind(skeleton); if (geo.morphAttributes.position) { if (this.palms) this.palms.L = m; else this.palms = { R: m }; } // the right hand comes first
     }
-    this.bones.chest.scale.x = look.narrow ?? 1; // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
+    this.bones.chest.scale.x = look.narrow ?? 0.95; // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
     const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: 0.5 }); // eye openings are cut by alpha
     const long = fit.hair === 'long', capMat = std({ color: long ? 0xa89f8c : 0x15100d, roughness: 0.9 });
     const hairMat = a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp', skullet: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })

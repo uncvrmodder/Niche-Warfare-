@@ -48,11 +48,11 @@ const RIB = { knit: [[0, 0.265, 190, 0.5], [0.75, 1, 46, 0.5]], hoodie: [[0, 0.2
 
 function rope(points, r, closed = false, n = 90, sides = 6) { return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, closed), n, r, sides, closed); }
 // Real links: flattened rings, each turned a quarter round from the last, in one mesh.
-function links(points, size, wire, closed = true) {
+function links(points, size, wire, closed = true, hidden = null) {
   const curve = new THREE.CatmullRomCurve3(points, closed), n = Math.round(curve.getLength() / (size * 1.42)), unit = new THREE.TorusGeometry(size, wire, 5, 10), up = unit.attributes.position, un = unit.attributes.normal, pos = [], nor = [], idx = [];
   const m = new THREE.Matrix4(), N = new THREE.Matrix3(), v = V();
   for (let i = 0; i < n; i++) {
-    const t = i / n, c = curve.getPointAt(t), T = curve.getTangentAt(t), out = V(c.x, 0, c.z - 0.03).normalize(), side = T.clone().cross(out).normalize(), a = i % 2 ? 0.62 : -0.62, up2 = out.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)), s2 = T.clone().cross(up2);
+    const t = i / n, c = curve.getPointAt(t), T = curve.getTangentAt(t); if (hidden?.(c)) continue; const out = V(c.x, 0, c.z - 0.03).normalize(), side = T.clone().cross(out).normalize(), a = i % 2 ? 0.62 : -0.62, up2 = out.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)), s2 = T.clone().cross(up2);
     m.makeBasis(T.clone().multiplyScalar(1.12), s2.multiplyScalar(0.72), up2).setPosition(c); N.getNormalMatrix(m); const base = pos.length / 3;
     for (let k = 0; k < up.count; k++) { v.fromBufferAttribute(up, k).applyMatrix4(m); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(un, k).applyMatrix3(N).normalize(); nor.push(v.x, v.y, v.z); }
     for (const k of unit.index.array) idx.push(base + k);
@@ -78,7 +78,15 @@ function hoodGeometries(S) { // hood lying down the back, crossed at the throat,
   return { hood, cord };
 }
 // A chain resting on the shirt: high at the back of the neck, dipping `drop` below the collar in front.
-const necklace = (S, drop, wide = 0.074) => Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * Math.PI * 2, f = Math.max(0, -Math.sin(a)) ** 1.5; return f > 0.06 ? S.face(Math.cos(a) * wide, 1.492 - f * drop, true, 0.004) : V(Math.cos(a) * wide, 1.5 + 0.012 * Math.max(0, Math.sin(a)), 0.03 + Math.sin(a) * 0.058); });
+// How far a garment reaches from a point inside the chest, along each direction: its outermost layer.
+const HEART = V(0, 1.36, 0.02);
+const reach = (cut) => once('reach' + cut, () => { const T = []; for (const g of [mesh(cut, 'body'), mesh(cut, 'armR'), mesh(cut, 'armL'), mesh('base', 'collar_' + cut)]) { const p = g.attributes.position, I = g.index.array, P = (i) => V().fromBufferAttribute(p, i).sub(HEART); for (let i = 0; i < I.length; i += 3) { const a = P(I[i]); if (a.y > -0.24 && Math.abs(a.x) < 0.2) T.push([a, P(I[i + 1]), P(I[i + 2])]); } }
+  const ray = new THREE.Ray(V()), hit = V(); return (dir) => { ray.direction.copy(dir); let far = 0; for (const [a, b, c] of T) if (a.dot(dir) > 0 && ray.intersectTriangle(a, b, c, false, hit)) far = Math.max(far, hit.length()); return far; }; });
+// A chain lies round the neck and falls to its lowest point in front, `off` above whatever the shirt does under it.
+const necklace = (S, drop, wide = 0.074, cut = 'tee', off = 0.004) => {
+  const N = 72, ways = Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2, f = Math.max(0, -Math.sin(a)), x = Math.cos(a) * wide * (1 - 0.06 * Math.max(0, Math.sin(a))), y = 1.497 + 0.006 * Math.max(0, Math.sin(a)) - f ** 1.5 * drop, back = 0.03 + Math.sin(a) * 0.064; return V(x, y, f > 0.12 ? lerp(back, S.face(x, y, true, off).z, smoothstep(f, 0.12, 0.45)) : back).sub(HEART).normalize(); });
+  const far = reach(cut), floor = ways.map((d, i) => far(d) + off); let R = [...floor]; for (let k = 0; k < 10; k++) R = R.map((v, i) => Math.max(floor[i], (R[(i + 1) % N] + R[(i + N - 1) % N] + v * 2) / 4)); return ways.map((d, i) => d.multiplyScalar(R[i]).add(HEART));
+};
 
 function bootGeometries(k) {
   const x = J['foot' + k].x, w = ['foot' + k, 1], up = V(0, 1, 0);
@@ -114,17 +122,18 @@ const bare = (k) => once('bare' + k, () => {
 });
 const wrist = (k) => once('wrist' + k, () => { const g = bare(k).clone(); g.setIndex(new THREE.BufferAttribute(bare(k).userData.near, 1)); const p = g.attributes.position = g.attributes.position.clone(), t = g.attributes.uv, a = J['fore' + k], d = J['hand' + k].clone().sub(a).normalize(), v = V(); for (let i = 0; i < p.count; i++) { const q = 0.35 * smoothstep(t.getY(i), 0.13, 0.2); v.fromBufferAttribute(p, i); const c = a.clone().addScaledVector(d, v.clone().sub(a).dot(d)); v.lerp(c, q); p.setXYZ(i, v.x, v.y, v.z); } return g; }); // all a long sleeve leaves showing
 
+const pile = (top) => { const m = std({ map: TX.clothTexture(top), roughness: 1, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); }; m.customProgramCacheKey = () => 'pile'; return m; }; // both sides lit as the outside of the pile
 // Short pointed tufts standing off a garment, leaning down with the nap. Each keeps the cloth's own place in the pattern.
-function tufts(src, n) {
+function tufts(src, n, all = false) {
   const p = src.attributes.position, N = src.attributes.normal, uv = src.attributes.uv, si = src.attributes.skinIndex, sw = src.attributes.skinWeight, I = src.index.array, pos = [], nor = [], tex = [], bi = [], bw = [], idx = [], a = V(), b = V(), c = V(), m = V(); let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const area = [0]; for (let i = 0; i < I.length; i += 3) { a.fromBufferAttribute(p, I[i]); b.fromBufferAttribute(p, I[i + 1]); c.fromBufferAttribute(p, I[i + 2]); area.push(area.at(-1) + b.sub(a).cross(c.sub(a)).length()); }
   for (let k = 0; k < n; k++) {
-    const want = r() * area.at(-1); let lo = 0, hi = area.length - 1; while (hi - lo > 1) { const q = (lo + hi) >> 1; area[q] < want ? (lo = q) : (hi = q); } const i = I[lo * 3 + Math.floor(r() * 3)]; if (part2(p, i)) continue;
+    const want = r() * area.at(-1); let lo = 0, hi = area.length - 1; while (hi - lo > 1) { const q = (lo + hi) >> 1; area[q] < want ? (lo = q) : (hi = q); } const i = I[lo * 3 + Math.floor(r() * 3)]; if (!all && part2(p, i)) continue;
     a.fromBufferAttribute(p, i); m.fromBufferAttribute(N, i).normalize(); const side = V(r() - 0.5, r() - 0.5, r() - 0.5).cross(m).normalize(), L = 0.015 + r() * 0.012, w = 0.0017 + r() * 0.0012; a.addScaledVector(side, (r() - 0.5) * 0.02); const q0 = pos.length / 3, tip = a.clone().addScaledVector(m, L * 0.42).add(V((r() - 0.5) * 0.008, -L * 0.9, 0)), mid = a.clone().addScaledVector(m, L * 0.36).add(V(0, -L * 0.35, 0));
     for (const [v, u] of [[a.clone().addScaledVector(side, -w), 0], [a.clone().addScaledVector(side, w), 0], [mid.clone().addScaledVector(side, -w * 0.8), 1], [mid.clone().addScaledVector(side, w * 0.8), 1], [tip, 2]]) { pos.push(v.x, v.y, v.z); nor.push(m.x, m.y, m.z); tex.push(uv.getX(i) + u * 0.002, uv.getY(i) - u * 0.004); for (let j = 0; j < 4; j++) { bi.push(si.getComponent(i, j)); bw.push(sw.getComponent(i, j)); } }
     idx.push(q0, q0 + 1, q0 + 2, q0 + 1, q0 + 3, q0 + 2, q0 + 2, q0 + 3, q0 + 4);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(bi), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(bw, 4)); g.setIndex(idx); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2)); g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(bi), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(bw, 4)); g.setIndex(idx); g.userData.light = true; return g;
 }
 const part2 = (p, i) => p.getZ(i) < -0.02 && Math.abs(p.getX(i)) < 0.092 && p.getY(i) > 0.8; // none on the open front
 // A shirt collar turned down over its own stand: wide points at the front, resting on the cloth below it.
@@ -206,11 +215,12 @@ export function dress(look, fit, H) {
     for (const s of [-1, 1]) lay('drape' + s, () => band([S.face(s * 0.138, 1.01, true, 0.02), S.face(s * 0.127, 1.24, true, 0.021), S.face(s * 0.11, 1.4, true, 0.018), V(s * 0.108, over(0.108) + 0.02, 0.03), S.face(s * 0.117, 1.4, false, 0.02), S.face(s * 0.12, 1.25, false, 0.02), S.face(s * 0.124, 1.04, false, 0.02)], false, (q) => [0.05 - 0.02 * Math.sin(q * Math.PI) ** 10 + 0.004 * Math.sin(q * 40), 0.019 + 0.002 * Math.sin(q * 69)], () => ['chest', 1]), m);
   }
   if (t.check?.kind === 'fur') { // tufts that break the outline of the pile
-    const m = once('pile' + t.color, () => { const q = std({ map: TX.clothTexture({ color: t.color, check: t.check }), roughness: 1, side: THREE.DoubleSide }); q.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); }; q.customProgramCacheKey = () => 'pile'; return q; }); // both sides lit as the outside of the pile
-    for (const part of ['body', 'armR', 'armL']) add(once('tufts' + cut + part, () => tufts(mesh(cut, part), part === 'body' ? 4200 : 2300)), m);
+    const m = once('pile' + t.color, () => pile({ color: t.color, check: t.check }));
+    for (const part of ['body', 'armR', 'armL']) add(once('tufts' + cut + part, () => tufts(mesh(cut, part), part === 'body' ? 3000 : 1600)), m);
   }
   if (t.art === 'open') { // the two edges of an open zip, meeting low on the chest, and the ring of the shirt under it
     for (const s of [-1, 1]) lay('open' + s, () => band(TX.opening(t).map(([x, y]) => spot(s * x, y, true, 0.004)), false, () => [0.0075, 0.0034], () => ['chest', 1]), once('edge' + t.color + !!t.check + t.check?.kind, () => cloth({ vertexColors: false, map: TX.clothTexture({ color: t.color, check: t.check }), roughness: 0.95 }, { kind: 'fleece', repeat: [2, 24], fuzz: 0.6 })));
+    if (t.check?.kind === 'fur') add(once('foldpile' + cut, () => tufts(bind(foldedCollar(cut, 1.45), ...under), 1500, true)), once('pile' + t.color + 'fold', () => pile({ color: t.color, check: t.check, collar: true })));
     if (t.check && (!t.check.kind || t.check.kind === 'fur')) lay('fold' + !!t.check.kind, () => foldedCollar(cut, t.check.kind === 'fur' ? 1.45 : 1), once('leaf' + t.color + t.check?.kind, () => { const m = cloth({ vertexColors: false, map: TX.clothTexture({ color: t.color, check: t.check, collar: true }), roughness: 0.95 }, { kind: 'fleece', repeat: [24, 6], fuzz: 0.6 }); m.side = THREE.DoubleSide; return m; }));
     if (!t.check) for (const s of [-1, 1]) lay('teeth' + s, () => band(TX.opening(t).map(([x, y]) => spot(s * (x - 13), y, true, 0.0048)), false, () => [0.0022, 0.0018], () => ['chest', 1], 90), METAL.silver);
     if (!t.check) lay('closed', () => band([430, 520, 640, 760, 880].map((y) => spot(0, y, true, 0.0025)), false, () => [0.0026, 0.0018], () => ['chest', 1]), METAL.silver); if (!t.check) { const p = spot(0, 452, true, 0.007), g = new THREE.BoxGeometry(0.008, 0.024, 0.003); g.translate(p.x, p.y, p.z); pin(g, METAL.silver); }
@@ -219,7 +229,7 @@ export function dress(look, fit, H) {
   if (t.art === 'zip' || t.zip) lay('zip', () => band([0.93, 1.02, 1.12, 1.22, 1.3, 1.38, 1.45].map((y) => S.face(0, y, true, 0.002)), false, () => [0.0035, 0.002], () => ['chest', 1]), METAL.silver);
   if (fit.hood) { const m = cloth({ vertexColors: false, map: sleeveMap, normalMap: image('hoodie_body_n.jpg'), roughness }, { kind, repeat: [16, 10], fuzz }), h = once('hood' + cut, () => { const { hood, cord } = hoodGeometries(S); return [hood, cord.map((g) => bind(g, ...under))]; }); add(h[0], m); for (const g of h[1]) add(g, once('cord', () => std({ color: 0x1b1c20, roughness: 0.9 }))); }
 
-  const c = fit.chain, hang = (key, drop, size, wire, mat, wide) => pin(once(['chain', drop, size, wire, wide, cut].join(), () => links(necklace(S, drop, wide), size, wire)), mat);
+  const under2 = !!t.check && (!t.check.kind || t.check.kind === 'fur'), c = fit.chain, hang = (key, drop, size, wire, mat, wide) => pin(once(['chain', drop, size, wire, wide, cut, under2].join(), () => links(necklace(S, drop, under2 ? Math.min(wide, 0.058) : wide, cut, 0.0025 + wire * 1.2), size, wire, true, under2 ? (c) => c.z > -0.004 : null)), mat);
   if (c === 'gold') hang('g', 0.052, 0.0021, 0.0007, METAL.gold);
   if (c === 'silver') { hang('s', 0.075, 0.0036, 0.0012, METAL.silver); hang('s', 0.135, 0.0021, 0.0007, METAL.silver); }
   if (c === 'chunky') { // oval links as thick as a pencil and a figure hung from them
@@ -242,7 +252,7 @@ export function dress(look, fit, H) {
     set(new THREE.ExtrudeGeometry(heart, { depth: 0.0014, bevelThickness: 0.0008, bevelSize: 0.0007, bevelSegments: 2 }), at(0, f), tint('heart', 0xc02a48)); set(new THREE.CapsuleGeometry(0.0027, 0.013, 4, 12), at(-0.007, low), tint('fuse', 0xb5371f)); set(new THREE.ConeGeometry(0.0026, 0.024, 6).rotateX(Math.PI), at(0.003, low - 0.004, 0.0075), METAL.silver); set(new THREE.OctahedronGeometry(0.0042).scale(0.8, 1.3, 0.6), at(0.011, low + 0.004), tint('stone', 0x4f7d5a));
   }
   if (c === 'fine' || c === 'pearls') hang('f', 0.13, 0.0024, 0.0008, METAL.silver);
-  if (c === 'pearls') { const path = new THREE.CatmullRomCurve3(necklace(S, 0.084), true), n = 74, m = once('pearl', () => std({ color: 0xf6e6d2, roughness: 0.22 })); pin(once('pearls' + cut, () => { const u = new THREE.SphereGeometry(0.0036, 8, 6), pos = [], nor = [], idx = []; for (let i = 0; i < n; i++) { const p = path.getPointAt(i / n), b = pos.length / 3; for (let k = 0; k < u.attributes.position.count; k++) { pos.push(u.attributes.position.getX(k) + p.x, u.attributes.position.getY(k) + p.y, u.attributes.position.getZ(k) + p.z); nor.push(u.attributes.normal.getX(k), u.attributes.normal.getY(k), u.attributes.normal.getZ(k)); } for (const k of u.index.array) idx.push(b + k); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g; }), m); }
+  if (c === 'pearls') { const path = new THREE.CatmullRomCurve3(necklace(S, 0.084, 0.074, cut), true), n = 74, m = once('pearl', () => std({ color: 0xf6e6d2, roughness: 0.22 })); pin(once('pearls' + cut, () => { const u = new THREE.SphereGeometry(0.0036, 8, 6), pos = [], nor = [], idx = []; for (let i = 0; i < n; i++) { const p = path.getPointAt(i / n), b = pos.length / 3; for (let k = 0; k < u.attributes.position.count; k++) { pos.push(u.attributes.position.getX(k) + p.x, u.attributes.position.getY(k) + p.y, u.attributes.position.getZ(k) + p.z); nor.push(u.attributes.normal.getX(k), u.attributes.normal.getY(k), u.attributes.normal.getZ(k)); } for (const k of u.index.array) idx.push(b + k); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g; }), m); }
   const box = (w, h, d, p, mat, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rz) g.rotateZ(rz); g.translate(p.x, p.y, p.z); pin(g, mat); };
   if (c === 'silver') { const p = S.face(0, 1.345, true, 0.008); box(0.005, 0.042, 0.004, p, METAL.silver); box(0.028, 0.005, 0.004, p.clone().setY(p.y + 0.007), METAL.silver); }
   if (c === 'tags') {

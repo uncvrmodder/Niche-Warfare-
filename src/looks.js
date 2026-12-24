@@ -53,7 +53,7 @@ export const LOOKS = {
     fits: [{ name: 'Early life crisis', hair: 'long', top: { color: '#212124', art: 'crisis' }, pants: { kind: 'jeans' }, belt: true, shoes: 'boots', chain: 'gold' }],
   },
   xavier: {
-    name: 'xaviersobased', gun: 'pump', face: xavFace, skin: 0xc79a7e, ears: true, facialHair: 'light', studs: true,
+    name: 'xaviersobased', slim: 0.022, narrow: 0.93, gun: 'pump', face: xavFace, skin: 0xc79a7e, ears: true, facialHair: 'light', studs: true,
     iris: ['#3a2417', '#35211a', '#1d120d'],
     paint: { base: '#ca9d82', neck: '#c79a7e', under: '226,158,126,0.95', shine: '240,206,180,0.5', lipTop: '#a86f66', lipLow: '#c47f7a', lipEnd: '178,122,100,0.8', lipEndLow: '192,134,114,0.7', brow: [48, 35, 28], browWidth: 1.08 },
     fits: [
@@ -152,7 +152,7 @@ export const LOOKS = {
     ],
   },
   fakemink: {
-    name: 'Fakemink', gun: 'twobit', skin: 0xc9a083, ears: true, facialHair: 'goatee', slim: 0.02, narrow: 0.94, mole: [1.9, 6.1],
+    name: 'Fakemink', gun: 'twobit', skin: 0xc9a083, ears: true, facialHair: 'goatee', slim: 0.03, narrow: 0.91, mole: [1.9, 6.1],
     face: {
       smoothCheeks: true, soft: 0.5,
       skull: nettFace.skull.map(([y, w, f, b]) => [y, w * (y < -0.05 ? 1.025 : 1), f, b]),
