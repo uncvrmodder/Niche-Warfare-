@@ -101,7 +101,8 @@ const throat = (cut) => once('throat' + cut, () => {
   for (let i = 0; i < I.length; i += 3) if (Math.min(past[I[i]], past[I[i + 1]], past[I[i + 2]]) < -0.006) keep.push(I[i], I[i + 1], I[i + 2]);
   g.setIndex(keep); return g;
 });
-const windpipe = () => once('windpipe', () => loft(vertical([[1.48, 0.05, 0.043, 0.004], [1.52, 0.0555, 0.0525, 0.0025], [1.55, 0.0555, 0.0535, 0.003], [1.62, 0.054, 0.052, 0.004]], 1.48, 1.62, (y) => { const q = smoothstep(y, 1.5, 1.575); return ['neck', 1 - q, 'head', q]; }), 12, 32, [1, 1], [false, false]));
+// `slim`: a closed collar hides the slope of the neck, which would otherwise come through it.
+const windpipe = (slim) => once('windpipe' + slim, () => loft(vertical([...(slim ? [[1.474, 0.052, 0.043, 0.004], [1.5, 0.053, 0.048, 0.004], [1.515, 0.0555, 0.0525, 0.004]] : [[1.474, 0.079, 0.049, 0.013], [1.486, 0.074, 0.05, 0.0125], [1.5, 0.069, 0.0525, 0.0115], [1.515, 0.065, 0.0545, 0.009]]), [1.53, 0.0605, 0.0552, 0.0055], [1.55, 0.057, 0.0545, 0.003], [1.575, 0.055, 0.0535, 0.003], [1.62, 0.054, 0.052, 0.004]], 1.474, 1.62, (y) => { const q = smoothstep(y, 1.5, 1.575); return y < 1.5 ? ['chest', 1 - smoothstep(y, 1.478, 1.5), 'neck', smoothstep(y, 1.478, 1.5)] : ['neck', 1 - q, 'head', q]; }), 18, 40, [1, 1], [false, false]));
 const bare = (k) => once('bare' + k, () => {
   const g = mesh('base', 'arm' + k), h = handShape(k, 'rest'), p = g.attributes.position, q = h.attributes.position;
   for (let i = 0; i < p.count; i++) for (let j = 0; j < q.count; j++) if (Math.abs(p.getX(i) - q.getX(j)) + Math.abs(p.getY(i) - q.getY(j)) + Math.abs(p.getZ(i) - q.getZ(j)) < 0.0006) { for (const n of ['skinIndex', 'skinWeight', 'normal']) { const a = g.attributes[n], b = h.attributes[n]; for (let m = 0; m < a.itemSize; m++) a.setComponent(i, m, b.getComponent(j, m)); } break; }
@@ -126,13 +127,14 @@ export function dress(look, fit, H) {
   const low = fit.pants.low ? 1 : 0; // trousers hung low, with a raised hem and the waistband of the boxers showing
   const skirt = low ? raised(cut + 'low', mesh(cut, 'body'), (y, x) => (y < 1.13 && Math.abs(x) < 0.26 ? 1.13 - (1.13 - y) * { tee: 0.56, knit: 0.74, hoodie: 0.72, jacket: 0.74 }[cut] : y)) : mesh(cut, 'body');
   add(skirt, cloth({ map: TX.topTexture(t, cut, stretch(cut), t.art === 'jersey' ? flat(cut) : null), normalMap: image(cut + '_body_n.jpg'), roughness }, { kind, repeat, depth, fuzz, rib: ribHem }));
-  const sleeveMap = TX.clothTexture(t.art === 'jersey' ? { color: t.under } : t, cut), plain = TX.clothTexture({ color: t.trim ?? (t.art === 'jersey' ? t.under : t.color) }, cut);
+  const sleeveMap = TX.clothTexture(t.art === 'jersey' ? { color: t.under } : t, cut), plain = TX.clothTexture({ color: t.trim ?? (t.art === 'jersey' ? t.under : t.color), check: t.trim ? null : t.check, collar: true }, cut);
   for (const k of ['R', 'L']) {
     add(mesh(cut, 'arm' + k), cloth({ map: sleeveMap, normalMap: image(`${cut}_arm${k}_n.jpg`), roughness }, { kind, repeat: [16, 28], depth, fuzz, rib: ribCuff }));
-    add(long ? wrist(k) : bare(k), H.arms[k]); add(handFor(k, look.gun), H.hand);
+    add(long ? wrist(k) : bare(k), H.arms[k]); add(handFor(k, look.gun), H.inked?.[k] ?? H.hand);
   }
-  if (!fit.hood) add(mesh('base', 'collar_' + cut), cloth({ map: plain, normalMap: image(cut + '_body_n.jpg'), normalScale: new THREE.Vector2(0, 0), roughness }, { kind, repeat: [26, 2], depth: depth * 0.6, fuzz, rib: cut === 'jacket' ? null : [0, 1, cut === 'tee' ? 150 : 110, 0.5] }));
-  add(throat(cut), H.neck); add(windpipe(), H.neck);
+  const ring = t.check ? once('ring' + cut, () => { const g = mesh('base', 'collar_' + cut).clone(), p = g.attributes.position, I = g.index.array, keep = []; for (let i = 0; i < I.length; i += 3) if ([0, 1, 2].every((k) => p.getZ(I[i + k]) > 0 || Math.abs(p.getX(I[i + k])) > 0.058)) keep.push(I[i], I[i + 1], I[i + 2]); g.setIndex(keep); return g; }) : mesh('base', 'collar_' + cut); // an open shirt's collar stops at the front
+  if (!fit.hood) add(ring, cloth({ map: plain, normalMap: image(cut + '_body_n.jpg'), normalScale: new THREE.Vector2(0, 0), roughness }, { kind, repeat: [26, 2], depth: depth * 0.6, fuzz, rib: cut === 'jacket' || t.check ? null : [0, 1, cut === 'tee' ? 150 : 110, 0.5] }));
+  add(throat(cut), H.neck); add(windpipe(cut !== 'tee'), H.neck);
 
   const sweats = fit.pants.kind === 'sweats', pants = sweats ? 'sweats' : 'jeans', wash = fit.pants.wash ?? 'blue';
   const map = once(pants + (sweats ? fit.pants.color : wash), () => (sweats ? TX.fleeceTexture(fit.pants.color) : TX.denimTexture(wash)));
@@ -175,9 +177,15 @@ export function dress(look, fit, H) {
     for (const s of [-1, 1]) lay('drape' + s, () => band([S.face(s * 0.138, 1.01, true, 0.02), S.face(s * 0.127, 1.24, true, 0.021), S.face(s * 0.11, 1.4, true, 0.018), V(s * 0.108, over(0.108) + 0.02, 0.03), S.face(s * 0.117, 1.4, false, 0.02), S.face(s * 0.12, 1.25, false, 0.02), S.face(s * 0.124, 1.04, false, 0.02)], false, (q) => [0.05 - 0.02 * Math.sin(q * Math.PI) ** 10 + 0.004 * Math.sin(q * 40), 0.019 + 0.002 * Math.sin(q * 69)], () => ['chest', 1]), m);
   }
   if (t.art === 'open') { // the two edges of an open zip, meeting low on the chest, and the ring of the shirt under it
-    for (const s of [-1, 1]) lay('open' + s, () => band(TX.OPENING.map(([x, y]) => spot(s * x, y, true, 0.004)), false, () => [0.0075, 0.0034], () => ['chest', 1]), once('edge' + t.color, () => cloth({ vertexColors: false, map: TX.clothTexture({ color: t.color }), roughness: 0.95 }, { kind: 'fleece', repeat: [2, 24], fuzz: 0.6 })));
-    for (const s of [-1, 1]) lay('teeth' + s, () => band(TX.OPENING.map(([x, y]) => spot(s * (x - 13), y, true, 0.0048)), false, () => [0.0022, 0.0018], () => ['chest', 1], 90), METAL.silver);
-    lay('closed', () => band([430, 520, 640, 760, 880].map((y) => spot(0, y, true, 0.0025)), false, () => [0.0026, 0.0018], () => ['chest', 1]), METAL.silver); const p = spot(0, 452, true, 0.007), g = new THREE.BoxGeometry(0.008, 0.024, 0.003); g.translate(p.x, p.y, p.z); pin(g, METAL.silver);
+    for (const s of [-1, 1]) lay('open' + s, () => band(TX.opening(t).map(([x, y]) => spot(s * x, y, true, 0.004)), false, () => [0.0075, 0.0034], () => ['chest', 1]), once('edge' + t.color + !!t.check, () => cloth({ vertexColors: false, map: TX.clothTexture({ color: t.color, check: t.check }), roughness: 0.95 }, { kind: 'fleece', repeat: [2, 24], fuzz: 0.6 })));
+    if (t.check) for (const s of [-1, 1]) lay('leaf' + s, () => { // one side of a shirt collar, folded down on the chest with its point towards the pocket
+      const near = [[70, -352], [104, -300], [128, -246], [146, -196]], far = [[205, -360], [226, -282], [226, -196], [204, -96]], nu = 8, nv = 9, pos = [], uv = [], idx = [], along = (P, q) => { const k = Math.min(2.999, q * 3), n = Math.floor(k); return [lerp(P[n][0], P[n + 1][0], k - n), lerp(P[n][1], P[n + 1][1], k - n)]; };
+      for (const side of [0, 1]) for (let a = 0; a <= nv; a++) for (let b = 0; b <= nu; b++) { const A = along(near, a / nv), B = along(far, a / nv), u = b / nu, p = spot(s * lerp(A[0], B[0], u), lerp(A[1], B[1], u), true, 0.0092 + 0.0075 * Math.sin(Math.min(1, u * 1.25) * Math.PI * 0.62) - side * 0.0032 * Math.sin(Math.max(0.02, Math.min(u, 1 - u, 1 - a / nv) * 4 > 1 ? 1 : Math.min(u, 1 - u, 1 - a / nv) * 4) * 1.57)); pos.push(p.x, p.y, p.z); uv.push(a / nv * 0.42 + (s > 0 ? 0 : 0.5), u * 0.5); }
+      const M = (nu + 1) * (nv + 1); for (const side of [0, 1]) for (let a = 0; a < nv; a++) for (let b = 0; b < nu; b++) { const q = side * M + a * (nu + 1) + b, w = q + nu + 1; (s > 0) !== !!side ? idx.push(q, w, q + 1, q + 1, w, w + 1) : idx.push(q, q + 1, w, q + 1, w + 1, w); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+    }, once('leaf' + t.color, () => { const m = cloth({ vertexColors: false, map: TX.clothTexture({ color: t.color, check: t.check, collar: true }), roughness: 0.95 }, { kind: 'fleece', repeat: [6, 6], fuzz: 0.6 }); m.side = THREE.DoubleSide; return m; }));
+    if (!t.check) for (const s of [-1, 1]) lay('teeth' + s, () => band(TX.opening(t).map(([x, y]) => spot(s * (x - 13), y, true, 0.0048)), false, () => [0.0022, 0.0018], () => ['chest', 1], 90), METAL.silver);
+    if (!t.check) lay('closed', () => band([430, 520, 640, 760, 880].map((y) => spot(0, y, true, 0.0025)), false, () => [0.0026, 0.0018], () => ['chest', 1]), METAL.silver); if (!t.check) { const p = spot(0, 452, true, 0.007), g = new THREE.BoxGeometry(0.008, 0.024, 0.003); g.translate(p.x, p.y, p.z); pin(g, METAL.silver); }
     add(mesh('base', 'collar_tee'), once('inner' + t.under, () => cloth({ map: TX.clothTexture({ color: t.under }, 'tee'), normalMap: image('tee_body_n.jpg'), normalScale: new THREE.Vector2(0, 0) }, { kind: 'jersey', repeat: [26, 2], fuzz: 0.6, rib: [0, 1, 150, 0.5] })));
   }
   if (t.art === 'zip' || t.zip) lay('zip', () => band([0.93, 1.02, 1.12, 1.22, 1.3, 1.38, 1.45].map((y) => S.face(0, y, true, 0.002)), false, () => [0.0035, 0.002], () => ['chest', 1]), METAL.silver);
@@ -220,5 +228,6 @@ export function dress(look, fit, H) {
 // Skin for the parts below the head.
 export function skinSet(look) {
   const c = new THREE.Color(look.skin); c.r /= 0.55; c.g /= 0.55; c.b /= 0.55; const arm = { pores: [16, 30] };
-  return { skin: std({ color: look.skin, roughness: 0.6 }), hand: skin({ color: c, map: image('hand.jpg', true), normalMap: image('hand_n.jpg'), vertexColors: true }, { pores: [9, 9] }), neck: skin({ map: TX.neckTexture(look) }, { pores: [24, 9] }), arms: { R: skin({ map: TX.armTexture('R', look), normalMap: TX.armBumps() }, arm), L: skin({ map: TX.armTexture('L', look), normalMap: TX.armBumps() }, arm) } };
+  const inked = Object.fromEntries(Object.entries(look.handInk ?? {}).map(([k, ink]) => [k, skin({ color: c, map: TX.handSkin(ink, image('hand.jpg', true)), normalMap: image('hand_n.jpg'), vertexColors: true }, { pores: [9, 9] })]));
+  return { inked, skin: std({ color: look.skin, roughness: 0.6 }), hand: skin({ color: c, map: image('hand.jpg', true), normalMap: image('hand_n.jpg'), vertexColors: true }, { pores: [9, 9] }), neck: skin({ map: TX.neckTexture(look) }, { pores: [24, 9] }), arms: { R: skin({ map: TX.armTexture('R', look), normalMap: TX.armBumps() }, arm), L: skin({ map: TX.armTexture('L', look), normalMap: TX.armBumps() }, arm) } };
 }

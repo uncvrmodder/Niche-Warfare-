@@ -33,6 +33,8 @@ const CLOUD = { cut: 'cloud', root: '#150e0b', mid: '#4b3528', tip: '#8d6a51', c
 const GREEN = { cut: 'cloud', root: '#4a9a1c', mid: '#46a62c', tip: '#1f5a26', coil: '#241b15', crown: '#8fd433', barrels: true };
 const SHAG = { cut: 'layers', root: '#1a110d', mid: '#443127', tip: '#75594a' };
 
+const WAVES = { cut: 'layers', root: '#2c1613', mid: '#6b322a', tip: '#a0564a', sides: -0.096, back: -0.142, brow: 0.012, wave: 0.05, volume: 1.6, curl: 0.13, turns: 11, shine: 0.6 };
+
 export const LOOKS = {
   nettspend: {
     name: 'Nettspend', gun: 'goldie', face: nettFace, skin: 0xdcb9a4, tattoos: true, lipStud: true, freckles: true, ears: false,
@@ -126,6 +128,22 @@ export const LOOKS = {
       { name:'Skate Ramp', hair:SHAG, hat:0x111216, top:{ color:'#16171b', sleeves:true, bulk:0.012 }, hood:true, pants:{ kind:'sweats', color:'#45464c' }, shoes:{ color:0xd9cfbd, stripe:0xefe9dc, sole:0xe9dfca } },
       { name:'Rooftop', hair:SHAG, top:{ color:'#e9e4da' }, pants:{ kind:'jeans', wash:'black' }, shoes:0xefe9dc },
       { name:'Alley', hair:SHAG, top:{ color:'#1d3529' }, pants:{ kind:'jeans', wash:'sand' }, shoes:{ color:0x26272b, stripe:0xe6e2d8 } },
+    ],
+  },
+  bunii: {
+    name: 'Bunii', gun: 'hopper', skin: 0xd0a68b, ears: true, facialHair: 'light', handInk: { L: 'clef' },
+    face: {
+      smoothCheeks: true,
+      skull: nettFace.skull.map(([y, w, f, b]) => [y, w * (y < -0.05 ? 0.97 : 1), f, b]),
+      jaw: xavFace.jaw.map(([x, y]) => [x * 0.97, y + 0.001]), reach: xavFace.reach, profile: xavFace.profile,
+      lips: xavFace.lips.map(([x, a, b, c]) => [x * 0.96, a, b, c]), nose: { width: 1.08, lift: 0.0006, round: 0.0018 },
+    },
+    iris: ['#3c261a', '#38241b', '#1b110d'],
+    paint: { base: '#d3a98e', neck: '#d0a68b', under: '206,136,104,0.7', shine: '248,220,194,0.5', lipTop: '#b0746a', lipLow: '#cf8a82', lipEnd: '184,124,104,0.8', lipEndLow: '200,140,122,0.7', brow: [44, 30, 26], browWidth: 1.15 },
+    fits: [
+      { name: 'Backyard', hair: WAVES, top: { color: '#3b2238', art: 'henley', sleeves: true, weave: 'jersey', lines: ['#1c1e38', '#b04a52', '#c98a84'], trim: '#1a1d33' }, pants: { kind: 'jeans', wash: 'black' }, belt: true, shoes: { color: 0x17181a, stripe: 0xe6e2d8 } },
+      { name: 'Flannel', hair: { ...WAVES, root: '#221815', mid: '#4c342b', tip: '#765244' }, top: { color: '#d9d0bd', art: 'open', under: '#141518', sleeves: true, bulk: 0.012, check: { ground: '#e4dccb', wide: '#4c4a4a', thin: '#7d2f33', line: '#8c3a3c' } }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8 } },
+      { name: 'Backstage', hair: WAVES, top: { color: '#121317', art: 'crest', sleeves: true }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0xe6e2da, stripe: 0x17181a, sole: 0xf0ece2 } },
     ],
   },
 };

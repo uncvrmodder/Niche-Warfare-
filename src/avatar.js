@@ -442,7 +442,7 @@ export class Avatar {
         if (fit.lowHat) shell.rotation.z = -0.025;
       }
     }
-    if (look.ears) { const ear = std({ color: look.skin, roughness: 0.6, side: THREE.DoubleSide }), stud = a.metal.clone();
+    if (look.ears) { const ear = std({ color: new THREE.Color(look.skin).multiply(new THREE.Color(0.72, 0.695, 0.677)), roughness: 0.6, side: THREE.DoubleSide }), stud = a.metal.clone();
       for (const s of [1, -1]) { const e = put(earGeometry(s), ear, s * 0.0655, HEAD_MID - 0.018, 0.006); e.rotation.x = -0.12; put(new THREE.SphereGeometry(0.0024, 12, 8), stud, s * 0.0745, HEAD_MID - 0.043, 0.005); } }
     if (look.shades) {
       const frame = a.metal.clone(), lens = std({ color: 0x321725, metalness: 0.46, roughness: 0.14 });
@@ -504,7 +504,7 @@ export class Avatar {
     // Head, then a spine that leans as the player crouches.
     const head = e.clone().sub(V(0, EYE_HEIGHT - J.head.y, -0.088).applyQuaternion(q));
     const drop = clamp(J.head.y - head.y, 0, 1.2), lean = Math.min(drop * 0.9, 0.7);
-    const neck = head.clone().add(local(0, -0.08, 0.015));
+    const neck = head.clone().add(local(0, -0.068, 0.015)); // a little closer than the rest pose, for a shorter neck
     const spineQ = yawQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X, -lean));
     const hipQ = yawQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X, -lean * 0.6));
     const spine = (joint) => neck.clone().add(joint.clone().sub(J.neck).applyQuaternion(spineQ));
@@ -551,6 +551,7 @@ export class Avatar {
         const d = local(s * 0.21, -1, -0.1 - swing).normalize();
         wrist = shoulder.clone().addScaledVector(d, 0.52); hq = handFrame(d, local(0, 0, -1));
       }
+      const low = clamp((shoulder.y - wrist.y) / 0.42, 0, 1); shoulder.add(local(-s * 0.009 * low, -0.017 * low, 0)); // shoulders slope when the arms are down
       const reach = wrist.clone().sub(shoulder), far = reach.length() - (UPPER + FORE);
       if (far > 0) shoulder.addScaledVector(reach.normalize(), Math.min(far, 0.06));
       const A = this.limb(shoulder, wrist, UPPER, FORE, local(s * 0.45, -1, 0.35));

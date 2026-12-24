@@ -133,10 +133,10 @@ const cuts = {
     }
   },
   // A grown-out shag: layers combed from the crown, a long broken fringe and pieces that frame the face.
-  layers(cards, { root, mid, tip, sides = -0.066, back = -0.098, brow = -0.004, hat = false, wave = 0.07, volume = 1 }) {
+  layers(cards, { root, mid, tip, sides = -0.066, back = -0.098, brow = -0.004, hat = false, wave = 0.07, volume = 1, curl = 0, turns = 14 }) {
     const r = rng(41), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip);
-    const lay = (a, from, to, out, { sweep = 0, flick = 0, wide = 0.012, level = 0.5, steps = 10, lean = 0 }) => {
-      const path = [], ph = r() * 6.28, shade = 0.6 + r() * 0.6; for (let i = 0; i <= steps; i++) { const t = i / steps, az = a + sweep * t ** 1.3 + wave * Math.sin(ph + t * 6) * t; path.push(scalp(az, lerp(from, to, t), out * smoothstep(t, 0, 0.25) * (1 - 0.25 * t) + flick * t * t + 0.0012)); }
+    const lay = (a, from, to, out, { sweep = 0, flick = 0, wide = 0.012, level = 0.5, steps = curl ? 18 : 10, lean = 0, phase = r() * 6.28 }) => {
+      const path = [], ph = phase, shade = 0.6 + r() * 0.6; for (let i = 0; i <= steps; i++) { const t = i / steps, az = a + sweep * t ** 1.3 + wave * Math.sin(ph + t * 6) * t + curl * Math.sin(ph * 2 + t * turns) * smoothstep(t, 0.05, 0.45); path.push(scalp(az, lerp(from, to, t), out * smoothstep(t, 0, 0.25) * (1 - 0.25 * t) + flick * t * t + 0.0012 + curl * 0.055 * (1 + Math.cos(ph * 2 + t * turns)) * smoothstep(t, 0.05, 0.45))); }
       cards.add(path, (p) => scalp(Math.atan2(p.x, -(p.z - 0.01)), 0.13).sub(HEAD.c).setY((p.y - TOP) * 0.9).normalize().add(V(lean * p.z * 9, 0, -lean * p.x * 9)), (t) => wide * (0.75 + 0.25 * smoothstep(t, 0, 0.2)) * (1 - 0.62 * t * t), Math.floor(r() * 4), (t) => A.clone().lerp(B, clamp(0.2 + level * 0.6 + t * 0.3, 0, 1) * shade).lerp(C, smoothstep(t, 0.35, 1) * 0.6 * shade), 0.22);
     };
     const stop = (a) => { const m = Math.abs(a); return MID + lerp(lerp(brow, sides, smoothstep(m, 0.42, 0.95)), back, smoothstep(m, 1.6, 2.5)); }, cover = hat ? alongTo(MID + 0.036) : 0;
@@ -144,10 +144,10 @@ const cuts = {
       const chunks = [22, 19, 16, 13][layer], spot = ((i + r() * 0.9) / 96) * chunks, own = Math.floor(spot), mine = (k) => { const q = Math.sin((own + 1) * 78.23 + layer * 37.7 + k * 12.9) * 43758.5; return q - Math.floor(q); };
       const a = ((own + 0.5 + (spot - own - 0.5) * [0.95, 0.8, 0.66, 0.58][layer] + (mine(1) - 0.5) * 0.5) / chunks) * Math.PI * 2 - Math.PI, m = Math.abs(a), edge = growth(a), from = Math.max(cover, edge * [0.9 - r() * 0.16, 0.66 - r() * 0.2, 0.42 - r() * 0.2, r() * 0.24][layer]); if (hat && (layer > 2 || m < 0.55)) continue;
       const face = 1 - smoothstep(m, 0.5, 1), end = alongTo(stop(a) + (mine(2) - 0.42) * lerp(0.062, 0.036, face) + (r() - 0.5) * 0.014 + layer * lerp(0.009, 0.002, face)); if (end < from + 0.03) continue;
-      lay(a, from, end, (0.0025 + layer * 0.0038 + mine(6) * 0.0035 * layer + r() * 0.003) * volume * (hat ? 0.45 : 1), { sweep: (a > -0.45 ? 1 : -1) * (0.2 + mine(3) * 0.28) * face + (mine(3) - 0.5) * 0.3 * (1 - face), flick: (mine(4) - 0.4) * 0.022 * (1 - face * 0.6), wide: 0.0095 + r() * 0.006, level: layer / 3, lean: (mine(5) - 0.5) * 0.7 });
+      lay(a, from, end, (0.0025 + layer * 0.0038 + mine(6) * 0.0035 * layer + r() * 0.003) * volume * (hat ? 0.45 : 1), { sweep: (a > -0.45 ? 1 : -1) * (0.2 + mine(3) * 0.28) * face + (mine(3) - 0.5) * 0.3 * (1 - face), flick: (mine(4) - 0.4) * 0.022 * (1 - face * 0.6), wide: 0.0095 + r() * 0.006, level: layer / 3, lean: (mine(5) - 0.5) * 0.7, phase: curl ? mine(7) * 6.28 + (r() - 0.5) * 0.5 : undefined });
     }
     if (hat) return;
-    for (let i = 0; i < 26; i++) lay((i / 26) * 6.283, 0.001 + r() * 0.012, 0.075 + r() * 0.05, (0.013 + r() * 0.005) * volume, { sweep: 0.5, wide: 0.015, level: 1 }); // the whorl at the crown
+    for (let n = curl ? 46 : 26, i = 0; i < n; i++) lay((i / n) * 6.283, 0.001 + r() * 0.012, 0.075 + r() * 0.05, (0.013 + r() * 0.005) * volume, { sweep: 0.5, wide: curl ? 0.019 : 0.015, level: 1 }); // the whorl at the crown
     for (let i = 0; i < 90; i++) { const a = (r() * 2 - 1) * 1.5, e = growth(a); lay(a, e - 0.006, e + 0.012 + r() * 0.016, 0.0012, { sweep: Math.sign(a) * 0.12, wide: 0.0045, level: 0.2, steps: 4 }); } // short new hair softens the hairline
   },
 };
