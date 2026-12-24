@@ -10,7 +10,7 @@ For WebXR on a headset, use an HTTPS address.
 - Leave **Online** checked for multiplayer. Leave **Room** blank for PUBLIC, or enter the same code as your friends (1–8 letters or digits). Anyone with the code can join.
 - Each player starts with 100 HP. Four hits earn a KO. Respawning grants a 1.8 second shield that drops when you fire. Scores last until you leave.
 - Uncheck **Online** for solo practice. If the connection drops or the room is full, return to the menu and join again.
-- Choose a character and fit before joining, or switch while playing. Vesper has three outfits with different accessories, fabrics and prints.
+- Choose a character and fit before joining, or switch while playing. Pick **Lucy Bedroque** for Cross zip, Cassette, Platinum or Pearl. Switch between **Close-up** and **Full body** in the menu to preview the face or the whole outfit.
 
 | Action | VR | Desktop |
 |---|---|---|

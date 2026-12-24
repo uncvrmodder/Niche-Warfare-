@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as TX from './textures.js';
 import { createGun } from './gun.js';
+import { styledHair, accessories } from './lucy.js';
 import { LOOKS } from './looks.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -211,9 +212,9 @@ function headGeometry(cap = false) {
   return g;
 }
 
-function studPosition(head) { // the piercing sits on the skin just below the lower lip, on the character's left
+function surfacePoint(head, x, y) { // nearest vertex on the front of the sculpt
   const p = head.attributes.position, at = V(), best = V(); let d = 1;
-  for (let i = 0; i < p.count; i++) { at.fromBufferAttribute(p, i); const q = Math.hypot(at.x + 0.0137, at.y - HEAD_MID + 0.0736); if (at.z < 0 && q < d) { d = q; best.copy(at); } }
+  for (let i = 0; i < p.count; i++) { at.fromBufferAttribute(p, i); const q = Math.hypot(at.x - x, at.y - HEAD_MID - y); if (at.z < 0 && q < d) { d = q; best.copy(at); } }
   return best;
 }
 
@@ -508,13 +509,21 @@ function headAssets(id) {
   };
 }
 const hairCache = {};
-const hair = (kind) => (hairCache[kind] ??= kind === 'twists' ? { geo: twists(), shell: afroShell() } : kind === 'long' ? { geo: hairGeometry(), map: TX.hairTexture() } : { geo: curlGeometry(kind === 'beanie'), shell: kind === 'beanie' ? beanieGeometry() : afroShell() });
+function hair(kind) {
+  if (hairCache[kind]) return hairCache[kind];
+  if (['locs','crop','platinum'].includes(kind)) return hairCache[kind] = styledHair(kind);
+  if (kind === 'twists') return hairCache[kind] = { geo: twists(), shell: afroShell() };
+  if (kind === 'long') return hairCache[kind] = { geo: hairGeometry(), map: TX.hairTexture() };
+  const hat = kind === 'beanie';
+  return hairCache[kind] = { geo: curlGeometry(hat), shell: hat ? beanieGeometry() : afroShell() };
+}
 
 function assets(id, fitIndex) {
   const key = id + fitIndex; if (bodies[key]) return bodies[key];
   const look = LOOKS[id], fit = look.fits[fitIndex], H = headAssets(id), body = [], add = (geo, mat) => body.push([geo, mat]);
   const metal = std({ color: 0xc9ccd0, metalness: 0.95, roughness: 0.25 }), gold = std({ color: 0xd9b878, metalness: 0.9, roughness: 0.3 }), plate = std({ color: 0x4a463e, metalness: 0.7, roughness: 0.55 });
-  const top = std({ map: TX.topTexture(fit.top), roughness: 0.92 }), cloth = std({ map: TX.clothTexture(fit.top), roughness: 0.92 });
+  const roughness = fit.top.roughness ?? 0.92;
+  const top = std({ map: TX.topTexture(fit.top), roughness }), cloth = std({ map: TX.clothTexture(fit.top), roughness });
   const sweats = fit.pants.kind === 'sweats', legs = std(sweats ? { map: TX.fleeceTexture(), roughness: 1 } : { map: TX.denimTexture(), color: fit.pants.tint ?? 0xffffff, roughness: 0.95 });
   const leather = std({ map: TX.leatherTexture(), roughness: 0.55 });
   const folds = (y) => (0.0026 * Math.sin(y * 88) + 0.0016 * Math.sin(y * 47 + 1)) * (1 - smoothstep(y, 0.99, 1.17));
@@ -539,6 +548,13 @@ function assets(id, fitIndex) {
   for (const [k, s] of [['R', 1], ['L', -1]]) {
     const arm = [[0, 0.046, 0.05], [0.1, 0.044, 0.049], [0.2, 0.039, 0.043], [0.28, 0.036, 0.037], [0.34, 0.036, 0.039], [0.44, 0.029, 0.031], [0.52, 0.022, 0.027], [0.55, 0.02, 0.026]];
     add(loft(armRing(k, s, arm, 0.04, 0.55), 36, 24, [1, -1]), H.arms[k]);
+    if (fit.cuffs) {
+      const ivory = std({color:0xefe2ca, roughness:0.38});
+      for (const d of [0.485,0.498]) {
+        const cuff = [[d,0.032,0.034],[d+0.009,0.032,0.034]];
+        add(loft(armRing(k,s,cuff,d,d+0.009),3,24),d===0.485 ? ivory : metal);
+      }
+    }
     const short = [[-0.05, 0.012, 0.02], [-0.025, 0.038, 0.047], [0.01, 0.052, 0.061], [0.06, 0.059, 0.064], [0.13, 0.062, 0.067], [0.225, 0.065, 0.071]];
     if (!fit.top.sleeves) add(loft(armRing(k, s, short, -0.05, 0.225, (d) => 0.0022 * Math.sin(d * 85 + s)), 26, 28, [1, 0.8], [true, true]), cloth);
     else { // long sleeves: a fitted jersey, or a heavy hoodie bunched above a ribbed cuff
@@ -555,9 +571,35 @@ function assets(id, fitIndex) {
     if (fit.shoes === 'boots') { const boot = std({ map: TX.snakeTexture(), roughness: 0.45 }); for (const g of bootGeometries(k, s)) add(g, boot); }
     else { const [upper, sole] = sneakerGeometries(k, s); add(upper, std({ color: fit.shoes, roughness: 0.6 })); add(sole, std({ color: 0xe4e1da, roughness: 0.7 })); }
   }
+  if (fit.drape) {
+    const knit = std({map:TX.clothTexture({color:'#c9c1b8',art:'chest'}),roughness:1});
+    for (const s of [-1,1]) {
+      const path = [onTorso(s*0.138,1.01,1,0.025),onTorso(s*0.127,1.24,1,0.026),
+        onTorso(s*0.112,1.408,1,0.023),V(s*0.111,1.456,0),onTorso(s*0.117,1.41,0,0.024),
+        onTorso(s*0.12,1.25,0,0.024),onTorso(s*0.124,1.04,0,0.025)];
+      add(band(path,false,t=>[0.05-0.025*Math.sin(t*Math.PI)**10,0.021+0.002*Math.sin(t*69)],torsoWeights),knit);
+    }
+  }
+  if (fit.top.art === 'zip') {
+    add(loft(vertical([[1.47,0.085,0.076,0.013],[1.53,0.071,0.065,0.014]],1.47,1.53,chestOnly),6,44,[1,0.2]),cloth);
+    const zip = [0.956,1.12,1.27,1.36,1.415,1.47,1.52].map(y=>onTorso(0,y,true,0.013));
+    add(band(zip,false,()=>[0.003,0.002],torsoWeights),metal);
+  }
   if (fit.sweater) { const m = std({ map: TX.clothTexture({ color: fit.sweater, art: 'chest' }), roughness: 0.95 }); for (const g of sweaterGeometries()) add(g, m); }
   if (fit.hood) { const { hood, cord } = hoodGeometries(); add(hood, cloth); for (const g of cord) add(g, std({ color: 0x101114, roughness: 0.9 })); }
   const chain = fit.chain === 'gold' ? [[chainGeometry(), gold]] : fit.chain === 'silver' ? [[necklaceGeometry(0.045, 0.0022), metal], [necklaceGeometry(0.105, 0.0014), metal]] : [];
+  if (fit.chain === 'fine' || fit.chain === 'pearls') {
+    chain.push([necklaceGeometry(0.126,0.0018),metal]);
+    if (fit.chain === 'pearls') {
+      chain.push([necklaceGeometry(0.084,0.003),plate]);
+      const pearl = std({color:0xfce5c6,roughness:0.27});
+      for (let i=-8; i<=8; i++) {
+        const x = 0.0075*i, y = 1.485-0.084*(1-(x/0.07)**2)**0.8;
+        const p = onTorso(x,y,1,0.008);
+        chain.push([new THREE.SphereGeometry(0.0047,10,8).translate(...p.toArray()),i%3 ? pearl : metal]);
+      }
+    }
+  }
   if (fit.chain === 'tags') chain.push([necklaceGeometry(0.145, 0.0025), metal]);
   return bodies[key] = { ...H, body, chain, leather, metal, gold, plate, hair: hair(fit.hair), look, fit };
 }
@@ -600,7 +642,9 @@ export class Avatar {
         put(new THREE.BoxGeometry(0.004,0.005,0.106),frame,s*0.07,0.103,-0.043).rotation.y = s*0.11;
       }
     }
-    if (look.lipStud) put(new THREE.SphereGeometry(0.0011, 12, 8), a.metal.clone(), ...studPosition(a.head).toArray());
+    const surface = (x,y) => surfacePoint(a.head,x,y);
+    if (look.piercings) accessories(put, fit, surface);
+    if (look.lipStud || fit.lipStud) put(new THREE.SphereGeometry(fit.lipStud ? 0.0017 : 0.0011, 12, 8), a.metal.clone(), ...surface(-0.0137,-0.0736).toArray());
     for (const [geo, mat] of a.chain) { const m = new THREE.Mesh(geo, mat); m.position.copy(J.chest).negate(); this.bones.chest.add(m); }
     if (fit.chain === 'tags') {
       const tag = new THREE.Shape();

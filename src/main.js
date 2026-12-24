@@ -41,6 +41,9 @@ sun.shadow.mapSize.setScalar(software ? 512 : 2048); sun.shadow.bias = -0.0004; 
 Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, far: 30 });
 const rim = new THREE.DirectionalLight(0x7f9fc4, 0.9); rim.position.set(-6, 5, 7); scene.add(rim);
 scene.add(sun);
+const portraitFill = new THREE.DirectionalLight(0xf1f5ff, 0.72);
+portraitFill.position.set(-3,2,-5);
+scene.add(portraitFill);
 
 const solid = [], crates = []; // solid: what bullets hit
 const block = (w, h, d, mat, x, y, z) => {
@@ -86,7 +89,7 @@ const camera = new THREE.PerspectiveCamera(70, 1, 0.04, 80);
 camera.rotation.order = 'YXZ'; rig.add(camera);
 const viewCam = new THREE.PerspectiveCamera(55, 1, 0.05, 80); // menu and third person
 
-let who = 'nettspend', fitAt = 0;
+let who = 'nettspend', fitAt = 0, portrait = false;
 let me = acquire(who, fitAt); scene.add(me.group);
 // The mirror is a second copy of the player, flipped through the wall. It stays correct in stereo.
 let reflection = acquire(who, fitAt); const flip = new THREE.Group();
@@ -284,13 +287,13 @@ function updateFlat(dt) {
   rig.updateMatrixWorld(true);
   const eye = { p: camera.getWorldPosition(V()), q: camera.getWorldQuaternion(new THREE.Quaternion()) };
   const at = (x, y, z) => ({ p: V(x, y, z).applyQuaternion(eye.q).add(eye.p), q: eye.q.clone() });
-  const R = at(0.15, -0.17, -0.44);
+  const R = mode === 'menu' ? null : at(0.15, -0.17, -0.44);
   if (mouseDown) { mouseDown = false; if (cooldown <= 0) {
     me.pose(dt, eye, { R }, 1);
     raycaster.setFromCamera(new THREE.Vector2(), camera); raycaster.far = 60;
     shoot(raycaster.intersectObjects(solid, false)[0]?.point); dt = 0;
   } }
-  pose(dt, eye, { R: withRecoil(R), L: null }, kick);
+  pose(dt, eye, { R: R && withRecoil(R), L: null }, kick);
 }
 
 
@@ -298,7 +301,7 @@ function pose(dt, eye, hands, pull, tracked = hands) {
   me.pose(dt, eye, hands, bodyScale, kick, pull); reflection.pose(dt, eye, hands, bodyScale, kick, pull);
   online.update(dt, eye, fired ? tracked : hands, bodyScale, who, fitAt, fired);
   fired = false;
-  updateLaser();
+  if (mode !== 'menu') updateLaser();
 }
 
 const online = new Online(scene, camera, (x, z, spawn) => {
@@ -324,10 +327,11 @@ renderer.setAnimationLoop((time) => {
     if (mode === 'menu') { // Keep the preview clear of the wardrobe controls.
       const narrow = innerWidth <= 720;
       viewCam.setViewOffset(innerWidth, innerHeight, narrow ? 0 : -190, narrow ? innerHeight * 0.25 : 0, innerWidth, innerHeight);
-      viewCam.zoom = narrow ? 0.58 : 1.08;
+      viewCam.zoom = (narrow ? 0.58 : 1.08) * (portrait ? 3.9 : 1);
       viewCam.updateProjectionMatrix();
-      const a = Math.sin(time / 2600) * 0.6; viewCam.position.set(p.x + Math.sin(a) * 2.6, 1.4, p.z - Math.cos(a) * 2.6);
-      viewCam.lookAt(p.x, 0.98, p.z);
+      const a = Math.sin(time / 2600) * (portrait ? 0.32 : 0.6);
+      viewCam.position.set(p.x + Math.sin(a) * 2.6, portrait ? 1.64 : 1.4, p.z - Math.cos(a) * 2.6);
+      viewCam.lookAt(p.x, portrait ? 1.545 : 0.98, p.z);
     } else {
       viewCam.zoom = 1;
       viewCam.clearViewOffset();
@@ -346,11 +350,18 @@ addEventListener('resize', resize); resize();
 
 // ---- Menu and input ----------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
+$('portrait').onclick = () => {
+  portrait = !portrait;
+  $('portrait').setAttribute('aria-pressed', portrait);
+  $('portrait').textContent = portrait ? 'Full body' : 'Close-up';
+};
 const room = $('room');
 $('online').onchange = () => { room.disabled = !$('online').checked; };
 room.oninput = () => { room.value = room.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
 function setMode(m) {
   mode = m;
+  portraitFill.visible = m === 'menu';
+  for (const {beam,dot} of lasers) beam.visible = dot.visible = m !== 'menu';
   document.body.classList.toggle('playing', m !== 'menu');
   document.body.classList.toggle('fp', m === 'flat' && !third);
   keys.clear();
@@ -362,6 +373,7 @@ function setMode(m) {
   } else if ($('online').checked) online.join(room.value || 'PUBLIC', m === 'vr');
 }
 
+setMode('menu');
 const vrOK = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
 $('vr').disabled = !vrOK;
 $('status').textContent = vrOK ? 'Headset ready.' : self !== top ? 'VR is not available inside this embedded page.' : isSecureContext ? 'No VR headset found in this browser.' : 'VR needs an https:// address.';

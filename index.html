@@ -39,12 +39,14 @@ button:hover:not(:disabled){filter:brightness(1.25)}
 summary{cursor:pointer;margin-top:16px}
 #hud:not(:empty){position:fixed;bottom:6%;left:50%;transform:translateX(-50%);border-left:3px solid #f05241;background:#101116de;padding:10px 16px;font:bold 15px monospace;white-space:nowrap;pointer-events:none}
 @media(max-width:720px){#menu{bottom:8px;left:8px;width:calc(100% - 16px);padding:12px;max-height:52dvh}#menu h1{font-size:23px;margin-bottom:12px}.kicker{display:none}#who,#fits{margin-bottom:7px}.match{padding:8px 0}#hud:not(:empty){font-size:11px}}
+#who,#fits:has(button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
+#portrait{float:right;font-size:12px;margin:0;padding:7px 10px}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
 <div id="menu">
-  <div class="kicker">01 &nbsp; / &nbsp; Warehouse</div><h1>Niche Warfare</h1>
+  <div class="kicker">01 &nbsp; / &nbsp; Warehouse</div><button id="portrait" class="alt" aria-pressed="false">Close-up</button><h1>Niche Warfare</h1>
   <h2>Character</h2><div id="who"></div>
   <h2>Fit</h2><div id="fits"></div>
   <div class="match">
