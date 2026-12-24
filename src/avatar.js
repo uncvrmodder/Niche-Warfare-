@@ -209,6 +209,17 @@ function headGeometry(cap = false) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
+  if (F.smoothCheeks && !cap) {
+    // Blend the vertical shading across profile samples without moving the eyelids.
+    const normal = g.attributes.normal, original = normal.clone(), step = nu+1;
+    for (let i=4; i<nv-4; i++) for (let j=0; j<=nu; j++) {
+      const k = i*step+j;
+      if (pos[3*k+2] >= 0 || pos[3*k+1] > HEAD_MID-0.012) continue;
+      const n = V();
+      for (let d=-4; d<=4; d++) n.addScaledVector(V().fromBufferAttribute(original,k+d*step),5-Math.abs(d));
+      normal.setXYZ(k,...n.normalize().toArray());
+    }
+  }
   return g;
 }
 
@@ -226,9 +237,9 @@ function eyeGeometry() { // unit-mapped so the iris texture faces forward
 
 const PLATINUM = new THREE.Color('#f7f3e8'), ASH = new THREE.Color('#b5a992'), ROOT = new THREE.Color('#b3a993'), INK = new THREE.Color('#1a1513');
 
-// One long, centre-parted cut: silver-platinum that fades through ash into black from about nose level.
+// Layered hair for the two long-haired characters.
 // Each lock is a curved ribbon tapering to a point, with a strand texture that frays at the tip.
-function hairGeometry() {
+function hairGeometry(style = 'long') {
   const r = TX.rng(1234), pos = [], col = [], uv = [], nor = [], idx = [];
   const lock = ({ side, az, width, end, off, part, black = false, wave = 0.005, shade = 1, tuck = 0.5 }) => {
     const drift = (r() - 0.5) * 0.24, ph = r() * 6, low = (y) => Math.max(y, black ? -0.06 : -0.03);
@@ -238,15 +249,43 @@ function hairGeometry() {
     const root = V(side * (0.0015 + r() * 0.002), 0.1085 - (zr - 0.004) ** 2 * 5 + (black ? -0.002 : 0.004), zr);
     const pts = [root, V(side * 0.021, root.y + (black ? -0.004 : 0.002), zr * 0.96), on(az * lerp(0.85, 0.42, arch), 0.09, 0.0095 + off), on(az * lerp(1, 0.76, arch), 0.062, 0.0085 + off), on(az * lerp(1, 0.94, arch), 0.026, 0.0095 + off),
       on(az + drift * 0.5, lerp(0.02, end, 0.5), 0.01 + off), on(az + drift, end, 0.012 + off * 0.6 + (tuck - 0.5) * 0.045)];
+    const brunette = style !== 'long', bare = style === 'shag';
+    if (brunette && !bare) {
+      // Start under the knit cuff and let the ends curl away from the neck.
+      pts.splice(0,5,on(az,0.028,-0.006),on(az,0.006,-0.002),
+        on(az+drift,-0.016,0.007+off));
+      const flick = style === 'flipped' ? 0.033 : 0.012;
+      const angle = r()*Math.PI*2;
+      pts.splice(-1,0,on(az+0.095*Math.sin(angle),0.73*end,0.016+off+0.007*Math.cos(angle)));
+      pts.at(-1).x += side*flick*(0.25+r());
+      pts.at(-1).y += flick*r();
+    }
+    if (bare) {
+      pts[0].y += 0.019; pts[1].y += 0.025;
+      pts[2].y += 0.016;
+      // Side-swept fringe with a few shorter pieces over the eyebrows.
+      if (az < 0.74) {
+        pts[4].x += 0.016;
+        pts[5].x += 0.01;
+        pts[6].x += 0.009;
+      } else {
+        pts[6].x += side*0.021;
+      }
+    }
     const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), n = 16, m = 3;
     const tint = (0.84 + r() * 0.26) * shade, warm = r() ** 2 * 0.4, fade = -0.012 - r() * 0.026, u0 = r() * 0.7, base = pos.length / 3;
     for (let i = 0; i <= n; i++) {
       const t = i / n, p = curve.getPoint(t), tan = curve.getTangent(t);
       const normal = V(p.x, Math.max(p.y - 0.01, 0), p.z).normalize(), across = tan.cross(normal).normalize();
-      p.addScaledVector(across, Math.sin(t * 7 + ph) * wave * t);
+      p.addScaledVector(across, Math.sin(t * (brunette ? 17 : 7) + ph) * wave * t);
+      if (brunette) p.addScaledVector(normal, 0.01 * Math.cos(t*17+ph)*t);
       const w = width * (0.35 + 0.65 * smoothstep(t, 0, 0.35)) * (1 - 0.85 * smoothstep(t, 0.72, 1));
       const c = ROOT.clone().lerp(PLATINUM, smoothstep(t, 0, 0.1)).lerp(ASH, Math.min(1, warm + smoothstep(-p.y, -fade - 0.024, -fade)));
       c.lerp(INK, smoothstep(-p.y, -fade - 0.004, -fade + 0.024));
+      if (brunette) {
+        c.set(0x291b1a).lerp(new THREE.Color(0x684232), warm + 0.18*t);
+        c.multiplyScalar(0.62+0.38*smoothstep(t,0.1,0.57));
+      }
       c.multiplyScalar(tint);
       for (let j = 0; j <= m; j++) {
         const u = (j / m) * 2 - 1, q = p.clone().addScaledVector(across, u * w).addScaledVector(normal, (1 - u * u) * w * 0.55);
@@ -258,25 +297,41 @@ function hairGeometry() {
       const a = base + i * (m + 1) + j, b = a + m + 1; idx.push(a, a + 1, b, b, a + 1, b + 1);
     }
   };
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 46; i++) { // black lengths, close to the neck
-      const f = (i + r()) / 46;
-      lock({ side, az: lerp(1.35, Math.PI + 0.1, f), width: 0.013 + r() * 0.008, end: -0.135 - r() * 0.055, off: -0.007 + r() * 0.009, part: 0.55 + f * 0.4, black: true, tuck: 0.3 });
+  if (style !== 'long') {
+    const bare = style === 'shag', length = { waves:0.161, chopped:0.101, flipped:0.105, shag:0.055 }[style];
+    for (const side of [-1,1]) {
+      for (let i=0; i<108; i++) {
+        const f = (i+r())/108, layer = r();
+        lock({ side, az:lerp(bare ? 0.96 : 1.1,Math.PI+0.08,f), width:0.005+r()*0.007,
+          end:-length-0.04*r()+0.045*layer, off:layer*(bare ? 0.024 : 0.009), part:0.15+0.78*f,
+          wave:0.009+r()*0.008, tuck:0.42+0.32*r(), shade:0.63+0.6*layer });
+      }
+      if (bare) for (let i=0; i<59; i++) {
+        lock({ side, az:0.04+0.76*r(), width:0.004+r()*0.008, end:0.012+r()*0.025,
+          off:0.012+r()*0.018, part:0.04+r()*0.38, wave:0.012, tuck:0.8 });
+      }
     }
-    for (let layer = 0; layer < 3; layer++) for (let i = 0; i < 24; i++) {
-      const f = (i + r()) / 24;
-      lock({ side, az: lerp(0.86, Math.PI + 0.1, f), width: 0.0085 + r() * 0.006, end: (r() < 0.25 ? -0.055 : -0.115) - r() * 0.05 + layer * 0.004,
-        off: layer * 0.0035 + r() * 0.004, part: clamp(0.1 + f * 0.85 + (r() - 0.5) * 0.15, 0, 1), shade: 0.62 + layer * 0.19, tuck: 0.4 + r() * 0.6 });
+  } else {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 46; i++) { // black lengths, close to the neck
+        const f = (i + r()) / 46;
+        lock({ side, az: lerp(1.35, Math.PI + 0.1, f), width: 0.013 + r() * 0.008, end: -0.135 - r() * 0.055, off: -0.007 + r() * 0.009, part: 0.55 + f * 0.4, black: true, tuck: 0.3 });
+      }
+      for (let layer = 0; layer < 3; layer++) for (let i = 0; i < 24; i++) {
+        const f = (i + r()) / 24;
+        lock({ side, az: lerp(0.86, Math.PI + 0.1, f), width: 0.0085 + r() * 0.006, end: (r() < 0.25 ? -0.055 : -0.115) - r() * 0.05 + layer * 0.004,
+          off: layer * 0.0035 + r() * 0.004, part: clamp(0.1 + f * 0.85 + (r() - 0.5) * 0.15, 0, 1), shade: 0.62 + layer * 0.19, tuck: 0.4 + r() * 0.6 });
+      }
+      for (let i = 0; i < 15; i++) { // front pieces that sweep past the outer brow
+        const k = (i + r()) / 15;
+        lock({ side, az: 0.62 + k * 0.36, width: 0.005 + r() * 0.005, end: lerp(-0.035, -0.12, k) - r() * 0.04, off: r() * 0.007, part: r() * 0.2, tuck: 0.3 });
+      }
+      for (let i = 0; i < 11; i++) // loose wisps over the forehead
+        lock({ side, az: 0.42 + r() * 0.3, width: 0.0014 + r() * 0.0016, end: 0.012 - r() * 0.05, off: -0.002 + r() * 0.006, part: r() * 0.12, wave: 0.007 });
     }
-    for (let i = 0; i < 15; i++) { // front pieces that sweep past the outer brow
-      const k = (i + r()) / 15;
-      lock({ side, az: 0.62 + k * 0.36, width: 0.005 + r() * 0.005, end: lerp(-0.035, -0.12, k) - r() * 0.04, off: r() * 0.007, part: r() * 0.2, tuck: 0.3 });
-    }
-    for (let i = 0; i < 11; i++) // loose wisps over the forehead
-      lock({ side, az: 0.42 + r() * 0.3, width: 0.0014 + r() * 0.0016, end: 0.012 - r() * 0.05, off: -0.002 + r() * 0.006, part: r() * 0.12, wave: 0.007 });
+    // On one side a few longer strands fall past the eye to the jaw.
+    for (let i = 0; i < 6; i++) lock({ side: -1, az: 0.52 + i * 0.06, width: 0.0022 + r() * 0.0022, end: -0.055 - r() * 0.05, off: 0.001 + r() * 0.005, part: r() * 0.1, wave: 0.006, tuck: 0.2 });
   }
-  // On one side a few longer strands fall past the eye to the jaw.
-  for (let i = 0; i < 6; i++) lock({ side: -1, az: 0.52 + i * 0.06, width: 0.0022 + r() * 0.0022, end: -0.055 - r() * 0.05, off: 0.001 + r() * 0.005, part: r() * 0.1, wave: 0.006, tuck: 0.2 });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -513,7 +568,10 @@ function hair(kind) {
   if (hairCache[kind]) return hairCache[kind];
   if (['locs','crop','platinum'].includes(kind)) return hairCache[kind] = styledHair(kind);
   if (kind === 'twists') return hairCache[kind] = { geo: twists(), shell: afroShell() };
-  if (kind === 'long') return hairCache[kind] = { geo: hairGeometry(), map: TX.hairTexture() };
+  if (['long','waves','chopped','flipped','shag'].includes(kind)) {
+    const shell = ['long','shag'].includes(kind) ? null : beanieGeometry();
+    return hairCache[kind] = { geo: hairGeometry(kind), map: TX.hairTexture(), shell };
+  }
   const hat = kind === 'beanie';
   return hairCache[kind] = { geo: curlGeometry(hat), shell: hat ? beanieGeometry() : afroShell() };
 }
@@ -548,6 +606,10 @@ function assets(id, fitIndex) {
   for (const [k, s] of [['R', 1], ['L', -1]]) {
     const arm = [[0, 0.046, 0.05], [0.1, 0.044, 0.049], [0.2, 0.039, 0.043], [0.28, 0.036, 0.037], [0.34, 0.036, 0.039], [0.44, 0.029, 0.031], [0.52, 0.022, 0.027], [0.55, 0.02, 0.026]];
     add(loft(armRing(k, s, arm, 0.04, 0.55), 36, 24, [1, -1]), H.arms[k]);
+    if (fit.wristband && k === 'L') {
+      const band = [[0.48,0.032,0.035],[0.499,0.031,0.034]];
+      add(loft(armRing(k,s,band,0.48,0.499),4,32), std({color:0x16161a,roughness:0.55}));
+    }
     if (fit.cuffs) {
       const ivory = std({color:0xefe2ca, roughness:0.38});
       for (const d of [0.485,0.498]) {
@@ -601,7 +663,9 @@ function assets(id, fitIndex) {
     }
   }
   if (fit.chain === 'tags') chain.push([necklaceGeometry(0.145, 0.0025), metal]);
-  return bodies[key] = { ...H, body, chain, leather, metal, gold, plate, hair: hair(fit.hair), look, fit };
+  if (fit.chain === 'collar') chain.push([necklaceGeometry(0.062,0.0016), metal]);
+  const knit = fit.hat && fit.hair !== 'beanie' ? TX.knitTexture(fit.hat,fit.emblem) : null;
+  return bodies[key] = { ...H, knit, body, chain, leather, metal, gold, plate, hair: hair(fit.hair), look, fit };
 }
 
 export class Avatar {
@@ -619,16 +683,25 @@ export class Avatar {
     }
     const skinMat = new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }); // eye openings are cut by alpha
     const long = fit.hair === 'long', capMat = std({ color: long ? 0xa89f8c : 0x15100d, roughness: 0.9 });
-    const hairMat = long ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
+    const hairMat = a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
       : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); // no shine: it turned dark curls grey
     const eyeMat = std({ map: a.iris, roughness: 0.12 });
     // Slightly larger than life, scaled about the eyes so the view still lines up.
     const skullGroup = new THREE.Group(), k = 1.12; skullGroup.scale.setScalar(k); skullGroup.position.set(0, 0.1 * (1 - k), -0.088 * (1 - k)); this.bones.head.add(skullGroup);
     this.headMats = [skinMat, capMat, hairMat, eyeMat];
     const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
-    put(a.head, skinMat); if (long) put(a.cap, capMat); put(a.hair.geo, hairMat).castShadow = long; // no received shadows: hair this close to skin only makes streaks
+    put(a.head, skinMat); if (long || fit.hair === 'shag') put(a.cap, capMat); put(a.hair.geo, hairMat).castShadow = !!a.hair.map; // no received shadows: hair this close to skin only makes streaks
     for (const s of [1, -1]) { const m = put(a.eye, eyeMat, s * EYE.x, EYE.y + HEAD_MID, EYE.z); m.rotation.y = Math.PI; m.castShadow = false; }
-    if (a.hair.shell) put(a.hair.shell, fit.hair === 'beanie' ? std({ color: fit.hat, roughness: 1, side: THREE.DoubleSide }) : std({ color: 0x0d0a08, roughness: 1, side: THREE.DoubleSide }));
+    if (a.hair.shell) {
+      const mat = std({ color: fit.hat ?? 0x0d0a08, roughness: 1, side: THREE.DoubleSide });
+      if (a.knit) { mat.map = a.knit; mat.color.set(0xffffff); }
+      const shell = put(a.hair.shell, mat);
+      if (a.knit) {
+        shell.scale.set(1.065,1.065,1.065);
+        shell.position.y = fit.lowHat ? -0.02 : -0.012;
+        if (fit.lowHat) shell.rotation.z = -0.025;
+      }
+    }
     if (look.ears) { const ear = std({ color: look.skin, roughness: 0.6, side: THREE.DoubleSide }), stud = a.metal.clone();
       for (const s of [1, -1]) { const e = put(earGeometry(s), ear, s * 0.0655, HEAD_MID - 0.018, 0.006); e.rotation.x = -0.12; put(new THREE.SphereGeometry(0.0024, 12, 8), stud, s * 0.0745, HEAD_MID - 0.043, 0.005); } }
     if (look.shades) {
