@@ -129,7 +129,11 @@ function patch(m) {
         if (vDepotM < .5) sh = receiveShadow ? ${SHADOW || '1.'} : 1.;
         #endif
         float peak = max(E.r, max(E.g, E.b)); E *= peak > 1.1 ? (1.1 + (peak - 1.1) / (1. + (peak - 1.1) / 1.1)) / peak : 1.; // bright spots keep some colour in skin and pale cloth
-        float up = dn.y * .5 + .5, under = mix(.6, 1., sh), edge = pow(1. - clamp(dot(geometryNormal, geometryViewDir), 0., 1.), 3.); irradiance += E * edge * .55 * (1. - uStage); irradiance += E * mix(mix(.32, .84, up * up) * mix(1., .7, len) * under, .24, uStage);
+        float up = dn.y * .5 + .5, under = mix(.6, 1., sh), edge = pow(1. - clamp(abs(dot(normalize(vNormal), geometryViewDir)), 0., 1.), 3.); irradiance += E * edge * .5 * (1. - uStage);
+        #ifndef STANDARD
+        reflectedLight.directDiffuse += E * (.0035 + edge * .02) * (dn.y * .5 + .6); // a little fuzz, so far-off black cloth keeps its shape
+        #endif
+        irradiance += E * mix(mix(.32, .84, up * up) * mix(1., .7, len) * under, .24, uStage);
         vec3 l = D / max(len, .001); if (vDepotM > .5) l.z = -l.z; directLight.direction = normalize((viewMatrix * vec4(l, 0.)).xyz); directLight.color = E * len * mix(2.7 * mix(.12, 1., sh), 1.9 * mix(.25, 1., sh), uStage); directLight.visible = true;
         RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
         for (int i = 0; i < 2; i++) { vec3 d = uFlashP[i] - dp; float r = dot(d, d) + .02; if (vDepotM > .5) d.z = -d.z; directLight.direction = normalize((viewMatrix * vec4(d, 0.)).xyz); directLight.color = min(uFlashC[i] / (r + 1.1), vec3(1.5 + 4. * uStage)) * smoothstep(110., 10., r); RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }

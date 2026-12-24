@@ -283,7 +283,7 @@ function vrScreens() {
 // ---- Every frame ---------------------------------------------------------------------------------------------------------------
 const timer = new THREE.Timer();
 // Slow machines get a softer picture and simpler far-off people instead of a low frame rate.
-const LEVELS = [{ px: 1, near: 13, count: 4 }, { px: 0.8, near: 8, count: 2 }, { px: 0.65, near: 5, count: 1 }, { px: 0.5, near: 3, count: 1, plain: true }], pace = { level: clamp(saved.level ?? 0, 0, 3), t: 0, n: 0, wait: 3 }, sharp = renderer.getPixelRatio();
+const LEVELS = [{ px: 1, near: 6, count: 2 }, { px: 0.85, near: 4.5, count: 1 }, { px: 0.7, near: 3, count: 1 }, { px: 0.5, near: 2.2, count: 1, plain: true }], pace = { level: clamp(saved.level ?? 0, 0, 3), t: 0, n: 0, wait: 3 }, sharp = renderer.getPixelRatio();
 function applyLevel() { const l = LEVELS[pace.level]; if (!renderer.xr.isPresenting) { renderer.setPixelRatio(sharp * l.px); } renderer.shadowMap.enabled = !l.plain; set.level = pace.level; keep(); }
 function watchPace(dt) {
   if (document.hidden || dt > 0.4) { pace.t = pace.n = 0; pace.wait = 2; return; } if ((pace.wait -= dt) > 0) return; pace.t += dt; pace.n++; if (pace.t < 2.5) return;
@@ -295,7 +295,7 @@ function frame(time) {
   net.step(dt, paused); const live = paused ? 0 : dt; cooldown -= live; kick = Math.max(0, kick - live * 9); heat = Math.max(0, heat - live * 1.7); shake = Math.max(0, shake - dt * 3); copied -= dt; if ((noticeT -= dt) < 0) notice = '';
   if (reloading > 0 && (reloading -= live) <= 0) { reloading = 0; ammo = gun().mag; } if (marker && (marker.t += dt) > 0.6) marker = null; if (banner) banner.t += dt; feed = feed.filter((f) => (f.t += dt) < 6); hurts = hurts.filter((h) => (h.t += dt) < 0.9); if (dead) dead.t += live;
   laser.visible = false; if (vr) updateVR(dt); else updateFlat(live || (mode === 'menu' ? dt : 0)); click = false;
-  people.budget = vr || phone ? { near: pace.level ? 3 : 4.5, count: 1 } : LEVELS[pace.level]; people.update(live, net.now - net.delay, camera.getWorldPosition(V())); vfx.update(live); since += dt; standIn(dt);
+  people.budget = vr || phone ? { near: pace.level ? 2 : 3, count: 1 } : LEVELS[pace.level]; people.update(live, net.now - net.delay, camera.getWorldPosition(V())); vfx.update(live); since += dt; standIn(dt);
   let view = camera; const eye = camera.getWorldPosition(V());
   if (!vr) {
     if (staged()) { view = viewCam; menuCamera(); }
