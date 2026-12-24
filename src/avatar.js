@@ -359,11 +359,15 @@ function beanieGeometry() { // ribbed knit with a turned-up cuff
   for (let i = 0; i < rows; i++) for (let j = 0; j < A; j++) { const a = i * (A + 1) + j, b = a + A + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-// A ring through the middle of the nose: a horseshoe that hangs below the nostrils, open at the bottom, with a bead on each end.
+// A ring through the middle of the nose: an arm comes down out of each nostril and curves in, with a gap between the two tapered ends.
 function septumRing(at) {
-  const R = 0.0053, gap = 0.34, c = V(at.x, at.y - 0.0036, at.z + 0.0002), lean = 0.2, place = (g) => { g.rotateX(lean); return g.translate(c.x, c.y, c.z); };
-  const arc = new THREE.TorusGeometry(R, 0.0009, 10, 40, Math.PI * 2 - gap * 2); arc.rotateZ(-Math.PI / 2 + gap); arc.scale(0.96, 1.06, 1);
-  return [place(arc), ...[-1, 1].map((s) => place(new THREE.SphereGeometry(0.0012, 14, 10).translate(Math.sin(gap) * R * s * 0.96, -Math.cos(gap) * R * 1.06, 0)))];
+  const W = 0.0082, H = 0.0086, gap = 0.4, N = 56, M = 12, pos = [], nor = [], idx = [], c = V(at.x, at.y + 0.0012, at.z - 0.0012), lean = 0.16;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, a = lerp(gap, Math.PI * 2 - gap, t), thick = 0.00135 * (0.45 + 0.55 * smoothstep(Math.min(t, 1 - t), 0, 0.09)) * (i === 0 || i === N ? 0.05 : 1), dir = V(Math.sin(a) / W, -Math.cos(a) / H, 0).normalize(); // 0 is straight down
+    for (let k = 0; k <= M; k++) { const b = (k / M) * Math.PI * 2, n = dir.clone().multiplyScalar(Math.cos(b)).add(V(0, 0, Math.sin(b))), p = V(Math.sin(a) * W, -Math.cos(a) * H, 0).addScaledVector(n, thick); const y = p.y; p.y = y * Math.cos(lean); p.z += -y * Math.sin(lean); pos.push(p.x + c.x, p.y + c.y, p.z + c.z); nor.push(n.x, n.y, n.z); }
+  }
+  for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) { const a = i * (M + 1) + k, b = a + M + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
 }
 function earGeometry(s) { // shell-shaped, with a rolled rim and a hollow
   const pos = [], idx = [], A = 40, R = 14;
@@ -430,7 +434,7 @@ export class Avatar {
     this.bones.chest.scale.x = look.narrow ?? 1; // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
     const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: 0.5 }); // eye openings are cut by alpha
     const long = fit.hair === 'long', capMat = std({ color: long ? 0xa89f8c : 0x15100d, roughness: 0.9 });
-    const hairMat = a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
+    const hairMat = a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
       : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); // no shine: it turned dark curls grey
     const eyeMat = std({ map: a.iris, roughness: 0.12 });
     // Slightly larger than life, scaled about the eyes so the view still lines up.
@@ -438,7 +442,7 @@ export class Avatar {
     this.headMats = [skinMat, capMat, hairMat, eyeMat];
     const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
     put(a.head, skinMat); if (a.hair.cut) {
-      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial());
+      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial());
       put(new THREE.SphereGeometry(0.03, 20, 6, 0, Math.PI * 2, 0, 0.75).scale(1, 0.55, 1.2).translate(0, HEAD_MID + 0.0945, 0), capMat); // closes the crown
       if (a.hair.cut.band) put(headband(), std({ map: TX.towelTexture(a.hair.cut.band), roughness: 1 }));
     }
@@ -469,7 +473,7 @@ export class Avatar {
     }
     const surface = (x,y) => surfacePoint(a.head,x,y);
     if (look.piercings) accessories(put, fit, surface);
-    if (look.septum) for (const g of septumRing(surface(0.0001, look.septum.y ?? -0.0452))) put(g, std({ color: look.septum.color, metalness: 0.9, roughness: 0.32 }));
+    if (look.septum) put(septumRing(surface(0.0001, -0.0466)), std({ color: fit.septum ?? look.septum.color, metalness: fit.septum ? 0.95 : 0.1, roughness: 0.3 }));
     if (look.browStud) put(new THREE.SphereGeometry(0.0012, 12, 8), a.metal.clone(), ...surface(...look.browStud).toArray());
     if (look.lipStud || fit.lipStud) put(new THREE.SphereGeometry(fit.lipStud ? 0.0017 : 0.0011, 12, 8), a.metal.clone(), ...surface(-0.0137,-0.0736).toArray());
     for (const [geo, mat] of a.chain) { const m = new THREE.Mesh(geo, mat); m.position.copy(J.chest).negate(); this.bones.chest.add(m); }
