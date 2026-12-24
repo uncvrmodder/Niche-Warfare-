@@ -18,7 +18,7 @@ export function acquire(who, fit, mirror = false) { // the mirror's copies are d
 }
 export function release(a) { a.holder.removeFromParent(); if (a.loose) { a.loose.removeFromParent(); a.loose = null; } if (!spare.has(a.key)) spare.set(a.key, []); spare.get(a.key).push(a); }
 // Characters stand on y = 0 in their own space; the holder lifts them to whatever floor they are on.
-export function poseOn(a, f, dt, eye, hands, scale, kick = 0, pull = 0) { a.holder.position.y = f; const low = (h) => h && { p: h.p.clone().setY(h.p.y - f), q: h.q }; a.pose(dt, low(eye), { R: low(hands.R), L: low(hands.L) }, scale, kick, pull); }
+export function poseOn(a, f, dt, eye, hands, scale, kick = 0, pull = 0) { a.holder.position.y = f; const low = (h) => h && { p: h.p.clone().setY(h.p.y - f), q: h.q, squeeze: h.squeeze }; a.pose(dt, low(eye), { R: low(hands.R), L: low(hands.L) }, scale, kick, pull); }
 // Darkens the ground right under everyone's feet and under the fallen, which the lamp shadow alone leaves too light.
 export function ground(standing, fallen, from) {
   const spots = []; for (const a of standing) if (a?.holder.visible && a.holder.parent) for (const n of ['footR', 'footL']) { const m = a.bones[n].matrixWorld; spots.push([V().setFromMatrixPosition(m).add(V(-m.elements[8], 0, -m.elements[10]).multiplyScalar(0.075)).add(V(0, -0.07, 0)), 0.19]); }
