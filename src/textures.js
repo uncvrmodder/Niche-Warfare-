@@ -358,10 +358,30 @@ export function hairTexture() {
   const t = texture(c, { repeat: false }); t.flipY = false; return t;
 }
 
+const curve = (g, p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length - 2; i += 2) g.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2); g.lineTo(p[p.length - 2], p[p.length - 1]); g.stroke(); };
+const ARM_VEINS = [{ w: 7, p: [330, 420, 352, 520, 338, 620, 372, 720, 360, 830, 384, 940] }, { w: 6, p: [430, 440, 418, 560, 446, 660, 420, 760, 400, 840, 384, 900] }, { w: 5, p: [338, 620, 300, 690, 312, 780, 286, 880] }, { w: 5, p: [120, 560, 150, 660, 128, 760, 160, 860, 150, 940] }, { w: 6, p: [360, 120, 344, 230, 356, 340, 330, 420] }];
+let armBump = null;
+export function armBumps() { // veins, tendons at the wrist and the soft lines of the muscles
+  if (armBump) return armBump; const W = 256, H = 512, [, g] = canvas(W, H); g.fillStyle = '#808080'; g.fillRect(0, 0, W, H); g.scale(0.5, 0.5); g.lineCap = 'round';
+  g.filter = 'blur(3px)'; for (const v of ARM_VEINS) { g.strokeStyle = 'rgba(255,255,255,.34)'; g.lineWidth = v.w; curve(g, v.p); }
+  g.filter = 'blur(5px)'; g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 9; for (const x of [352, 384]) curve(g, [x - 14, 800, x, 860, x, 930, x, 970]);
+  g.filter = 'blur(12px)'; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 16; for (const p of [[250, 470, 236, 600, 250, 740, 262, 860], [90, 470, 70, 600, 86, 740], [470, 460, 486, 600, 470, 760]]) curve(g, p); g.filter = 'none';
+  const d = g.getImageData(0, 0, W, H).data, o = new Uint8Array(W * H * 4), at = (x, y) => d[(Math.min(H - 1, Math.max(0, y)) * W + ((x + W) % W)) * 4];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = 0.03 * Math.min(1, Math.max(0, (505 - y) / 60)), nx = -(at(x + 1, y) - at(x - 1, y)) * k, ny = (at(x, y + 1) - at(x, y - 1)) * k, l = Math.hypot(nx, ny, 1), i = (y * W + x) * 4; o[i] = (nx / l * 0.5 + 0.5) * 255; o[i + 1] = (ny / l * 0.5 + 0.5) * 255; o[i + 2] = (0.5 / l + 0.5) * 255; o[i + 3] = 255; }
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const q = c.getContext('2d'), im = q.createImageData(W, H); im.data.set(o); q.putImageData(im, 0, 0); armBump = texture(c); armBump.colorSpace = THREE.NoColorSpace; return armBump;
+}
 export function armTexture(side, look) { // u runs around the arm, v from shoulder to wrist
   const [c, g] = canvas(512, 1024), r = rng(21);
   g.fillStyle = look.paint.neck; g.fillRect(0, 0, 512, 1024);
   smudge(g, 512, 1024, 60, 90, 'rgba(150,90,75,.13)', 'rgba(255,235,220,.12)', 14);
+  // The outside of the arm sees more sun, the elbow is rougher and redder, and veins show through on the inside.
+  const sun = g.createLinearGradient(0, 0, 512, 0); for (const [at, k] of [[0, 0.1], [0.25, 0.16], [0.5, 0.02], [0.75, -0.07], [1, 0.1]]) sun.addColorStop(at, k > 0 ? `rgba(120,62,40,${k})` : `rgba(255,238,226,${-k})`); g.fillStyle = sun; g.fillRect(0, 0, 512, 960);
+  smudge(g, 512, 1024, 150, 26, 'rgba(150,70,56,.07)', 'rgba(255,226,206,.07)', 7);
+  g.save(); g.filter = 'blur(14px)'; g.fillStyle = 'rgba(170,70,52,.2)'; g.beginPath(); g.ellipse(200, 500, 58, 46, 0, 0, 7); g.fill(); g.restore();
+  g.save(); g.filter = 'blur(2.2px)'; g.lineCap = 'round'; for (const v of ARM_VEINS) { g.strokeStyle = 'rgba(92,110,126,.1)'; g.lineWidth = v.w * 1.5; curve(g, v.p); } g.restore();
+  g.lineCap = 'round'; for (let i = 0; i < 900; i++) { const x = (90 + r() * 260 + 512) % 512, y = 520 + r() * 400, l = 5 + r() * 9, a = 0.9 + r() * 0.6; g.strokeStyle = `rgba(60,38,28,${0.05 + r() * 0.1})`; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.6, y + Math.sin(a) * l * 0.4, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } // fine hair
+  for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(86,44,32,${0.2 + r() * 0.35})`; g.beginPath(); g.arc(r() * 512, 120 + r() * 780, 1 + r() * 1.6, 0, 7); g.fill(); }
+  const wrist = g.createLinearGradient(0, 850, 0, 1000); const tone = new THREE.Color(look.skin).getStyle(), clear = tone.replace('rgb(', 'rgba(').replace(')', ',0)'); wrist.addColorStop(0, clear); wrist.addColorStop(1, tone); g.save(); g.fillStyle = wrist; g.fillRect(0, 850, 512, 174); g.restore(); // meets the hand in one plain tone
   g.strokeStyle = 'rgba(38,48,54,.8)'; g.lineCap = 'round';
   if (!look.tattoos) { /* bare */ } else if (side === 'R') {
     // A tree beside the elbow: dense crown above, roots trailing down the forearm.

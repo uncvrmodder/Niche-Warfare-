@@ -51,6 +51,7 @@ What you see and hear
 - `src/avatar.js`, `src/looks.js` and `src/textures.js` build the characters and wardrobe. `src/body.js` unpacks the body and garment meshes in `src/assets/`, `src/outfit.js` dresses a character in them, `src/fabric.js` holds the cloth and skin materials, and `src/shapes.js` the shared sweeps.
 - `src/hair.js` grows the hair.
 - `src/guns.js` lists every weapon's numbers and `src/gun.js` builds the guns.
+- `src/hands.js` poses the hands. Every gun has its own grip, trigger finger and support hand, fitted to the gun's shape and packed in `src/assets/hands.js`.
 
 After changing the map in `src/arena.js`, bake again:
 

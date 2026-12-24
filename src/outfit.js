@@ -1,4 +1,5 @@
 // Dresses a character: picks the garment meshes, paints them, and lays belts, chains and extras on top of the cloth.
+import { handFor, handShape } from './hands.js';
 import * as THREE from 'three';
 import * as TX from './textures.js';
 import { cloth, skin } from './fabric.js';
@@ -102,7 +103,7 @@ const throat = (cut) => once('throat' + cut, () => {
 });
 const windpipe = () => once('windpipe', () => loft(vertical([[1.48, 0.05, 0.043, 0.004], [1.52, 0.0555, 0.0525, 0.0025], [1.55, 0.0555, 0.0535, 0.003], [1.62, 0.054, 0.052, 0.004]], 1.48, 1.62, (y) => { const q = smoothstep(y, 1.5, 1.575); return ['neck', 1 - q, 'head', q]; }), 12, 32, [1, 1], [false, false]));
 const bare = (k) => once('bare' + k, () => {
-  const g = mesh('base', 'arm' + k), h = mesh('base', 'hand' + k), p = g.attributes.position, q = h.attributes.position;
+  const g = mesh('base', 'arm' + k), h = handShape(k, 'rest'), p = g.attributes.position, q = h.attributes.position;
   for (let i = 0; i < p.count; i++) for (let j = 0; j < q.count; j++) if (Math.abs(p.getX(i) - q.getX(j)) + Math.abs(p.getY(i) - q.getY(j)) + Math.abs(p.getZ(i) - q.getZ(j)) < 0.0006) { for (const n of ['skinIndex', 'skinWeight', 'normal']) { const a = g.attributes[n], b = h.attributes[n]; for (let m = 0; m < a.itemSize; m++) a.setComponent(i, m, b.getComponent(j, m)); } break; }
   const I = g.index.array, t = g.attributes.uv, keep = []; for (let i = 0; i < I.length; i += 3) if (Math.max(t.getY(I[i]), t.getY(I[i + 1]), t.getY(I[i + 2])) < 0.8) keep.push(I[i], I[i + 1], I[i + 2]); // the sleeve hides the rest
   const f = J['fore' + k], o = J['arm' + k], ax = f.clone().sub(o).normalize(), v = V(), side = V(0, 0, 1).cross(ax).normalize(), out = ax.clone().cross(side), B = 16, end = new Float32Array(B).fill(-1), where = (p) => { const d = p.clone().sub(o), s = d.dot(ax); return [s, (Math.atan2(d.dot(out), d.dot(side)) / (Math.PI * 2) + 1.5) * B]; };
@@ -128,7 +129,7 @@ export function dress(look, fit, H) {
   const sleeveMap = TX.clothTexture(t.art === 'jersey' ? { color: t.under } : t, cut), plain = TX.clothTexture({ color: t.trim ?? (t.art === 'jersey' ? t.under : t.color) }, cut);
   for (const k of ['R', 'L']) {
     add(mesh(cut, 'arm' + k), cloth({ map: sleeveMap, normalMap: image(`${cut}_arm${k}_n.jpg`), roughness }, { kind, repeat: [16, 28], depth, fuzz, rib: ribCuff }));
-    add(long ? wrist(k) : bare(k), H.arms[k]); add(mesh('base', 'hand' + k), H.hand);
+    add(long ? wrist(k) : bare(k), H.arms[k]); add(handFor(k, look.gun), H.hand);
   }
   if (!fit.hood) add(mesh('base', 'collar_' + cut), cloth({ map: plain, normalMap: image(cut + '_body_n.jpg'), normalScale: new THREE.Vector2(0, 0), roughness }, { kind, repeat: [26, 2], depth: depth * 0.6, fuzz, rib: cut === 'jacket' ? null : [0, 1, cut === 'tee' ? 150 : 110, 0.5] }));
   add(throat(cut), H.neck); add(windpipe(), H.neck);
@@ -219,5 +220,5 @@ export function dress(look, fit, H) {
 // Skin for the parts below the head.
 export function skinSet(look) {
   const c = new THREE.Color(look.skin); c.r /= 0.55; c.g /= 0.55; c.b /= 0.55; const arm = { pores: [16, 30] };
-  return { skin: std({ color: look.skin, roughness: 0.6 }), hand: skin({ color: c, map: image('hand.jpg', true) }, { pores: [9, 9] }), neck: skin({ map: TX.neckTexture(look) }, { pores: [24, 9] }), arms: { R: skin({ map: TX.armTexture('R', look) }, arm), L: skin({ map: TX.armTexture('L', look) }, arm) } };
+  return { skin: std({ color: look.skin, roughness: 0.6 }), hand: skin({ color: c, map: image('hand.jpg', true), normalMap: image('hand_n.jpg'), vertexColors: true }, { pores: [9, 9] }), neck: skin({ map: TX.neckTexture(look) }, { pores: [24, 9] }), arms: { R: skin({ map: TX.armTexture('R', look), normalMap: TX.armBumps() }, arm), L: skin({ map: TX.armTexture('L', look), normalMap: TX.armBumps() }, arm) } };
 }
