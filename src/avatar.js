@@ -92,6 +92,11 @@ function face(px, py) { // sculpted relief, in metres, pushed forward from the s
   f -= bump(px, py, 0, -0.0782, 0.016, 0.004) * 0.0028;
   f += bump(px, py, 0, -0.0905, 0.0165, 0.0095) * 0.0034;
   f -= bump(ax, py, 0.03, -0.076, 0.01, 0.01) * 0.001 * (1 - soft);
+  if (F.build) { // a face's own bones, each by how much it stands out or sinks in, in millimetres
+    const b = { bone: 0, hollow: 0, ridge: 0, brow: 0, hood: 0, corner: 0, ...F.build };
+    f += (bump(ax, py, 0.045, -0.021, 0.017, 0.0105) * b.bone - bump(ax, py, 0.043, -0.053, 0.013, 0.019) * b.hollow + bump(nx, 0, 0, 0, 0.0056, 1) * b.ridge * S(-py, -0.012, 0.004) * (1 - S(-py, 0.022, 0.034))) * 0.001;
+    f += (bump(ax, py, 0.029, 0.0195, 0.02, 0.0062) * b.brow + bump(ax, py, 0.036, 0.0125, 0.017, 0.0042) * b.hood + bump(ax, py, 0.052, -0.072, 0.012, 0.012) * b.corner) * 0.001;
+  }
   return f;
 }
 
@@ -462,7 +467,7 @@ export class Avatar {
       }
     }
     if (look.ears) { const ear = std({ color: new THREE.Color(look.skin).multiply(new THREE.Color(0.72, 0.695, 0.677)), vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }), stud = a.metal.clone();
-      for (const s of [1, -1]) { const e = put(earGeometry(s), ear, s * 0.0655, HEAD_MID - 0.018, 0.006); e.rotation.x = -0.12; put(new THREE.SphereGeometry(0.0024, 12, 8), stud, s * 0.0745, HEAD_MID - 0.043, 0.005); } }
+      for (const s of [1, -1]) { const e = put(earGeometry(s), ear, s * 0.0655, HEAD_MID - 0.018, 0.006); e.rotation.x = -0.12; e.scale.setScalar(look.earSize ?? 1); put(new THREE.SphereGeometry(0.0024, 12, 8), stud, s * 0.0745, HEAD_MID - 0.043, 0.005); } }
     if (look.shades) {
       const frame = a.metal.clone(), lens = std({ color: 0x321725, metalness: 0.46, roughness: 0.14 });
       put(new THREE.BoxGeometry(0.025,0.003,0.004),frame,0,0.105,-0.104);
@@ -475,6 +480,15 @@ export class Avatar {
       }
     }
     const surface = (x,y) => surfacePoint(a.head,x,y);
+    if (fit.shades) { // dark wrap glasses
+      const [glass, frame] = [std({ color: fit.shades.lens ?? 0x08080a, roughness: 0.08, metalness: 0.35 }), std({ color: fit.shades.frame ?? 0x0b0b0d, roughness: 0.3 })], y0 = HEAD_MID + EYE.y + 0.002, bend = (x) => -0.1035 + 0.034 * (Math.abs(x) / 0.072) ** 2.4;
+      for (const s of [-1, 1]) {
+        const pos = [], idx = [], rim = [], A = 22, B = 8, half = (u) => 0.0168 * (1 - 0.28 * u) * (1 - Math.abs(2 * u - 1) ** 5) ** 0.42; for (let i = 0; i <= A; i++) { const u = i / A, x = lerp(0.0075, 0.071, u), h = half(u), lift = 0.0045 * u; for (let j = 0; j <= B; j++) { const v = (j / B) * 2 - 1, q = Math.sqrt(1 - v * v); pos.push(s * x, y0 + lift + v * h, bend(x) - 0.0035 * q); if (i < A && j < B) { const a = i * (B + 1) + j, b = a + B + 1; idx.push(...(s < 0 ? [a, a + 1, b, a + 1, b + 1, b] : [a, b, a + 1, a + 1, b, b + 1])); } } }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); glass.side = THREE.DoubleSide; put(g, glass); for (const d of [1, -1]) for (let i = 0; i <= A; i++) { const u = d > 0 ? i / A : 1 - i / A, x = lerp(0.0075, 0.071, u); rim.push(V(s * x, y0 + 0.0045 * u + d * half(u), bend(x) - 0.0005)); }
+        put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim, true), 80, 0.0017, 6, true), frame); put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * 0.071, y0 + 0.006, -0.07), V(s * 0.0775, y0 + 0.006, -0.05), V(s * 0.0795, y0 + 0.004, -0.01), V(s * 0.077, y0 - 0.012, 0.022)]), 20, 0.0026, 6), frame);
+      }
+      put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-0.009, y0 + 0.004, -0.1035), V(0, y0 + 0.007, -0.108), V(0.009, y0 + 0.004, -0.1035)]), 10, 0.002, 6), frame);
+    }
     if (look.piercings) accessories(put, fit, surface);
     if (look.septum) put(septumRing(surface(0.0001, -0.0466)), std({ color: fit.septum ?? look.septum.color, metalness: fit.septum ? 0.95 : 0.1, roughness: 0.3 }));
     if (look.browStud) put(new THREE.SphereGeometry(0.0012, 12, 8), a.metal.clone(), ...surface(...look.browStud).toArray());
