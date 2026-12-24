@@ -3,7 +3,8 @@ import { LOOKS } from './looks.js';
 import { GUNS } from './guns.js';
 
 const RANGE = { pistol: 32, heavy: 36, revolver: 42, smg: 25, shotgun: 10, rifle: 50 }; // metres before damage starts to fade
-export const TABLE = Object.fromEntries(Object.entries(GUNS).map(([id, g]) => [id, { ...g, id, gap: g.rate, support: g.support ?? null, range: RANGE[g.sound] ?? 30, kick: g.recoil.pitch / 0.16 }]));
+const SIGHT = { goldie: 0.0865, pump: 0.0845, stitch: 0.0865, wheel: 0.1055, nightshift: 0.128, hopper: 0.1255, twobit: 0.077, redwood: 0.101, deadweight: 0.0995, drumline: 0.132 }; // height of the line of sight: over the post, or over the top of the dot sight
+export const TABLE = Object.fromEntries(Object.entries(GUNS).map(([id, g]) => [id, { ...g, id, sight: SIGHT[id] ?? g.muzzle[1] + 0.026, gap: g.rate, support: g.support ?? null, range: RANGE[g.sound] ?? 30, kick: g.recoil.pitch / 0.16 }]));
 export const gunFor = (who) => TABLE[LOOKS[who]?.gun] ?? TABLE.goldie;
 export const ZONES = { head: 1.7, body: 1, legs: 0.75 };
 
