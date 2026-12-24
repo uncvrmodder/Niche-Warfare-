@@ -20,7 +20,7 @@ VR needs `https://` (or `localhost`), so put the folder on any static host to pl
 ## Code
 
 - `src/avatar.js` – the character model and how it follows the head and hands
-- `src/gun.js` – the pistol
-- `src/textures.js` – fabric, face and tattoo textures, painted in code
+- `src/gun.js` – the pistol and laser sight mount
+- `src/textures.js` – clothing, face, hair and arena textures, painted in code
 - `src/main.js` – arena, movement, shooting, VR and desktop input
 - `vendor/` – Three.js r188 (MIT)

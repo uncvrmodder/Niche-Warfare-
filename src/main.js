@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/environments/RoomEnvironment.js';
 import { Avatar, EYE_HEIGHT } from './avatar.js';
-import { MUZZLE } from './gun.js';
-import { concreteTexture } from './textures.js';
+import { LASER, MUZZLE } from './gun.js';
+import { brickTexture, crateTexture, floorTexture } from './textures.js';
 
 const SPEED = 3, SNAP = Math.PI / 4, DEADZONE = 0.15, FIRE_GAP = 0.13;
 const HALF = 10, WALL_H = 4, MIRROR = { w: 2.6, h: 2.5, z: -HALF };
@@ -17,14 +17,17 @@ document.body.prepend(renderer.domElement);
 
 // ---- Arena -------------------------------------------------------------------------------------
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x15171b);
+scene.background = new THREE.Color(0x07090a);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.55;
-const sun = new THREE.DirectionalLight(0xfff1dd, 2.2);
-sun.position.set(5, 9, 6); sun.castShadow = true;
+scene.environmentIntensity = 0.22;
+scene.fog = new THREE.Fog(0x07090a, 9, 34);
+// One hard work light from high beside the mirror, plus a dim cool fill from behind.
+const sun = new THREE.DirectionalLight(0xffeed2, 2.1);
+sun.position.set(5.5, 9, -7.5); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.015;
 Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, far: 30 });
+const rim = new THREE.DirectionalLight(0x7f9fc4, 0.9); rim.position.set(-6, 5, 7); scene.add(rim);
 scene.add(sun);
 
 const solid = [], crates = []; // solid: what bullets hit
@@ -32,25 +35,36 @@ const block = (w, h, d, mat, x, y, z) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); solid.push(m); return m;
 };
-const floorTex = concreteTexture('#74777b', true); floorTex.repeat.set(20, 20);
+const floorTex = floorTexture(); floorTex.repeat.set(10, 10);
 // The floor carries on behind the mirror, where the reflection stands.
 const floor = block(HALF * 4, 0.2, HALF * 4, new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9 }), 0, -0.1, -HALF);
-const wallTex = concreteTexture('#8f8a94', false); wallTex.repeat.set(4, 1);
-const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.95 });
-block(0.3, WALL_H, HALF * 2, wallMat, HALF + 0.15, WALL_H / 2, 0);
-block(0.3, WALL_H, HALF * 2, wallMat, -HALF - 0.15, WALL_H / 2, 0);
-block(HALF * 2 + 0.6, WALL_H, 0.3, wallMat, 0, WALL_H / 2, HALF + 0.15);
+const wallTex = brickTexture();
+const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });
+// Scale each wall's brick to its real size: one tile is 4 m square.
+function wall(w, h, d, x, y, z) {
+  const m = block(w, h, d, wallMat, x, y, z), p = m.geometry.attributes.position, n = m.geometry.attributes.normal, t = m.geometry.attributes.uv;
+  for (let i = 0; i < p.count; i++) t.setXY(i, ((Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) + z : p.getX(i) + x)) / 4, (p.getY(i) + y) / 4);
+}
+wall(0.3, WALL_H, HALF * 2, HALF + 0.15, WALL_H / 2, 0);
+wall(0.3, WALL_H, HALF * 2, -HALF - 0.15, WALL_H / 2, 0);
+wall(HALF * 2 + 0.6, WALL_H, 0.3, 0, WALL_H / 2, HALF + 0.15);
 const sideW = HALF - MIRROR.w / 2;
-for (const s of [-1, 1]) block(sideW, WALL_H, 0.3, wallMat, s * (MIRROR.w / 2 + sideW / 2), WALL_H / 2, -HALF - 0.15);
-block(MIRROR.w, WALL_H - MIRROR.h, 0.3, wallMat, 0, (WALL_H + MIRROR.h) / 2, -HALF - 0.15);
+for (const s of [-1, 1]) wall(sideW, WALL_H, 0.3, s * (MIRROR.w / 2 + sideW / 2), WALL_H / 2, -HALF - 0.15);
+wall(MIRROR.w, WALL_H - MIRROR.h, 0.3, 0, (WALL_H + MIRROR.h) / 2, -HALF - 0.15);
 const glass = new THREE.Mesh(new THREE.PlaneGeometry(MIRROR.w, MIRROR.h), new THREE.MeshStandardMaterial({ color: 0x9fb4c0, transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0.5 }));
 glass.position.set(0, MIRROR.h / 2, -HALF); scene.add(glass); solid.push(glass);
 const trim = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.5 });
 for (const s of [-1, 1]) block(0.08, MIRROR.h, 0.1, trim, s * MIRROR.w / 2, MIRROR.h / 2, -HALF);
 block(MIRROR.w + 0.08, 0.08, 0.1, trim, 0, MIRROR.h, -HALF);
 
-const crateMat = new THREE.MeshStandardMaterial({ color: 0xb3a3c4, roughness: 0.85 });
-for (const [x, z, w, h] of [[-5, -3, 1.4, 1.1], [5.2, -1, 1.2, 1.7], [-3.5, 4.5, 2, 0.9], [3.6, 5.5, 1.3, 1.3], [6.8, 3, 1, 0.8]]) {
+// Fluorescent tubes: glowing shapes only, so they cost nothing to light.
+const tube = new THREE.MeshBasicMaterial({ color: 0xf4f6e6, fog: false });
+for (const [x, z, turn] of [[-5, 9.95, 0], [4, 9.95, 0], [-9.95, 0, 1], [9.95, 3, 1]]) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(turn ? 0.06 : 1.6, 0.06, turn ? 1.6 : 0.06), tube); m.position.set(x, 3.2, z); scene.add(m);
+}
+
+const crateMat = new THREE.MeshStandardMaterial({ map: crateTexture(), roughness: 0.9 });
+for (const [x, z, w, h] of [[-5, -3, 1.4, 1.1], [5.2, -1, 1.2, 1.7], [-3.5, 4.5, 1.6, 1.5], [3.6, 5.5, 1.3, 1.3], [6.8, 3, 1, 0.8]]) {
   const m = block(w, h, w, crateMat, x, h / 2, z); m.castShadow = true; crates.push({ x, z, r: w / 2 });
 }
 
@@ -120,6 +134,24 @@ const sparks = Array.from({ length: 30 }, () => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.014), new THREE.MeshBasicMaterial({ color: 0xffc266 }));
   m.visible = false; scene.add(m); return { m, v: V(), life: 0 };
 });
+// Laser sight: a beam and dot, repeated in the mirror.
+const beamGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 1, 6).rotateX(Math.PI / 2), dotGeo = new THREE.SphereGeometry(0.011, 10, 8);
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xff2a20, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+const dotMat = new THREE.MeshBasicMaterial({ color: 0xff4436, fog: false });
+const lasers = [scene, flip].map((parent) => {
+  const beam = new THREE.Mesh(beamGeo, beamMat), dot = new THREE.Mesh(dotGeo, dotMat); beam.frustumCulled = false; parent.add(beam, dot); return { beam, dot };
+});
+function updateLaser() {
+  me.group.updateMatrixWorld(true);
+  const gun = me.gun.group, from = gun.localToWorld(LASER.clone()), back = gun.localToWorld(V(0, LASER.y, 0)), dir = from.clone().sub(back).normalize();
+  raycaster.set(back, dir); raycaster.far = 60;
+  const hit = raycaster.intersectObjects(solid, false)[0], end = hit ? hit.point : from.clone().addScaledVector(dir, 60);
+  for (const { beam, dot } of lasers) {
+    beam.position.copy(from).lerp(end, 0.5); beam.quaternion.setFromUnitVectors(V(0, 0, 1), dir); beam.scale.set(1, 1, Math.max(0.01, from.distanceTo(end)));
+    dot.position.copy(end); dot.visible = !!hit;
+  }
+}
+
 let shots = 0, sparkAt = 0, audio, noise;
 const raycaster = new THREE.Raycaster();
 
@@ -225,8 +257,10 @@ function updateFlat(dt) {
   pose(dt, eye, { R: withRecoil(R), L: null }, kick);
 }
 
+
 function pose(dt, eye, hands, pull) {
   me.pose(dt, eye, hands, bodyScale, kick, pull); reflection.pose(dt, eye, hands, bodyScale, kick, pull);
+  updateLaser();
 }
 
 const clock = new THREE.Timer();
@@ -240,7 +274,7 @@ renderer.setAnimationLoop((time) => {
     view = viewCam;
     const p = camera.getWorldPosition(V());
     if (mode === 'menu') { // slow look around the character
-      const a = Math.sin(time / 2600) * 0.7; viewCam.position.set(p.x + Math.sin(a) * 2.7, 1.45, p.z - Math.cos(a) * 2.7);
+      const a = Math.sin(time / 2600) * 0.6; viewCam.position.set(p.x + Math.sin(a) * 2.6, 1.4, p.z - Math.cos(a) * 2.6);
       viewCam.lookAt(p.x, 0.98, p.z);
     } else { viewCam.position.copy(V(0.55, 0.15, 2.3).applyQuaternion(camera.quaternion).add(p)); viewCam.position.y = Math.max(0.2, viewCam.position.y); viewCam.quaternion.copy(camera.quaternion); }
   }
