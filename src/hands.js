@@ -37,9 +37,12 @@ export function handShape(k, first, morphs = []) {
   });
 }
 // How this gun is held. R: the wrist and palm seen from the grip. S: the same for the hand under a long gun, seen from the support point.
-export function hold(gun) {
+// Guns whose grip has the same shape share a fitted hand.
+const SAME = { headliner: 'nightshift', loudmouth: 'redwood', heartthrob: 'deadweight', nightowl: 'redwood', afterparty: 'nightshift' };
+export const fitted = (gun) => (HANDS.guns[gun] ? gun : SAME[gun]);
+export function hold(gun) { gun = fitted(gun);
   return lazy('h' + gun, () => { const { R, S } = HANDS.guns[gun]; return { R: { p: V(...R[0]), q: Q().set(...R[1]) }, S: S ? { p: V(-S[0][0], S[0][1], S[0][2]), q: Q().set(S[1][0], -S[1][1], -S[1][2], S[1][3]) } : null }; });
 }
 // The right hand closes on the grip, with a finger that finds the trigger and pulls it. The left rests, holds up a long gun or makes a fist.
 export const MORPHS = { R: ['trigger', 'pull', 'rest'], L: ['hold', 'fist'] };
-export const handFor = (k, gun) => (k === 'R' ? handShape('R', gun + 'R', [gun + 'T', gun + 'U', 'rest']) : handShape('L', 'rest', [HANDS.guns[gun].S ? gun + 'S' : 'rest', 'fist']));
+export const handFor = (k, id, gun = fitted(id)) => (k === 'R' ? handShape('R', gun + 'R', [gun + 'T', gun + 'U', 'rest']) : handShape('L', 'rest', [HANDS.guns[gun].S ? gun + 'S' : 'rest', 'fist']));

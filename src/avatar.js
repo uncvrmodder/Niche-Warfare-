@@ -11,6 +11,7 @@ import { haircut, hairMaterial, underlay, underMaterial, headband, shaved, ropeM
 import { V, X, Z, BACK, NAMES, frame, sample } from './shapes.js';
 import { LOOKS } from './looks.js';
 import { warp, reshape } from './form.js';
+import { eyewear, cap, crown } from './extras.js';
 
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 export const EYE_HEIGHT = 1.66;
@@ -401,8 +402,8 @@ function headAssets(id) {
   };
 }
 const hairCache = {};
-function hair(kind, hat) {
-  if (kind.cut) { const key = JSON.stringify(kind) + !!hat; return hairCache[key] ??= { cut: kind, geo: haircut(kind.cut, { ...kind, hat: !!hat }), shell: hat ? beanieGeometry() : null }; }
+function hair(kind, hat, cap) {
+  if (kind.cut) { const key = JSON.stringify(kind) + !!hat + !!cap; return hairCache[key] ??= { cut: kind, geo: haircut(kind.cut, { ...kind, hat: !!(hat || cap) }), shell: hat ? beanieGeometry() : null }; }
   if (hairCache[kind]) return hairCache[kind];
   if (['locs','crop','platinum'].includes(kind)) return hairCache[kind] = styledHair(kind);
   if (kind === 'twists') return hairCache[kind] = { geo: twists(), shell: afroShell() };
@@ -419,7 +420,7 @@ function assets(id, fitIndex) {
   const look = LOOKS[id], fit = look.fits[fitIndex], H = headAssets(id);
   const { body, chain } = dress(look, fit, H);
   const knit = fit.hat && fit.hair !== 'beanie' ? TX.knitTexture(fit.hat,fit.emblem) : null;
-  return bodies[key] = { ...H, knit, body, chain, metal: METAL.silver, hair: hair(fit.hair, fit.hat), look, fit };
+  return bodies[key] = { ...H, knit, body, chain, metal: METAL.silver, hair: hair(fit.hair, fit.hat, fit.cap), look, fit };
 }
 
 export class Avatar {
@@ -441,9 +442,9 @@ export class Avatar {
       this.group.add(m); m.bind(skeleton); if (geo.morphAttributes.position) { if (this.palms) this.palms.L = m; else this.palms = { R: m }; } // the right hand comes first
     }
     this.bones.chest.scale.x = look.narrow ?? 0.95; // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
-    const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: 0.5 }); // eye openings are cut by alpha
+    const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: look.paint.rough ?? 0.5 }); // eye openings are cut by alpha
     const long = fit.hair === 'long', capMat = std({ color: long ? 0xa89f8c : 0x15100d, roughness: 0.9 });
-    const hairMat = a.hair.cut?.cut === 'dreads' ? ropeMaterial() : a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp', skullet: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
+    const hairMat = ['dreads', 'locs'].includes(a.hair.cut?.cut) ? ropeMaterial() : a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp', skullet: 'wisp', crop: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
       : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); // no shine: it turned dark curls grey
     const eyeMat = std({ map: a.iris, roughness: 0.12 });
     // Slightly larger than life, scaled about the eyes so the view still lines up.
@@ -451,9 +452,9 @@ export class Avatar {
     this.headMats = [skinMat, capMat, hairMat, eyeMat];
     const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
     put(a.head, skinMat); if (a.hair.cut) {
-      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = ['skullet', 'dreads'].includes(a.hair.cut.cut) ? (a.shaved ??= shaved(a.head, a.hair.cut.root, a.hair.cut.cut === 'dreads')) : underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial(a.hair.cut.cut)).castShadow = !a.shaved;
+      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = ['skullet', 'dreads', 'locs', 'crop'].includes(a.hair.cut.cut) ? (a.shaved ??= shaved(a.head, a.hair.cut.root, ['dreads', 'locs'].includes(a.hair.cut.cut), a.hair.cut.cut === 'crop')) : underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial(a.hair.cut.cut)).castShadow = !a.shaved;
       if (!a.shaved) put(new THREE.SphereGeometry(0.03, 20, 6, 0, Math.PI * 2, 0, 0.75).scale(1, 0.55, 1.2).translate(0, HEAD_MID + 0.0945, 0), capMat); // closes the crown
-      if (a.hair.cut.scarf) put(headscarf(), std({ map: TX.scarfTexture(), roughness: 0.78, envMapIntensity: 0.6, side: THREE.DoubleSide }));
+      if (a.hair.cut.scarf === true) put(headscarf(), std({ map: TX.scarfTexture(), roughness: 0.78, envMapIntensity: 0.6, side: THREE.DoubleSide }));
       if (a.hair.cut.band) put(headband(), std({ map: TX.towelTexture(a.hair.cut.band), roughness: 1 }));
     }
      if (long || fit.hair === 'shag' || (a.hair.cut && !a.shaved)) put(a.cap, capMat); put(a.hair.geo, hairMat).castShadow = !!a.hair.map || !!a.hair.cut; // no received shadows: hair this close to skin only makes streaks
@@ -469,7 +470,9 @@ export class Avatar {
       }
     }
     if (look.ears) { const ear = std({ color: new THREE.Color(look.skin).multiply(new THREE.Color(0.72, 0.695, 0.677)), vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }), stud = a.metal.clone();
-      for (const s of [1, -1]) { const e = put(earGeometry(s), ear, s * 0.0655, HEAD_MID - 0.018, 0.006); e.rotation.x = -0.12; e.scale.setScalar(look.earSize ?? 1); put(new THREE.SphereGeometry(0.0024, 12, 8), stud, s * 0.0745, HEAD_MID - 0.043, 0.005); } }
+      for (const s of [1, -1]) { const e = put(earGeometry(s), ear, s * 0.0655, HEAD_MID - 0.018, 0.006); e.rotation.x = -0.12; e.scale.setScalar(look.earSize ?? 1); if (look.earIce) { // a cluster of stones as wide as the lobe
+          const ice = std({ color: 0xeef2f6, metalness: 0.9, roughness: 0.16, envMapIntensity: 1.6 }), at = [[0, 0, 0.0031], ...Array.from({ length: 7 }, (_, i) => [Math.cos(i * 0.898) * 0.0046, Math.sin(i * 0.898) * 0.0046, 0.0019])]; for (const [z, y, q] of at) put(new THREE.OctahedronGeometry(q, 1), ice, s * (0.0752 - 0.0012 * (q < 0.003)), HEAD_MID - 0.043 + y, 0.003 + z).rotation.set(0.4, 0.3, 0.2);
+        } else put(new THREE.SphereGeometry(0.0024, 12, 8), stud, s * 0.0745, HEAD_MID - 0.043, 0.005); } }
     if (look.shades) {
       const frame = a.metal.clone(), lens = std({ color: 0x321725, metalness: 0.46, roughness: 0.14 });
       put(new THREE.BoxGeometry(0.025,0.003,0.004),frame,0,0.105,-0.104);
@@ -491,6 +494,10 @@ export class Avatar {
       }
       put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-0.009, y0 + 0.004, -0.1035), V(0, y0 + 0.007, -0.108), V(0.009, y0 + 0.004, -0.1035)]), 10, 0.002, 6), frame);
     }
+    if (fit.eyewear) for (const [g, m] of eyewear(fit.eyewear)) { const e = put(g, m); if (m.transparent) e.castShadow = false; }
+    if (fit.cap) for (const [g, m] of cap(fit.cap)) put(g, m);
+    if (fit.crown) for (const [g, m] of crown()) put(g, m);
+    for (const [x, y, r = 0.00125] of look.studsAt ?? []) put(new THREE.SphereGeometry(r, 12, 8), a.metal.clone(), ...surface(x, y).toArray());
     if (look.piercings) accessories(put, fit, surface);
     if (look.septum) put(septumRing(surface(0.0001, -0.0466)), std({ color: fit.septum ?? look.septum.color, metalness: fit.septum ? 0.95 : 0.1, roughness: 0.3 }));
     if (look.browStud) put(new THREE.SphereGeometry(0.0012, 12, 8), a.metal.clone(), ...surface(...look.browStud).toArray());

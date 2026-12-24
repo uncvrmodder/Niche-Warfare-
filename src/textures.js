@@ -88,6 +88,13 @@ const PATTERNS = {
     for (let i = 0; i < (W * H) / (kx * ky) / 8600; i++) { const x = r() * W, y = r() * H, R = 20 + r() * 24, col = petals[Math.floor(r() * petals.length)], seed = Math.floor(r() * 1e6); put(x, y, () => { const q = rng(seed); g.fillStyle = col; for (let ring = 0; ring < 4; ring++) for (let k = 0; k < 6 - ring; k++) { const a = (k / (6 - ring)) * 6.28 + ring * 0.7 + q() * 0.4, d = R * (0.62 - ring * 0.17); g.globalAlpha = 0.8; g.fillStyle = col; g.beginPath(); g.ellipse(Math.cos(a) * d, Math.sin(a) * d, R * (0.44 - ring * 0.07), R * (0.32 - ring * 0.05), a + 1.2, 0, 7); g.fill(); g.globalAlpha = 0.28; g.strokeStyle = q() > 0.45 ? '#2f1d14' : '#fff4e6'; g.lineWidth = 2.4; g.beginPath(); g.arc(Math.cos(a) * d * 0.8, Math.sin(a) * d * 0.8, R * (0.36 - ring * 0.06), a - 1, a + 1.1); g.stroke(); } }); }
     g.globalAlpha = 1;
   },
+  camo(g, W, H, { ground, leaf, dark, bark }, kx, ky) { // our own woodland print: bark lines with leaves and twigs over them
+    const r = rng(47); g.fillStyle = ground; g.fillRect(0, 0, W, H); const put = (x, y, f) => { for (const ox of [0, x > W / 2 ? -W : W]) { g.save(); g.translate(x + ox, y); g.scale(kx, ky); f(); g.restore(); } };
+    for (let i = 0; i < (W * H) / (kx * ky) / 900; i++) { const x = r() * W, y = r() * H, L = 30 + r() * 80, col = r() > 0.5 ? bark : dark, a = 0.12 + r() * 0.3, w = 2 + r() * 7, b = (r() - 0.5) * 22; put(x, y, () => { g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(b, L / 2, 0, L); g.stroke(); }); }
+    for (let i = 0; i < (W * H) / (kx * ky) / 9000; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, L = 60 + r() * 90, k = r(); put(x, y, () => { g.globalAlpha = 0.85; g.rotate(a); g.strokeStyle = dark; g.lineCap = 'round'; g.lineWidth = 7; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.5, 16, L, 0); g.moveTo(L * 0.45, 8); g.lineTo(L * 0.7, -26 * k - 8); g.stroke(); g.strokeStyle = bark; g.lineWidth = 3; g.beginPath(); g.moveTo(2, -2); g.quadraticCurveTo(L * 0.5, 13, L, -2); g.stroke(); }); }
+    for (let i = 0; i < (W * H) / (kx * ky) / 2100; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, L = 26 + r() * 30, col = leaf[Math.floor(r() * leaf.length)]; put(x, y, () => { g.rotate(a); g.globalAlpha = 0.4; g.fillStyle = '#0b0c08'; g.beginPath(); g.ellipse(L * 0.5 + 4, 5, L * 0.5, L * 0.26, 0, 0, 7); g.fill(); g.globalAlpha = 0.92; g.fillStyle = col; g.beginPath(); g.moveTo(0, 0); for (let q = 1; q <= 4; q++) { g.lineTo(L * q * 0.22, -L * (q % 2 ? 0.34 : 0.16)); } g.lineTo(L * 1.1, 0); for (let q = 4; q >= 1; q--) g.lineTo(L * q * 0.22, L * (q % 2 ? 0.34 : 0.16)); g.closePath(); g.fill(); g.strokeStyle = 'rgba(20,18,10,.55)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-6, 0); g.lineTo(L, 0); g.stroke(); }); }
+    g.globalAlpha = 1;
+  },
   fur(g, W, H, { ground, bars, light }, kx, ky) { // long pile with dark tiger bars
     const r = rng(29); g.fillStyle = ground; g.fillRect(0, 0, W, H); const step = 62 * ky, edge = (x, k) => Math.sin(x / (W / 6.283) * 5 + k * 1.7) * 13 * ky + Math.sin(x / (W / 6.283) * 13 + k * 2.9) * 7 * ky, dark = (x, y) => { const k = Math.floor(y / step), v = y - k * step - step * 0.5 - edge(x, k), half = step * (0.24 + 0.13 * Math.sin(x / (W / 6.283) * 3 + k * 4.1)); return Math.abs(v) < half; };
     for (let i = 0; i < (W * H) / (kx * ky) / 22; i++) { const x = r() * W, y = r() * H, L = (12 + r() * 18) * ky, lean = (r() - 0.5) * 9 * kx; g.strokeStyle = dark(x, y) ? (r() > 0.2 ? bars : '#2a1012') : r() > 0.72 ? light : ground; g.globalAlpha = 0.45 + r() * 0.5; g.lineWidth = (1.3 + r() * 1.8) * Math.min(kx, ky); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + lean * 0.3, y + L * 0.5, x + lean, y + L); g.stroke(); }
@@ -111,7 +118,24 @@ export function sleeveSheen(flat, body, sleeve) {
   const [c, g] = canvas(flat.W, flat.H), M = g.createImageData(flat.W, flat.H); for (let i = 0; i < flat.W * flat.H; i++) { const d = Number.isNaN(flat.at[i * 3]) ? -1 : seamAt(flat.at[i * 3], flat.at[i * 3 + 1], flat.at[i * 3 + 2]), k = THREE.MathUtils.smoothstep(d, -0.001, 0.001); M.data.set([0, 255 * THREE.MathUtils.lerp(body.roughness, sleeve.roughness, k), 255 * (sleeve.metalness ?? 0) * k, 255], i * 4); }
   g.putImageData(M, 0, 0); const t = texture(c); t.colorSpace = THREE.NoColorSpace; return t;
 }
-export function topTexture({ color, art, under, edge, lines, check, sleeve, stars, quilt, patch, spikes, plain }, cut = 'tee', stretch = 1, flat = null) {
+// Drawings of our own that can go on any shirt, centred on the chest.
+const PRINTS = {
+  crow(g) { // a bird on a wire over a cracked bell, white on black
+    g.save(); g.translate(0, 40); g.fillStyle = g.strokeStyle = '#e6e3da'; g.lineJoin = g.lineCap = 'round'; g.beginPath(); g.moveTo(-96, -20); g.quadraticCurveTo(-40, -86, 26, -78); g.quadraticCurveTo(44, -112, 76, -100); g.lineTo(112, -88); g.lineTo(78, -76); g.quadraticCurveTo(74, -20, 10, 2); g.lineTo(-70, 26); g.closePath(); g.fill(); g.lineWidth = 6; for (const x of [-4, 16]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 2, 30); g.stroke(); } g.lineWidth = 5; g.beginPath(); g.moveTo(-190, 40); g.quadraticCurveTo(0, 22, 190, 40); g.stroke(); g.fillStyle = '#121214'; g.beginPath(); g.arc(68, -92, 4, 0, 7); g.fill(); for (let i = 0; i < 5; i++) { g.strokeStyle = '#121214'; g.lineWidth = 4; g.beginPath(); g.moveTo(-70 + i * 18, -20 + i * 2); g.quadraticCurveTo(-40 + i * 18, -40, -8 + i * 12, -52); g.stroke(); }
+    g.fillStyle = '#e6e3da'; g.beginPath(); g.moveTo(-54, 150); g.bezierCurveTo(-34, 130, -40, 70, 0, 64); g.bezierCurveTo(40, 70, 34, 130, 54, 150); g.closePath(); g.fill(); g.beginPath(); g.arc(0, 160, 11, 0, 7); g.fill(); g.strokeStyle = '#121214'; g.lineWidth = 5; g.beginPath(); g.moveTo(8, 64); g.lineTo(-6, 92); g.lineTo(12, 108); g.lineTo(0, 132); g.stroke(); g.restore();
+  },
+  ticket(g) { // a gig poster block: bars of type and a red record
+    g.save(); g.translate(0, 70); g.fillStyle = '#17171a'; g.textAlign = 'center'; g.font = '900 74px Impact, "Arial Black", sans-serif'; g.fillText('DOORS', 0, -78); g.fillText('AT TEN', 0, -8); g.fillStyle = '#a92a2c'; g.fillRect(-116, 8, 232, 12); g.beginPath(); g.arc(0, 94, 62, 0, 7); g.fill(); g.fillStyle = '#17171a'; for (const R of [48, 38, 28]) { g.lineWidth = 3; g.strokeStyle = '#17171a'; g.beginPath(); g.arc(0, 94, R, 0, 7); g.stroke(); } g.beginPath(); g.arc(0, 94, 15, 0, 7); g.fill(); g.restore();
+  },
+  sunset(g) { // stripes of a low sun with little stars
+    g.save(); g.translate(0, 120); const col = ['#c8362b', '#e2632c', '#efa03a', '#f3cf55']; col.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(0, 40, 168 - i * 34, Math.PI, 0); g.closePath(); g.fill(); }); g.fillStyle = '#23305c'; for (let i = 0; i < 4; i++) g.fillRect(-170, 6 + i * 11 - 22, 340, 2.5 + i); g.fillStyle = '#efb63a'; for (const [x, y, R] of [[-176, -92, 20], [168, -112, 24], [196, -34, 13], [-206, -28, 12]]) star(g, x, y, R, 0.2); g.fillStyle = '#3d8f55'; g.font = 'italic 900 54px Impact, "Arial Black", sans-serif'; g.textAlign = 'center'; g.fillText('PALM COURT', 0, 104); g.restore();
+  },
+  sprawl(g) { // looping white marker letters and a stick dancer
+    g.save(); g.translate(0, 30); g.strokeStyle = '#e8e6df'; g.lineCap = g.lineJoin = 'round'; g.lineWidth = 15; const run = (p) => { g.beginPath(); p.forEach(([x, y], i) => { if (!i) return g.moveTo(x, y); const [a, b] = p[i - 1]; g.quadraticCurveTo(a, b, (a + x) / 2, (b + y) / 2); }); g.lineTo(...p.at(-1)); g.stroke(); };
+    run([[-214, -30], [-190, -76], [-150, -70], [-158, -24], [-200, -10], [-212, 30]]); run([[-126, 24], [-104, -70], [-78, -68], [-66, 26]]); run([[-114, -10], [-76, -14]]); run([[-36, -64], [-36, 24], [4, 26]]); run([[34, 24], [30, -70], [92, 20], [90, -72]]); run([[126, -60], [188, -76], [200, -22], [160, 30], [122, 8], [128, -44]]); g.lineWidth = 9; g.beginPath(); g.arc(0, 78, 17, 0, 7); g.stroke(); run([[0, 96], [2, 150]]); run([[-54, 84], [-26, 118], [0, 108], [34, 122], [58, 92]]); run([[2, 150], [-28, 176], [-24, 214]]); run([[2, 150], [34, 170], [58, 206]]); g.restore();
+  },
+};
+export function topTexture({ color, art, under, edge, lines, check, sleeve, stars, quilt, patch, spikes, plain, print, lapel, stitch }, cut = 'tee', stretch = 1, flat = null) {
   const H = TOP_H, [c, g] = canvas(2048, H), pale = heavy(color) > 120, base = H * (1 - HEM[cut]);
   g.fillStyle = art === 'jersey' ? under : color; g.fillRect(0, 0, 2048, H);
   smudge(g, 2048, H, 70, 210, pale ? 'rgba(70,52,40,.07)' : 'rgba(0,0,0,.2)', pale ? 'rgba(255,252,242,.1)' : 'rgba(110,110,118,.07)', 5);
@@ -133,7 +157,8 @@ export function topTexture({ color, art, under, edge, lines, check, sleeve, star
     if (stars) { g.fillStyle = '#b8242a'; for (const [x, y, R, a] of [[-78, -66, 44, -0.2], [4, 14, 46, 0.25], [-52, 118, 40, 0.5], [40, 170, 44, -0.35]]) star(g, x, y, R, a); }
     if (spikes) { // a jagged metal-style word of our own: NIGHTFALL as thorns
       g.save(); g.translate(0, -30); g.strokeStyle = g.fillStyle = '#cfd1d6'; g.lineJoin = 'miter'; g.miterLimit = 12; const r = rng(38); for (const s of [-1, 1]) { g.save(); g.scale(s, 1); for (let i = 0; i < 9; i++) { const x = 6 + i * 13.5, h = 40 + 16 * Math.sin(i * 1.9) + i * 2.5; g.beginPath(); g.moveTo(x - 5, 6); g.lineTo(x - 1.5 + r() * 3, -h); g.lineTo(x + 5, 4); g.lineTo(x + r() * 5, h * 0.72); g.closePath(); g.fill(); g.beginPath(); g.moveTo(x - 8, -8 + (i % 3) * 7); g.lineTo(x + 15, -14 + (i % 2) * 14); g.lineTo(x + 4, -3 + (i % 3) * 6); g.fill(); } g.beginPath(); g.moveTo(118, 4); g.quadraticCurveTo(140, -30, 134, -78); g.quadraticCurveTo(122, -34, 104, -12); g.fill(); g.beginPath(); g.moveTo(112, 6); g.quadraticCurveTo(138, 34, 128, 82); g.quadraticCurveTo(116, 40, 98, 20); g.fill(); g.restore(); } g.restore(); }
-    if (!check && !stars && !spikes && !plain) {
+    if (print) { g.save(); trace(g, edgeOf, [[0, foot], [0, -340], [118, -340]]); g.scale(0.62, 0.62); PRINTS[print](g); g.restore(); }
+    if (!check && !stars && !spikes && !plain && !print) {
     // a small printed card on the shirt: a fox-eared hero of our own
     g.save(); g.translate(0, 92); g.fillStyle = '#e9e4d6'; g.beginPath(); g.roundRect(-44, -76, 88, 150, 18); g.fill(); g.clip(); g.fillStyle = '#2f77a8'; g.fillRect(-44, -76, 88, 150); g.fillStyle = '#d9452f'; g.beginPath(); g.ellipse(0, 4, 40, 52, 0, 0, 7); g.fill(); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 36, -8); g.lineTo(s * 30, -70); g.lineTo(s * 6, -40); g.fill(); }
     g.fillStyle = '#f2c9a8'; g.beginPath(); g.ellipse(0, 6, 22, 28, 0, 0, 7); g.fill(); g.fillStyle = '#d9452f'; g.beginPath(); g.moveTo(-26, -6); g.quadraticCurveTo(-6, -34, 28, -8); g.quadraticCurveTo(4, -14, -26, 4); g.fill(); g.fillStyle = '#1d4d3a'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 9, 4, 4, 6, 0, 0, 7); g.fill(); } g.fillStyle = '#f3efe2'; g.beginPath(); g.ellipse(0, 66, 40, 26, 0, 0, 7); g.fill(); g.restore();
@@ -186,6 +211,18 @@ export function topTexture({ color, art, under, edge, lines, check, sleeve, star
     const seam = (p, w = 4, c = 'rgba(0,0,0,.6)') => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); }, dash = (p) => { g.setLineDash([6, 5]); seam(p, 1.8, 'rgba(185,190,202,.4)'); g.setLineDash([]); };
     for (const x of [-30, 30]) { seam([[x, -330], [x, H]]); dash([[x * 0.72, -330], [x * 0.72, H]]); } for (let y = -226; y < H - 390; y += 122) { g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(1, y + 2, 10, 0, 7); g.fill(); g.fillStyle = '#17181b'; g.beginPath(); g.arc(0, y, 9, 0, 7); g.fill(); g.fillStyle = 'rgba(200,205,215,.6)'; for (const [a, b] of [[-2.5, -2.5], [2.5, 2.5], [2.5, -2.5], [-2.5, 2.5]]) g.fillRect(a - 1, y + b - 1, 2, 2); }
     for (const s of [-1, 1]) { const X = s * 190, box = [[X - 88, -62], [X + 88, -62], [X + 88, 122], [X + 62, 146], [X - 62, 146], [X - 88, 122], [X - 88, -62]], flap = [[X - 92, -76], [X + 92, -76], [X + 92, -22], [X, 4], [X - 92, -22], [X - 92, -76]]; g.fillStyle = 'rgba(255,255,255,.022)'; g.fillRect(X - 88, -62, 176, 204); seam(box); dash(box.map(([x, y]) => [X + (x - X) * 0.93, 42 + (y - 42) * 0.93])); g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 9; g.shadowOffsetY = 5; g.fillStyle = color; g.beginPath(); flap.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.fill(); g.shadowColor = 'transparent'; seam(flap); dash(flap.map(([x, y]) => [X + (x - X) * 0.93, -40 + (y + 40) * 0.86])); g.fillStyle = '#17181b'; g.beginPath(); g.arc(X, -18, 9, 0, 7); g.fill(); seam([[s * 40, -196], [s * 420, -170]]); dash([[s * 40, -188], [s * 420, -162]]); }
+  } else if (art === 'western') { // a satin stage shirt: white cord runs off each shoulder, swings across the chest and follows the snaps down
+    const cord = (path, w = 8) => { g.lineJoin = g.lineCap = 'round'; g.beginPath(); path(); g.strokeStyle = 'rgba(0,0,0,.65)'; g.lineWidth = w + 6; g.stroke(); g.strokeStyle = edge ?? '#e4e1d9'; g.lineWidth = w; g.stroke(); g.setLineDash([3, 4]); g.strokeStyle = 'rgba(90,88,84,.5)'; g.lineWidth = w * 0.5; g.stroke(); g.setLineDash([]); };
+    for (const s of [-1, 1]) { g.save(); g.scale(s, 1); cord(() => { g.moveTo(30, -330); g.lineTo(30, H); }, 7); cord(() => { g.moveTo(262, -400); g.bezierCurveTo(286, -240, 300, -120, 262, -20); g.bezierCurveTo(236, 44, 176, 52, 158, 6); g.bezierCurveTo(144, -34, 96, -30, 88, 24); g.bezierCurveTo(70, 130, 66, 240, 66, H); }, 8); cord(() => { g.moveTo(470, -120); g.bezierCurveTo(400, -96, 340, -86, 290, -104); }, 7); g.restore(); }
+    for (let y = -236; y < H - 380; y += 104) { g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(1, y + 2, 11, 0, 7); g.fill(); g.fillStyle = '#c9ccd3'; g.beginPath(); g.arc(0, y, 9.5, 0, 7); g.fill(); g.fillStyle = '#f3f1ea'; g.beginPath(); g.arc(-1, y - 1, 6.5, 0, 7); g.fill(); }
+  } else if (PRINTS[art]) { PRINTS[art](g);
+  } else if (art === 'band') { // one wide stripe across the chest and back, edged with a thin one
+    g.restore(); g.save(); for (const [y, h, c] of [[372, 118, edge], [502, 12, edge]]) { g.fillStyle = c; g.fillRect(0, y, 2048, h); } g.translate(1536, 330); g.scale(-stretch, 1); g.textAlign = 'center'; g.fillStyle = color; g.font = 'italic 900 78px Impact, "Arial Black", sans-serif'; g.fillText('LATE FEE', 0, 128);
+  } else if (art === 'stitch') { // a denim jacket drawn in heavy white thread: yoke, placket, two pockets with a stitched moth on each
+    const line = (p, w = 6) => { g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = w + 5; g.lineJoin = 'round'; const go = () => { g.beginPath(); p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); }; go(); g.setLineDash([13, 5]); g.strokeStyle = '#e9e6dc'; g.lineWidth = w; go(); g.setLineDash([]); };
+    line([[0, -330], [0, 860]], 5); for (const s of [-1, 1]) { line([[s * 34, -330], [s * 34, 860]]); line([[s * 34, -96], [s * 330, -66]]); line([[s * 34, -84], [s * 330, -54]], 5); line([[s * 118, -40], [s * 92, 470]]); line([[s * 292, -28], [s * 236, 470]]); const X = s * 196; line([[X - 78, -44], [X + 78, -30], [X + 72, 116], [X, 144], [X - 72, 104], [X - 78, -44]]); line([[X - 80, 2], [X, 28], [X + 80, 14]], 5);
+      g.save(); g.translate(X, 78); g.strokeStyle = '#e9e6dc'; g.lineWidth = 6; g.lineCap = 'round'; for (const q of [-1, 1]) { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(q * 20, -44, q * 58, -34, q * 48, -2); g.bezierCurveTo(q * 46, 18, q * 24, 28, 0, 6); g.stroke(); } g.beginPath(); g.moveTo(0, -20); g.lineTo(0, 30); g.stroke(); g.restore(); }
+    for (let y = -238; y < 420; y += 132) { g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(16, y + 2, 13, 0, 7); g.fill(); g.fillStyle = '#b9bcc2'; g.beginPath(); g.arc(16, y, 11, 0, 7); g.fill(); g.strokeStyle = '#5a5d64'; g.lineWidth = 2; g.beginPath(); g.arc(16, y, 6.5, 0, 7); g.stroke(); }
   } else if (art === 'cracked') { // old plastisol letters on a pigment-dyed sweatshirt, split by the wash
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); smudge(g, 2048, H, 46, 260, 'rgba(24,60,24,.16)', 'rgba(214,236,190,.13)', 31); g.restore();
     const [m, e] = canvas(720, 560), r = rng(71); e.textAlign = 'center'; e.fillStyle = '#ded6bd'; e.save(); e.translate(360, 170); e.scale(0.78, 1.12); e.font = '900 150px Impact, "Arial Black", sans-serif'; e.letterSpacing = '16px'; e.fillText('DEPOT', 8, 0); e.restore(); e.save(); e.translate(360, 430); e.scale(0.86, 1); e.font = '900 230px Impact, "Arial Black", sans-serif'; e.letterSpacing = '14px'; e.fillText('09', 7, 0); e.restore();
@@ -372,7 +409,7 @@ export function bandTexture({ band, color }) { // elastic waistband with a woven
 }
 
 const WASH = { // cloth, worn colour, how worn, thread
-  blue: ['#2b3a55', '150,172,204', 0.62, '#a9793f'], indigo: ['#1c2536', '104,124,158', 0.45, '#8f6a3c'], light: ['#5f7898', '204,216,230', 0.7, '#c09a62'],
+  stitched: ['#15161a', '92,94,104', 0.36, '#e9e6dc'], blue: ['#2b3a55', '150,172,204', 0.62, '#a9793f'], indigo: ['#1c2536', '104,124,158', 0.45, '#8f6a3c'], light: ['#5f7898', '204,216,230', 0.7, '#c09a62'],
   ripped: ['#131417', '78,80,88', 0.4, '#2c2d33'], purple: ['#3d2552', '146,112,180', 0.36, '#6a4a86'], black: ['#17181c', '88,90,98', 0.42, '#3a3b42'], grey: ['#4b4f58', '168,172,180', 0.5, '#74777f'], sand: ['#a59a85', '222,214,196', 0.5, '#7d6e55'],
 };
 export function hideTexture() { // creased black leather trousers, cut like jeans
@@ -543,14 +580,14 @@ export function lips(x, LIPS) { // smooth curve through the table, or null outsi
 
 // Planes of the face in colour: sockets, the sides of the nose, under the cheekbones and lips, set against warmer cheeks and a lit forehead.
 function modelling(g, P, half, up, wide, r, soft = 0) {
-  const old = 1 - 0.75 * soft, eye = 1 - 0.4 * soft, flush = P.flush ?? 1; // creases and hollows fade on a young face
+  const old = 1 - 0.75 * soft, eye = 1 - 0.4 * soft, flush = P.flush ?? 1, lx = P.lit ?? 1, sock = P.socket ?? 1; // creases and hollows fade on a young face
   const n = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16), base = [0, 1, 2].map((i) => n(P.base, i)), part = (x, y, rx, ry, col, a, rot = 0) => { g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (let i = 0; i <= 6; i++) q.addColorStop(i / 6, `rgba(${col},${a * (0.5 + 0.5 * Math.cos((i / 6) * Math.PI))})`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
   const dark = base.map((v, i) => Math.round(v * (heavy(P.base) < 110 ? [0.6, 0.48, 0.42] : [0.5, 0.36, 0.32])[i])).join(), rich = heavy(P.base) < 110, warm = base.map((v, i) => Math.round(v * (rich ? [0.98, 0.8, 0.75] : [0.98, 0.7, 0.64])[i])).join(), lit = base.map((v, i) => Math.min(255, Math.round(v * [1.16, 1.15, 1.13][i] + 8))).join(), cool = base.map((v, i) => Math.round(v * (rich ? [0.9, 0.85, 0.82] : [0.74, 0.72, 0.74])[i])).join();
-  part(0, 5, 5, 2.6, lit, 0.3); part(0, -1.4, 0.42, 2.6, lit, 0.42); part(0, -8.9, 1.1, 0.7, lit, 0.3); part(0, -5.1, 0.24, 0.45, dark, 0.2); // forehead, bridge, chin, the groove above the lip
+  part(0, 5, 5, 2.6, lit, 0.3 * lx); part(0, -1.4, 0.42, 2.6, lit, 0.42 * lx); part(0, -8.9, 1.1, 0.7, lit, 0.3 * lx); part(0, -5.1, 0.24, 0.45, dark, 0.2); // forehead, bridge, chin, the groove above the lip
   for (const s of [-1, 1]) {
-    part(s * 1.45, 1.05, 0.85, 1.1, dark, 0.34 * eye); part(s * 3.3, 1.35, 1.9, 0.5, dark, 0.24 * eye, s * -0.05); part(s * 3.2, -0.72, 1.6, 0.34, dark, 0.2 * old, s * 0.12); part(s * 3.3, -1.25, 1.5, 0.4, lit, 0.22, s * 0.12); // socket, crease, under the eye
+    part(s * 1.45, 1.05, 0.85, 1.1, dark, 0.34 * eye * sock); part(s * 3.3, 1.35, 1.9, 0.5, dark, 0.24 * eye * sock, s * -0.05); part(s * 3.2, -0.72, 1.6, 0.34, dark, 0.2 * old, s * 0.12); part(s * 3.3, -1.25, 1.5, 0.4, lit, 0.22 * lx, s * 0.12); // socket, crease, under the eye
     part(s * (0.95 * wide), -1.9, 0.42, 2, dark, 0.2, s * 0.12); part(s * 1.75 * wide, -3.75 + up, 0.5, 0.75, dark, 0.3); part(s * 2.5, -4.9, 0.4, 1.5, dark, 0.18 * old, s * 0.5); // sides of the nose, its wings, the smile line
-    part(s * 4.6, -2.3, 1.7, 0.9, lit, 0.3, s * 0.3); part(s * 4.1, -3.2, 1.9, 1.5, warm, 0.3 * flush); part(s * 5.4, -5.2, 1.5, 2.7, dark, 0.09 * old, s * -0.42); part(s * 6.6, 3, 1.3, 3, dark, 0.2); // cheekbone, blood in the cheek, the hollow, temple
+    part(s * 4.6, -2.3, 1.7, 0.9, lit, 0.3 * lx, s * 0.3); part(s * 4.1, -3.2, 1.9, 1.5, warm, 0.3 * flush); part(s * 5.4, -5.2, 1.5, 2.7, dark, 0.09 * old, s * -0.42); part(s * 6.6, 3, 1.3, 3, dark, 0.2); // cheekbone, blood in the cheek, the hollow, temple
     part(s * (half + 0.1), -6.7, 0.5, 0.6, dark, 0.22 * old); part(s * 3.4, -9.6, 2.2, 1.0, cool, 0.12 * old, s * 0.4);
   }
   part(0, -3.5 + up, 1, 0.75, warm, 0.32 * flush); part(0, -8.0, 1.5, 0.42, dark, 0.26); part(0, 8.2, 7, 1.8, dark, 0.24); // tip of the nose, under the lip, the shade of the hair
@@ -583,8 +620,8 @@ export function faceTexture(look) {
   if (look.tattoos) blob(0, -11.6, 8, 1.4, '95,58,48,0.45');
   for (const s of [-1, 1]) {
     blob(s * 4.6, -2.6, 2.6, 2, `205,118,100,${0.14 * (P.flush ?? 1)}`);
-    const young = look.face.soft ?? 0; blob(s * 1.3, 0.9, 0.9, 1.5, `105,60,52,${(0.5 - 0.18 * young) * (0.4 + 0.6 * (P.flush ?? 1))}`);
-    blob(s * 3.15, 0.75, 2.4, 1.35, `${(P.flush ?? 1) < 0.5 ? '96,68,54' : '96,54,48'},${(0.62 - 0.2 * young) * (0.45 + 0.55 * (P.flush ?? 1))}`);
+    const young = look.face.soft ?? 0; blob(s * 1.3, 0.9, 0.9, 1.5, `105,60,52,${(P.socket ?? 1) * (0.5 - 0.18 * young) * (0.4 + 0.6 * (P.flush ?? 1))}`);
+    blob(s * 3.15, 0.75, 2.4, 1.35, `${(P.flush ?? 1) < 0.5 ? '96,68,54' : '96,54,48'},${(P.socket ?? 1) * (0.62 - 0.2 * young) * (0.45 + 0.55 * (P.flush ?? 1))}`);
     blob(s * 3.0, -0.75, 1.9, 0.5, `150,94,88,${0.28 - 0.2 * young}`, s * 0.1);
     blob(s * 0.95 * wide, -4.18 + up, 0.42 * wide, 0.14, '64,26,20,1', s * -0.2);
     blob(s * 1.88 * wide, -3.6 + up, 0.2, 0.6, '150,88,74,0.35');
@@ -599,7 +636,7 @@ export function faceTexture(look) {
       g.translate(0.68,0.18);
       g.scale(0.79,1.04);
     }
-    const almond = P.eyes === 'almond', top = almond ? 'M1.66 .02 C2.05 .3 2.62 .5 3.25 .5 C3.95 .5 4.45 .36 4.8 .2' : 'M1.75 .22 C2.2 .56 3.0 .74 3.65 .66 C4.15 .58 4.5 .36 4.66 .1', lid = new Path2D(top + (almond ? ' C4.4 -.02 3.8 -.17 3.15 -.18 C2.5 -.18 2.0 -.1 1.66 .02Z' : ' C4.1 -.1 3.5 -.16 2.95 -.12 C2.4 -.07 2.0 .06 1.75 .22Z'));
+    const almond = P.eyes === 'almond', top = almond ? (P.heavy ? `M1.62 -.02 C2.05 ${0.3 - 0.13 * P.heavy} 2.6 ${0.5 - 0.24 * P.heavy} 3.2 ${0.5 - 0.23 * P.heavy} C3.95 ${0.5 - 0.23 * P.heavy} 4.5 ${0.36 - 0.12 * P.heavy} 4.86 .14` : 'M1.66 .02 C2.05 .3 2.62 .5 3.25 .5 C3.95 .5 4.45 .36 4.8 .2') : 'M1.75 .22 C2.2 .56 3.0 .74 3.65 .66 C4.15 .58 4.5 .36 4.66 .1', H = P.heavy ?? 0, lid = new Path2D(top + (almond ? ' C4.4 -.02 3.8 -.17 3.15 -.18 C2.5 -.18 2.0 -.1 1.66 .02Z' : ' C4.1 -.1 3.5 -.16 2.95 -.12 C2.4 -.07 2.0 .06 1.75 .22Z'));
     if (almond) { blob(3.25, 0.62, 2, 0.34, '92,58,44,0.5'); blob(3.2, -0.42, 1.7, 0.26, '120,80,64,0.28'); }
     g.strokeStyle = 'rgba(160,88,80,.7)'; g.lineWidth = 0.13; g.stroke(lid);
     g.save(); g.translate(0, 0.05); g.strokeStyle = '#23130f'; g.lineWidth = 0.19; g.stroke(new Path2D(top)); g.restore();
@@ -607,13 +644,14 @@ export function faceTexture(look) {
       const t = i / 25, x = 2.1 + t * 2.6, y = almond ? 0.32 + Math.sin(t * 2.6 + 0.35) * 0.2 - t * 0.12 : 0.5 + Math.sin(t * 2.5 + 0.25) * 0.2 - t * 0.34;
       g.strokeStyle = 'rgba(30,17,13,.6)'; g.lineWidth = 0.035; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.06 + t * 0.16, y + 0.2 + r() * 0.08); g.stroke();
     }
-    g.strokeStyle = 'rgba(110,62,54,.6)'; g.lineWidth = 0.1; g.stroke(new Path2D(almond ? 'M1.9 .34 C2.5 .7 3.8 .82 4.95 .42' : 'M1.95 .62 C2.6 .98 3.7 1.08 4.75 .5')); // lid fold
+    if (H) { blob(3.3, 0.5, 1.75, 0.2, P.shine.replace(/[\d.]+$/, '0.4')); blob(3.25, -0.62, 1.6, 0.34, '92,58,50,0.34'); }
+    g.strokeStyle = 'rgba(110,62,54,.6)'; g.lineWidth = 0.1 + 0.04 * H; g.stroke(new Path2D(almond ? 'M1.9 .34 C2.5 .7 3.8 .82 4.95 .42' : 'M1.95 .62 C2.6 .98 3.7 1.08 4.75 .5')); // lid fold
     g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(lid); g.globalCompositeOperation = 'source-over';
     g.restore();
     if (!P.brows) blob(3.3, 1.98, 2.3, 0.5, '110,76,56,0.55');
     if (P.brows) { // a full brow: dense short hairs that fan from the bridge and lie flat towards the end
       const B = P.brows; blob(2.9, B.y + 0.08, 2.2, 0.36, `${P.brow},0.3`, 0.02);
-      for (let i = 0; i < 1500; i++) { const q = r(), x = 1.12 + q * B.long, mid = B.y + B.arch * Math.sin(Math.min(1, q * 1.35) * Math.PI * 0.62) - 0.42 * B.arch * Math.max(0, q - 0.6) * 4, half2 = B.thick * (0.72 + 0.28 * Math.sin(Math.min(1, q * 2.4) * 1.57)) * (1 - 0.62 * Math.max(0, (q - 0.5) / 0.5) ** 1.8), y = mid + (r() + r() - 1) * half2; if (B.nick === s && q > 0.79 && q < 0.835) continue;
+      for (let i = 0; i < 1500; i++) { const q = r(), x = (B.from ?? 1.12) + q * B.long, mid = B.y + B.arch * Math.sin(Math.min(1, q * 1.35) * Math.PI * 0.62) - (B.drop ?? 0.42 * B.arch) * Math.max(0, q - 0.6) * 4, half2 = B.thick * (0.72 + 0.28 * Math.sin(Math.min(1, q * 2.4) * 1.57)) * (1 - 0.62 * Math.max(0, (q - 0.5) / 0.5) ** 1.8), y = mid + (r() + r() - 1) * half2; if (B.nick === s && q > 0.79 && q < 0.835) continue;
         const lean = lerp2(1.25, -0.22, Math.min(1, q * 1.7)) + (y < mid ? 0.25 : -0.15), L = 0.26 + r() * 0.2; g.strokeStyle = `rgba(${P.brow[0] + r() * 16},${P.brow[1] + r() * 12},${P.brow[2] + r() * 10},${0.34 + r() * 0.36})`; g.lineWidth = 0.02 + r() * 0.02; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(lean) * L * 0.6, y + Math.sin(lean) * L * 0.5, x + Math.cos(lean * 0.6) * L, y + Math.sin(lean * 0.6) * L); g.stroke(); }
     } else for (let i = 0; i < 420; i++) { // soft, low, nearly straight brow
       const t = r(), thick = 0.72 * P.browWidth * Math.sin(Math.min(1, t * 1.5 + 0.35) * 1.57) * (1 - t * 0.72), x = 1.35 + t * 3.9;
@@ -644,6 +682,7 @@ export function faceTexture(look) {
   if (look.lipStud) blob(-1.37, -7.37, 0.17, 0.17, '70,36,28,0.7'); // around the lip stud
   g.restore();
   if (look.mole) { g.fillStyle = 'rgba(70,42,34,.85)'; g.beginPath(); g.arc(...look.mole, 0.07, 0, 7); g.fill(); }
+  for (const [x, y, q = 0.06] of look.moles ?? []) { blob(x, y, q * 2.1, q * 2, '74,42,32,0.5'); g.fillStyle = 'rgba(62,34,27,.82)'; g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); }
   if (look.freckles) {
     for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(140,84,64,${0.08 + r() * 0.2})`; g.beginPath(); g.arc((r() - 0.5) * 11, -4.5 + r() * 5, 0.02 + r() * 0.03, 0, 7); g.fill(); }
     g.fillStyle = 'rgba(84,48,40,.8)'; g.beginPath(); g.arc(-3.9, -4.6, 0.075, 0, 7); g.fill();
@@ -671,6 +710,14 @@ export function faceTexture(look) {
       blob(0, -9.7, 2.3, 1.1, '66,44,36,0.5'); for (const s of [-1, 1]) { blob(s * 4.2, -8.6, 2.6, 1.1, '86,60,50,0.26', s * 0.55); for (let i = 0; i < 90; i++) hair(s * (2.35 + r() * 0.35), -6.3 - r() * 2.4, -1.57 + s * (r() - 0.5), 0.13, 0.26); for (let i = 0; i < 1000; i++) { const q = r(); hair(s * (1.6 + q * 3.9), -10 + q * q * 3.4 + r() * 1.1, -1.57 + (r() - 0.5) * 0.7, 0.1, 0.3 * (1 - 0.85 * q)); } }
       for (let i = 0; i < 500; i++) { const x = (r() + r() - 1) * 2; hair(x, -8.7 - r() * 1.7, -1.57 + x * 0.2 + (r() - 0.5) * 0.6, 0.22, 0.42); }
     }
+  } else if (look.facialHair === 'droop') { // a soft moustache, thin under the nose, thicker towards its ends and hanging past the corners of the mouth
+    for (const s of [-1, 1]) { blob(s * 1.55, -5.55, 1.15, 0.28, '70,46,38,0.2', s * -0.24); blob(s * 2.45, -6.2, 0.32, 0.55, '70,46,38,0.18', s * 0.12); }
+    for (const s of [-1, 1]) for (let i = 0; i < 430; i++) {
+      const q = r() ** 0.75, x = 0.22 + q * 2.42, lip = lips(Math.min(x, half - 0.02), LIPS)?.top ?? LIPS.at(-1)[1], full = 0.3 + 0.7 * smooth(q, 0.15, 0.6), y = lip + 0.12 + r() * (0.16 + 0.26 * full) - 0.5 * smooth(q, 0.82, 1) * r(); if (r() > full) continue;
+      const turn = -1.57 + s * (0.28 + 0.55 * (1 - q) + (r() - 0.5) * 0.5), L = 0.13 + r() * 0.13; g.strokeStyle = `rgba(${28 + r() * 16},${19 + r() * 11},${15 + r() * 8},${0.14 + r() * 0.26})`; g.lineWidth = 0.011 + r() * 0.011; g.beginPath(); g.moveTo(s * x, y); g.quadraticCurveTo(s * x + Math.cos(turn) * L * 0.5, y + Math.sin(turn) * L * 0.5, s * x + Math.cos(turn - s * 0.3) * L, y + Math.sin(turn - s * 0.3) * L); g.stroke();
+    }
+    for (const s of [-1, 1]) for (let i = 0; i < 70; i++) { const q = r(), x = half + 0.05 + r() * 0.3 - 0.12 * q, y = -6.1 - q * 0.75, L = 0.12 + r() * 0.08; g.strokeStyle = `rgba(34,22,17,${(0.42 - 0.34 * q) * (0.5 + r() * 0.5)})`; g.lineWidth = 0.018; g.beginPath(); g.moveTo(s * x, y); g.lineTo(s * x + (r() - 0.5) * 0.05, y - L); g.stroke(); }
+    for (let i = 0; i < 46; i++) { const x = (r() + r() - 1) * 0.55, y = -8.0 - r() * 0.4; g.strokeStyle = `rgba(40,26,20,${0.1 + r() * 0.18})`; g.lineWidth = 0.016; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 0.1); g.stroke(); }
   } else if (look.facialHair === 'light') { // a soft moustache, a little on the chin, along the jaw and in front of the ears
     const hairs = (n, at, a, len, turn) => { for (let i = 0; i < n; i++) { const [x, y] = at(), q = turn(x) + (r() - 0.5) * 0.7, l = len * (0.5 + r()); g.strokeStyle = `rgba(34,22,17,${a * (0.4 + r() * 0.6)})`; g.lineWidth = 0.018 + r() * 0.014; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q) * l, y + Math.sin(q) * l); g.stroke(); } }, sign = () => (r() > 0.5 ? 1 : -1);
     for (const s of [-1, 1]) { blob(s * 1.45, -5.5, 1.3, 0.3, '58,36,28,0.36', s * -0.2); blob(s * 6.5, -3.4, 0.6, 2.6, '46,30,24,0.14'); }
