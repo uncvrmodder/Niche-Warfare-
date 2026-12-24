@@ -100,12 +100,12 @@ def tile(n=512):
 def ribbed(n=512):  # corrugated steel, ribs run up the wall
     m = 1.12; y, x = np.mgrid[0:n, 0:n] / n; u = x * 4 % 1; p = np.clip(np.abs(u - .5) * 6.2 - .7, 0, 1); prof = p * p * (3 - 2 * p)
     fine, mid, big = noise(n, .5, 40), noise(n, 1.2, 5), noise(n, 1.8); c = flat(n, 'c4c4c0') * (1 + .04 * fine + .06 * mid + .07 * big)[..., None]
-    rust = ss(noise(n, 1.35, 3, seed=61) + .25 * fine, .52, .74); halo = wrapblur(rust, 7); c = blend(c, '8f7b66', halo * .5); red = mix(rgb('5a2d18'), rgb('8f5226'), np.clip(.5 + .5 * mid, 0, 1)[..., None]) * (1 + .15 * fine)[..., None]; c = blend(c, red, rust)
+    rust = ss(noise(n, .9, 8, seed=61) + .3 * fine, 1.02, 1.2) * .8; halo = wrapblur(rust, 7); c = blend(c, '8f7b66', halo * .5); red = mix(rgb('5a2d18'), rgb('8f5226'), np.clip(.5 + .5 * mid, 0, 1)[..., None]) * (1 + .15 * fine)[..., None]; c = blend(c, red, rust)
     c = blend(c, '6a3d20', streaks(n, 62, 10, 3) * .7); c = blend(c, '4a4844', streaks(n, 63, 4) * .4); sc = lines(n, 60, 64, .7, (15, 120)); c = blend(c, 'dedcd4', sc * .5)
     save('ribbed', c, .036 * prof + .0008 * fine + .001 * rust * (1 + fine), .48 + .4 * rust + .05 * fine - .08 * sc, m)
 def paint(n=512):
     m = 1.5; fine, mid, big = noise(n, .5, 40), noise(n, 1.2, 5), noise(n, 1.8); c = flat(n, 'c8c8c4') * (1 + .03 * fine + .05 * mid + .06 * big)[..., None]
-    chip = ss(noise(n, 1.1, 6, seed=71) + .2 * fine, .74, .82); red = mix(rgb('4a2a1a'), rgb('7d4a28'), np.clip(.5 + .6 * mid, 0, 1)[..., None]); c = blend(c, '9a948a', ss(wrapblur(chip, 3), .1, .5) * .4); c = blend(c, red, chip)
+    chip = ss(noise(n, .9, 9, seed=71) + .25 * fine, .98, 1.1); red = mix(rgb('4a2a1a'), rgb('7d4a28'), np.clip(.5 + .6 * mid, 0, 1)[..., None]); c = blend(c, '9a948a', ss(wrapblur(chip, 3), .1, .5) * .4); c = blend(c, red, chip)
     sc = lines(n, 90, 72, .8, (10, 110)); c = blend(c, '86837d', sc * .7); c = blend(c, '45433f', streaks(n, 73, 4) * .4 + ss(noise(n, 1.7, 2, 30), .4, 1) * .25)
     save('paint', c, .0006 * fine + .0008 * mid - .001 * chip - .0006 * sc, .42 + .4 * chip + .06 * fine + .12 * mid, m)
 def plate(n=512):  # steel tread

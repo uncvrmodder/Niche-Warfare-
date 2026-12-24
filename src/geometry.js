@@ -44,7 +44,7 @@ export function build() {
     nm.getNormalMatrix(mat);
     for (let i = 0; i < P.count; i++) {
       p.fromBufferAttribute(P, i); q.fromBufferAttribute(N, i); const ax = Math.abs(q.x), ay = Math.abs(q.y), az = Math.abs(q.z);
-      if (geo.userData?.uv) { const t = geo.attributes.uv; b.uv.push(t.getX(i) * geo.userData.uv[0] / M, t.getY(i) * geo.userData.uv[1] / M); } else if (ay > ax && ay > az) b.uv.push(p.x / M, p.z / M); else if (ax > az) b.uv.push(p.z / M, p.y / M); else b.uv.push(p.x / M, p.y / M);
+      const [ou, ov] = geo.userData?.off ?? [0, 0]; if (geo.userData?.uv) { const t = geo.attributes.uv; b.uv.push(t.getX(i) * geo.userData.uv[0] / M, t.getY(i) * geo.userData.uv[1] / M); } else if (ay > ax && ay > az) b.uv.push(p.x / M + ou, p.z / M + ov); else if (ax > az) b.uv.push(p.z / M + ou, p.y / M + ov); else b.uv.push(p.x / M + ou, p.y / M + ov);
       p.applyMatrix4(mat); q.applyMatrix3(nm).normalize(); b.pos.push(p.x, p.y, p.z); b.nor.push(q.x, q.y, q.z); b.tint.push(...c);
     }
     const ix = geo.index.array; for (let i = 0; i < ix.length; i++) b.idx.push(ix[i] + base);
@@ -53,7 +53,7 @@ export function build() {
   function at(x, y, z, r = 0) { // a little workshop with its own origin
     const root = M4(x, y, z, r), go = (m, geo, mat, t, k) => put(m, geo, root.clone().multiply(mat), t, k);
     return {
-      box: (m, w, h, d, X, Y, Z, t, o = {}) => go(m, new BoxGeometry(w, h, d), M4(X, Y + (o.mid ? 0 : h / 2), Z, o.r, o.rx, o.rz), t, o.k),
+      box: (m, w, h, d, X, Y, Z, t, o = {}) => { const g = new BoxGeometry(w, h, d); if (o.off) g.userData = { off: o.off }; go(m, g, M4(X, Y + (o.mid ? 0 : h / 2), Z, o.r, o.rx, o.rz), t, o.k); },
       cyl: (m, R, h, X, Y, Z, t, o = {}) => { const n = o.n ?? 14, g = new CylinderGeometry(o.top ?? R, R, h, n, 1, !!o.open); g.userData = { uv: [6.283 * R, h] }; go(m, g, M4(X, Y + (o.mid ? 0 : h / 2), Z, o.r, o.rx, o.rz), t, o.k); },
       ball: (m, R, X, Y, Z, t, o = {}) => go(m, new SphereGeometry(R, o.n ?? 12, o.v ?? 8), M4(X, Y, Z), t),
       ring: (m, R, w, X, Y, Z, t, o = {}) => go(m, new TorusGeometry(R, w, o.v ?? 6, o.n ?? 20), M4(X, Y, Z, o.r, o.rx, o.rz), t),
@@ -70,7 +70,7 @@ export function build() {
       if (up) { for (const h of [0.52, 0.98]) o.tube('paint', 0.021, [0, h, 0], [0, h + a.y1 - a.y, a.z1 - a.z], YEL); for (let i = 0; i <= 4; i++) { const k = i / 4; o.tube('paint', 0.019, [0, k * (a.y1 - a.y), k * (a.z1 - a.z)], [0, 0.98 + k * (a.y1 - a.y), k * (a.z1 - a.z)], YEL, { n: 6 }); } } },
     hanger(o, { h }) { o.tube('paint', 0.014, [0, -0.1, 0], [0, h, 0], STEEL, { n: 6 }); o.box('paint', 0.12, 0.02, 0.12, 0, 0, 0, STEEL); },
     pallets(o, { n }) { for (let i = 0; i < n; i++) { const y = i * 0.145, j = Math.sin(i * 7.3) * 0.02; for (const z of [-0.44, 0, 0.44]) o.box('wood', 1.2, 0.08, 0.09, j, y + 0.02, z, 0xb9a78e); for (let k = 0; k < 6; k++) o.box('wood', 0.13, 0.02, 1, -0.53 + k * 0.212 + j, y + 0.1, 0, k % 2 ? 0xc6b59b : 0xa99679); for (const x of [-0.5, 0, 0.5]) o.box('wood', 0.1, 0.02, 1, x + j, y, 0, 0xa39075); } },
-    barrier(o) { o.box('concrete', 2, 0.16, 0.5, 0, 0, 0); for (const s of [-1, 1]) { o.box('concrete', 2, 0.26, 0.05, 0, 0.14, s * 0.155, 0xffffff, { rx: s * -0.62 }); } o.box('concrete', 2, 0.2, 0.3, 0, 0.14, 0); o.box('concrete', 2, 0.72, 0.2, 0, 0.23, 0); for (const x of [-0.6, 0.6]) o.box('paint', 0.28, 0.12, 0.204, x, 0.72, 0, YEL); },
+    barrier(o) { const C = { off: [0.25, 0.125] }; o.box('concrete', 2, 0.16, 0.5, 0, 0, 0, 0xffffff, C); for (const s of [-1, 1]) { o.box('concrete', 2, 0.26, 0.05, 0, 0.14, s * 0.155, 0xffffff, { rx: s * -0.62, ...C }); } o.box('concrete', 2, 0.2, 0.3, 0, 0.14, 0, 0xffffff, C); o.box('concrete', 2, 0.72, 0.2, 0, 0.23, 0, 0xffffff, C); for (const x of [-0.6, 0.6]) o.box('paint', 0.28, 0.12, 0.204, x, 0.72, 0, YEL); },
     cable(o) { for (const x of [-0.4, 0.4]) o.cyl('wood', 0.6, 0.06, x, 0.6, 0, 0xa8957a, { mid: true, rz: Math.PI / 2, n: 24 }); o.cyl('paint', 0.42, 0.74, 0, 0.6, 0, 0x1c1c1e, { mid: true, rz: Math.PI / 2, n: 20 }); for (let i = 0; i < 9; i++) o.ring('paint', 0.42, 0.045, -0.33 + i * 0.083, 0.6, 0, i % 4 === 1 ? 0x55221c : 0x232326, { r: Math.PI / 2, v: 5 }); },
     container(o, { tint, open }) {
       const L = 6.06, w = 2.44, h = 2.6, side = 0x9a9a9a;

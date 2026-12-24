@@ -1,9 +1,9 @@
 // Signs, posters, floor paint and graffiti: where each picture sits in decals.png and where it goes on the map.
-export const ATLAS = [2048, 1024];
+export const ATLAS = [2048, 2048];
 export const PICS = { // x, y, w, h in the atlas
   depot: [0, 0, 1024, 256], tunnel: [0, 256, 512, 128], generator: [0, 384, 512, 128], lockers: [0, 512, 512, 128], office: [0, 640, 512, 128], deck: [0, 768, 512, 128], hall: [0, 896, 512, 128],
   hazard: [512, 256, 512, 64], line: [512, 320, 512, 64], keep: [512, 384, 512, 128], nine: [512, 512, 256, 256], arrow: [768, 512, 256, 256], b3: [512, 768, 256, 256], volt: [768, 768, 256, 256],
-  tagA: [1024, 0, 640, 384], tagB: [1024, 384, 512, 256], tagC: [1536, 384, 512, 256], poster1: [1024, 640, 256, 384], poster2: [1280, 640, 256, 384], poster3: [1536, 640, 256, 384], line1: [1664, 0, 384, 128], line2: [1664, 128, 384, 128], serial: [1664, 256, 384, 64], leak: [1792, 640, 256, 384],
+  tagA: [1024, 0, 640, 384], tagB: [0, 1024, 1024, 512], tagC: [1024, 1024, 1024, 512], rustA: [0, 1536, 1024, 412], rustB: [1024, 1536, 1024, 412], poster1: [1024, 640, 256, 384], poster2: [1280, 640, 256, 384], poster3: [1536, 640, 256, 384], line1: [1664, 0, 384, 128], line2: [1664, 128, 384, 128], serial: [1664, 256, 384, 64], leak: [1792, 640, 256, 384],
 };
 // [picture, x, y, z, width, facing, turn] facing: n s e w wall normals, t floor. y is the middle.
 export const PLACED = [
@@ -18,4 +18,9 @@ export const PLACED = [
   ['hazard', 11.14, 0.006, -9.5, 4, 't', 1.571], ['hazard', 11.14, 0.006, 4.4, 4, 't', 1.571], ['hazard', -6, 0.006, 9.15, 3.2, 't', 0], ['hazard', 5, 0.006, 9.15, 3.2, 't', 0], ['keep', 13, 0.004, -3, 1.8, 't', -1.571],
 ].filter((p) => p[4] > 0);
 // On the containers and the boxcar: [picture, prop x, z, turn, along, up, side, width]
-export const ON = [['line1', -2.2, 0, -9.6, 0.06, 0.9, 1.75, 1, 2.5], ['serial', -2.2, 0, -9.6, 0.06, -1.9, 2.2, 1, 1.4], ['line2', 6.7, 0, -7.6, Math.PI / 2, 0, 1.7, -1, 2.6], ['line2', 6.7, 0, -7.6, Math.PI / 2, 0, 1.7, 1, 2.6], ['line1', 6.5, 2.6, -7.2, Math.PI / 2 + 0.09, 0.2, 1.6, -1, 2.4], ['tagB', 1.2, 0, 4.6, Math.PI / 2 - 0.1, 0.3, 1.25, -1, 3.1], ['serial', 1.2, 0, 4.6, Math.PI / 2 - 0.1, 1.9, 2.2, 1, 1.4], ['tagC', -2.2, 0, -9.6, 0.06, 0.4, 1.3, -1, 2.6]];
+const RED = [-2.2, 0, -9.6, 0.06], BLUE = [6.7, 0, -7.6, Math.PI / 2], GOLD = [6.5, 2.6, -7.2, Math.PI / 2 + 0.09], GREEN = [1.2, 0, 4.6, Math.PI / 2 - 0.1];
+export const ON = [
+  ['line1', ...RED, 0.35, 1.7, 1, 2.6], ['serial', ...RED, -1.85, 2.2, 1, 1.4], ['line2', ...BLUE, 0, 1.7, -1, 2.9], ['line2', ...BLUE, 0, 1.7, 1, 2.9], ['line1', ...GOLD, 0.2, 1.6, -1, 2.6], ['serial', ...GREEN, 1.9, 2.2, 1, 1.4],
+  ['rustA', ...RED, 0, 1.33, 1, 5.8], ['rustB', ...RED, 0, 1.33, -1, 5.8], ['rustB', ...BLUE, 0, 1.33, -1, 5.8], ['rustA', ...BLUE, 0, 1.33, 1, 5.8], ['rustA', ...GOLD, 0, 1.33, -1, 5.8], ['rustB', ...GOLD, 0, 1.33, 1, 5.8], ['rustB', ...GREEN, 0, 1.33, -1, 5.8], ['rustA', ...GREEN, 0, 1.33, 1, 5.8],
+  ['tagB', ...GREEN, 0.3, 1.25, -1, 3.3], ['tagC', ...RED, 0.4, 1.3, -1, 2.8],
+];

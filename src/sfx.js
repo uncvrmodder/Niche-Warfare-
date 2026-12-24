@@ -13,7 +13,8 @@ export class Sfx {
     if (this.ctx) { this.ctx.resume?.(); return; }
     const c = this.ctx = new AudioContext({ latencyHint: 'interactive' });
     this.master = c.createGain(); this.master.gain.value = this.volume; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.16; comp.knee.value = 8;
-    this.duck = c.createGain(); this.muffle = c.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 18000; this.duck.connect(this.muffle).connect(comp); this.ui = c.createGain(); this.ui.connect(comp); comp.connect(this.master).connect(c.destination);
+    this.duck = c.createGain(); this.muffle = c.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 18000; this.duck.connect(this.muffle).connect(comp); this.ui = c.createGain(); this.ui.connect(comp); const soft = c.createWaveShaper(), curve = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2.5, a = Math.abs(x); curve[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); } soft.curve = curve; const trim = c.createGain(); trim.gain.value = 0.4; // rounds off peaks instead of crackling
+    comp.connect(trim).connect(soft).connect(this.master).connect(c.destination);
     this.hall = this.space(2.1, 0.019, 5200, 0.55); this.small = this.space(0.55, 0.006, 6500, 0.4);
     try {
       const a = new DataView(await (await fetch(new URL('./media/sfx.wav', import.meta.url))).arrayBuffer()), all = new Int16Array(a.buffer, 44, (a.byteLength - 44) >> 1); this.buffers = {};
@@ -46,7 +47,7 @@ export class Sfx {
   shot(kind, at) { // yours when there is no position
     if (!SOUNDS[kind + '0']) kind = 'pistol';
     if (!at) { this.play(kind, { gain: 0.95, vary: 0.025, wet: 0.5 }); return; }
-    const e = this.ear, d = Math.hypot(at.x - e.x, at.y - e.y, at.z - e.z); this.play(kind, { at, gain: 1.25, wet: 0.35 + Math.min(0.5, d / 40), ref: 3.2, roll: 1.15 }); if (d > 9) this.play(kind + 'Far', { at, gain: Math.min(1, (d - 6) / 16), ref: 8, roll: 0.8, wet: 0.5 });
+    const e = this.ear, d = Math.hypot(at.x - e.x, at.y - e.y, at.z - e.z); this.play(kind, { at, gain: 1.1, wet: 0.35 + Math.min(0.5, d / 40), ref: 3.2, roll: 1.15 }); if (d > 9) this.play(kind + 'Far', { at, gain: Math.min(1, (d - 6) / 16), ref: 8, roll: 0.8, wet: 0.5 });
   }
   impact(surf, at, ric) { const k = { concrete: 'concrete', brick: 'brick', metal: 'metal', wood: 'wood', tile: 'tile', gravel: 'gravel', card: 'card' }[surf] ?? 'concrete'; this.play(k, { at, gain: k === 'metal' ? 0.5 : 0.7, vary: 0.1, wet: 0.25 }); if (ric) this.play('ric', { at, gain: 0.4, vary: 0.15, wet: 0.4, delay: 0.01 }); }
   step(surf, at, loud = 1) { const k = surf === 'metal' ? 'metal' : surf === 'gravel' ? 'gravel' : surf === 'wood' || surf === 'card' ? 'wood' : 'concrete'; this.play('step_' + k, { at, gain: (at ? 0.75 : 0.22) * loud, vary: 0.09, wet: 0.16 }); }

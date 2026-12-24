@@ -31,7 +31,7 @@ sfx = new Sfx(); vfx = new Vfx(scene, world, sfx, { software }); people = new Pe
 
 // ---- Choices, remembered between visits -------------------------------------------------------------------
 const ids = Object.keys(LOOKS), saved = (() => { try { return JSON.parse(localStorage.getItem('niche') ?? '{}'); } catch { return {}; } })();
-const set = { who: ids.includes(saved.who) ? saved.who : ids[0], fit: 0, bots: saved.bots ?? 4, skill: saved.skill ?? 1, name: saved.name ?? '', volume: saved.volume ?? 0.8, sens: saved.sens ?? 0.4, turn: saved.turn ?? 1, mode: 'solo', room: '' };
+const set = { who: ids.includes(saved.who) ? saved.who : ids[0], fit: 0, bots: saved.bots ?? 4, skill: saved.skill ?? 1, name: saved.name ?? '', level: 0, volume: saved.volume ?? 0.8, sens: saved.sens ?? 0.4, turn: saved.turn ?? 1, mode: 'solo', room: '' };
 if (LOOKS[set.who].fits[saved.fit]) set.fit = saved.fit;
 const keep = () => { try { localStorage.setItem('niche', JSON.stringify(set)); } catch { /* private windows */ } };
 const invited = new URL(location.href).searchParams.get('room'); if (/^[A-Za-z0-9]{1,8}$/.test(invited ?? '')) { set.room = invited.toUpperCase(); set.mode = 'online'; }
@@ -82,7 +82,7 @@ function shotSeen(m) {
 const hole = (p, w, d, quiet) => { const n = V(w.nx, w.ny, w.nz); vfx.impact(p, n, w.surf); if (!quiet) sfx.impact(w.surf, p, w.surf !== 'wood' && w.surf !== 'card' && Math.abs(d.dot(n)) < 0.45 && Math.random() < 0.6); };
 function killSeen(m) {
   const by = nameOf(m.by), victim = nameOf(m.id), gunName = gunFor(whoOf(m.by) ?? set.who).name; feed.unshift({ by, who: victim, gun: gunName, head: m.zone === 'head', mine: m.by === id, me: m.id === id, t: 0 }); feed.length = Math.min(feed.length, 5);
-  if (m.by === id) { marker = { t: 0, kill: true, at: V(m.pose.eye[0], m.pose.eye[1] - 0.3, m.pose.eye[2]) }; banner = { t: 0, good: true, title: victim + ' down', sub: m.zone === 'head' ? 'Headshot' + (m.streak > 1 ? ', ' + m.streak + ' in a row' : '') : m.streak > 1 ? m.streak + ' in a row' : '' }; sfx.play('kill', { gain: 0.85, wet: 0.1, ui: true, vary: 0 }); buzz(0.6, 120); }
+  if (m.by === id) { marker = { t: 0, kill: true, at: V(m.pose.eye[0], m.pose.eye[1] - 0.3, m.pose.eye[2]) }; banner = { t: 0, good: true, title: victim + ' down', sub: m.zone === 'head' ? 'Headshot' + (m.streak > 1 ? ', ' + m.streak + ' in a row' : '') : m.streak > 1 ? m.streak + ' in a row' : '' }; sfx.play('kill', { gain: 0.65, wet: 0.1, ui: true, vary: 0 }); buzz(0.6, 120); }
   if (m.id === id) {
     dead = { t: 0, wait: RULES.respawn, by: m.by === id ? '' : by, how: gunName + (m.zone === 'head' ? ', headshot' : ''), at: V(body.x, body.y, body.z), from: V(...m.dir) }; hp = 0; reloading = 0; sfx.play('down', { gain: 0.9, wet: 0.3 }); buzz(1, 260, 'both');
     me.face(true); me.fallen = true; people.drop(me, m, whoOf(m.by), slow.clone()); const mine = me; me = null; dress(); me.holder.visible = false; mine.fallen = false;
@@ -180,8 +180,8 @@ const ui = new UI(act); let sheet = null, edit = null, online = false, controls 
 const SPEEDS = { pistol: 'Pistol', heavy: 'Heavy pistol', revolver: 'Revolver', smg: 'SMG', shotgun: 'Shotgun', rifle: 'Rifle' };
 function gunCard() { const g = gun(), hit = Math.round(g.damage * g.pellets), rate = Math.round(60 / g.gap); return { name: g.name, type: SPEEDS[g.sound] ?? g.type, bars: [['Damage', clamp(hit / 110, 0.05, 1), g.pellets > 1 ? g.damage + ' x ' + g.pellets : String(hit)], ['Rate', clamp(rate / 950, 0.05, 1), String(rate)], ['Magazine', clamp(g.mag / 40, 0.05, 1), String(g.mag)], ['Reach', clamp(g.range / 60, 0.05, 1), g.range + ' m']] }; }
 const rows = () => (match?.players ?? []).slice().sort((a, b) => b.score - a.score || a.deaths - b.deaths).map((p) => ({ name: p.id === id && !set.name ? 'YOU' : p.name, who: LOOKS[p.id === id ? set.who : p.pose?.who ?? people.all.get(p.id)?.who]?.name ?? '', score: p.score, deaths: p.deaths, me: p.id === id }));
-const menuState = (panel) => ({ panel, mode: set.mode, who: ids.indexOf(set.who), names: ids.map((k) => LOOKS[k].name), fits: LOOKS[set.who].fits.map((f) => f.name), fit: set.fit, gun: gunCard(), bots: set.bots, skill: set.skill, skills: SKILLS.map((s) => s.name), name: set.name, room: set.room, vrOK, onlineOK: online, onlineNote: lostNote || 'Playing with friends needs the hosted version of the game. This page can only run solo matches.', busy, copied: copied > 0, controls, edit });
-const pauseState = (panel) => ({ panel, solo: net.kind !== 'online', room: set.room || 'PUBLIC', volume: set.volume, sens: set.sens, turn: TURNS[set.turn], rows: rows(), controls, edit });
+const menuState = (panel) => ({ panel, mode: set.mode, who: ids.indexOf(set.who), names: ids.map((k) => LOOKS[k].name), fits: LOOKS[set.who].fits.map((f) => f.name), fit: set.fit, gun: gunCard(), bots: set.bots, skill: set.skill, skills: SKILLS.map((s) => s.name), name: set.name, room: set.room, vrOK, onlineOK: online, onlineNote: lostNote || 'Playing with friends needs the hosted version of the game. This page can only run solo matches.', busy, copied: copied > 0, controls, edit, touch: phone });
+const pauseState = (panel) => ({ panel, solo: net.kind !== 'online', room: set.room || 'PUBLIC', volume: set.volume, sens: set.sens, turn: TURNS[set.turn], rows: rows(), controls, edit, touch: phone });
 function hudState() {
   const all = match?.players ?? [], mine = all.find((p) => p.id === id), best = all.filter((p) => p.id !== id).sort((a, b) => b.score - a.score)[0], left = Math.ceil((match?.left ?? 0) / 1000), g = gun(), f = camera.getWorldDirection(V()), look = Math.atan2(f.x, f.z);
   return { hp, dead, shield, ammo, mag: g.mag, gunName: g.name, reload: reloading > 0 ? 1 - reloading / g.reload : 0, clock: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'), hurry: left < 30, score: mine?.score ?? 0, lead: best?.score ?? 0, leadName: best?.name ?? '', limit: RULES.limit, feed, marker, banner, notice, board: showBoard, rows: showBoard ? rows() : [], spread: clamp((tall < 1.3 ? 0.4 : 0.7) + speed * 0.13 + heat * 0.8 + (fall.grounded ? 0 : 1), 0, 3), ads, now: clockT, touch, third2: false, hurts: hurts.map((h) => ({ t: h.t, angle: look - h.a })) };
@@ -249,12 +249,19 @@ function vrScreens() {
 
 // ---- Every frame ---------------------------------------------------------------------------------------------------------------
 const timer = new THREE.Timer();
+// Slow machines get a softer picture and simpler far-off people instead of a low frame rate.
+const LEVELS = [{ px: 1, near: 13, count: 4 }, { px: 0.8, near: 8, count: 2 }, { px: 0.65, near: 5, count: 1 }, { px: 0.5, near: 3, count: 1, plain: true }], pace = { level: clamp(saved.level ?? 0, 0, 3), t: 0, n: 0, wait: 3 }, sharp = renderer.getPixelRatio();
+function applyLevel() { const l = LEVELS[pace.level]; if (!renderer.xr.isPresenting) { renderer.setPixelRatio(sharp * l.px); } renderer.shadowMap.enabled = !l.plain; set.level = pace.level; keep(); }
+function watchPace(dt) {
+  if (document.hidden || dt > 0.4) { pace.t = pace.n = 0; pace.wait = 2; return; } if ((pace.wait -= dt) > 0) return; pace.t += dt; pace.n++; if (pace.t < 2.5) return;
+  const fps = pace.n / pace.t; pace.t = pace.n = 0; const want = renderer.xr.isPresenting ? 60 : 40; if (fps < want && pace.level < 3) { pace.level++; pace.wait = 1.5; applyLevel(); } else if (fps > 58 && pace.level && !pace.fixed && (pace.good = (pace.good ?? 0) + 1) > 6) { pace.fixed = true; pace.level--; pace.wait = 1.5; applyLevel(); } else if (fps <= 58) pace.good = 0;
+}
 function frame(time) {
-  timer.update(time); const dt = clamp(timer.getDelta(), 0, 0.05); clockT += dt; const vr = renderer.xr.isPresenting; paused = net.kind === 'solo' && (!!sheet || !!panelView);
+  timer.update(time); watchPace(timer.getDelta()); const dt = clamp(timer.getDelta(), 0, 0.05); clockT += dt; const vr = renderer.xr.isPresenting; paused = net.kind === 'solo' && (!!sheet || !!panelView);
   net.step(dt, paused); const live = paused ? 0 : dt; cooldown -= live; kick = Math.max(0, kick - live * 9); heat = Math.max(0, heat - live * 1.7); shake = Math.max(0, shake - dt * 3); copied -= dt; if ((noticeT -= dt) < 0) notice = '';
   if (reloading > 0 && (reloading -= live) <= 0) { reloading = 0; ammo = gun().mag; } if (marker && (marker.t += dt) > 0.6) marker = null; if (banner) banner.t += dt; feed = feed.filter((f) => (f.t += dt) < 6); hurts = hurts.filter((h) => (h.t += dt) < 0.9); if (dead) dead.t += live;
   if (vr) updateVR(dt); else updateFlat(live || (mode === 'menu' ? dt : 0)); click = false;
-  people.budget = vr || phone ? { near: 4.5, count: 1 } : { near: 13, count: 4 }; people.update(live, net.now - net.delay, camera.getWorldPosition(V())); vfx.update(live);
+  people.budget = vr || phone ? { near: pace.level ? 3 : 4.5, count: 1 } : LEVELS[pace.level]; people.update(live, net.now - net.delay, camera.getWorldPosition(V())); vfx.update(live);
   let view = camera; const eye = camera.getWorldPosition(V());
   if (!vr) {
     if (mode === 'menu') { view = viewCam; menuCamera(); }
@@ -296,7 +303,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { keysDown.delete(e.code); if (e.code === 'Tab') showBoard = false; }); addEventListener('blur', () => { keysDown.clear(); mouse = aimHeld = false; });
 
 // ---- Ready ----------------------------------------------------------------------------------------------------------------------------
-dress(); lobby(); renderer.setAnimationLoop(frame); $('load').remove();
+dress(); lobby(); if (pace.level) applyLevel(); renderer.setAnimationLoop(frame); $('load').remove();
 fetch(new URL('./rooms', location.href)).then((r) => r.json()).then((r) => { online = !!r.online; }).catch(() => {}).finally(() => { if (!online && set.mode === 'online' && !invited) set.mode = 'solo'; });
 navigator.xr?.isSessionSupported('immersive-vr').then((ok) => { vrOK = ok; }).catch(() => {});
-window.__game = { renderer, scene, camera, viewCam, rig, world, people, net, ui, sfx, vfx, set, body, start, leave, act, reload, wear, get me() { return me; }, get mode() { return mode; }, get hp() { return hp; }, get ammo() { return ammo; }, get dead() { return dead; }, get results() { return results; }, get match() { return match; }, get id() { return id; }, get shots() { return shots; }, get marker() { return marker; }, get banner() { return banner; }, get hands() { return hands; }, get panel() { return panelView; }, get sheet() { return sheet; }, look(y, p) { yaw = y; pitch = p; }, place, act2: (x, y) => { ui.move(x, y); ui.press(x, y); ui.release(x, y); } };
+window.__game = { setOnline(v) { online = v; }, renderer, scene, camera, viewCam, rig, world, people, net, ui, sfx, vfx, set, body, start, leave, act, reload, wear, get me() { return me; }, get mode() { return mode; }, get hp() { return hp; }, get ammo() { return ammo; }, get dead() { return dead; }, get results() { return results; }, get match() { return match; }, get id() { return id; }, get shots() { return shots; }, get marker() { return marker; }, get banner() { return banner; }, get hands() { return hands; }, get panel() { return panelView; }, get sheet() { return sheet; }, get touch() { return touch; }, look(y, p) { yaw = y; pitch = p; }, place, act2: (x, y) => { ui.move(x, y); ui.press(x, y); ui.release(x, y); } };
