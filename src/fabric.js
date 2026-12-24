@@ -47,12 +47,6 @@ export function cloth(options, { kind = 'jersey', repeat = [50, 30], depth = 0.5
   return m;
 }
 
-// Rooms light people from above: brows, chins, folds and the undersides of arms fall into shade instead of glowing evenly.
-THREE.ShaderChunk.lights_fragment_end = `#if defined( RE_IndirectDiffuse )
-{ float up = inverseTransformDirection( geometryNormal, viewMatrix ).y; irradiance *= mix( .34, .9, smoothstep( -1., 1., up ) ); }
-#endif
-` + THREE.ShaderChunk.lights_fragment_end;
-
 // Light wraps a little past the edge of the shadow, and more so in red, the way it does through real skin.
 const flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); flat.needsUpdate = true;
 export function skin(options, { strength = 1, pores = [44, 60], tone = 0.72 } = {}) {
