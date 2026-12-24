@@ -47,9 +47,9 @@ export function teeTexture() {
   const [c, g] = canvas(2048, 1024);
   g.fillStyle = '#212124'; g.fillRect(0, 0, 2048, 1024);
   smudge(g, 2048, 1024, 90, 150, 'rgba(0,0,0,.4)', 'rgba(95,95,100,.13)', 5);
-  g.save(); g.translate(1536, 350); g.scale(-1, 1);
-  g.fillStyle = '#d9d8d2'; g.textAlign = 'center'; g.font = '700 70px "Trebuchet MS", "Segoe UI", Verdana, sans-serif';
-  g.fillText('early life crisis.', 0, 0, 540); g.restore();
+  g.save(); g.translate(1536, 330); g.scale(-1, 1);
+  g.fillStyle = '#e9e8e4'; g.textAlign = 'center'; g.font = '900 98px "Helvetica Neue", Helvetica, Arial, Roboto, sans-serif'; g.letterSpacing = '-5px';
+  g.fillText('early life crisis.', 0, 0, 640); g.restore();
   grain(g, 2048, 1024, 16);
   return texture(c);
 }
@@ -63,17 +63,19 @@ export function clothTexture() { // matching plain black for the sleeves
 
 export function denimTexture() { // one leg: u around, v from hem to hip
   const [c, g] = canvas(512, 1024), r = rng(12);
-  g.fillStyle = '#25272c'; g.fillRect(0, 0, 512, 1024);
+  g.fillStyle = '#2a3546'; g.fillRect(0, 0, 512, 1024);
   g.save(); g.translate(384, 330); g.scale(0.55, 2); // worn thigh
   const q = g.createRadialGradient(0, 0, 0, 0, 0, 170);
-  q.addColorStop(0, 'rgba(125,130,140,.42)'); q.addColorStop(1, 'rgba(125,130,140,0)');
+  q.addColorStop(0, 'rgba(134,156,184,.62)'); q.addColorStop(1, 'rgba(134,156,184,0)');
   g.fillStyle = q; g.fillRect(-200, -200, 400, 400); g.restore();
+  g.filter = 'blur(5px)';
   for (let i = 0; i < 70; i++) { // creases
     const x = r() * 512, y = r() * 1024, w = 40 + r() * 110, k = (r() - 0.5) * 40;
     for (const [o, col] of [[0, 'rgba(0,0,0,.33)'], [5, 'rgba(150,155,165,.15)']]) {
       g.strokeStyle = col; g.lineWidth = 3 + r() * 5; g.beginPath(); g.moveTo(x, y + o); g.quadraticCurveTo(x + w / 2, y + o + k, x + w, y + o + k * 0.6); g.stroke();
     }
   }
+  g.filter = 'none';
   for (let i = 0; i < 2600; i++) { g.fillStyle = r() > 0.5 ? 'rgba(170,175,185,.07)' : 'rgba(0,0,0,.14)'; g.fillRect(r() * 512, r() * 1024, 1, 10 + r() * 50); }
   g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, 5, 1024); g.fillRect(253, 0, 5, 1024);
   grain(g, 512, 1024, 22);
@@ -109,7 +111,7 @@ export function hairTexture() {
 
 export function armTexture() { // u runs around the arm, v from shoulder to wrist
   const [c, g] = canvas(512, 1024), r = rng(21);
-  g.fillStyle = '#d8b5a0'; g.fillRect(0, 0, 512, 1024);
+  g.fillStyle = '#dcb9a4'; g.fillRect(0, 0, 512, 1024);
   smudge(g, 512, 1024, 60, 90, 'rgba(150,90,75,.13)', 'rgba(255,235,220,.12)', 14);
   g.strokeStyle = 'rgba(38,48,54,.82)'; g.lineCap = 'round';
   const branch = (x, y, a, len, w) => {
@@ -125,66 +127,91 @@ export function armTexture() { // u runs around the arm, v from shoulder to wris
 }
 
 // Painted in centimetres: x -10..10, y -13..13, origin at the middle of the face.
+// The sculpt does most of the shading; this adds colour, soft creases, brows, lashes and lips.
 export function faceTexture() {
-  const [c, g] = canvas(1024), r = rng(17);
-  g.fillStyle = '#d6b29d'; g.fillRect(0, 0, 1024, 1024);
-  g.translate(512, 512); g.scale(51.2, -39.385); g.lineCap = 'round';
+  const N = 2048, [c, g] = canvas(N), r = rng(17);
+  g.fillStyle = '#dfbca8'; g.fillRect(0, 0, N, N);
+  g.translate(N / 2, N / 2); g.scale(N / 20, -N / 26); g.lineCap = 'round';
   const blob = (x, y, rx, ry, col, rot = 0) => {
     g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry);
-    const q = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-    q.addColorStop(0, `rgba(${col})`); q.addColorStop(1, `rgba(${col.replace(/[\d.]+$/, '0')})`);
+    const q = g.createRadialGradient(0, 0, 0, 0, 0, 1), a = +col.match(/[\d.]+$/)[0], rgb = col.replace(/,[^,]+$/, '');
+    for (let i = 0; i <= 6; i++) q.addColorStop(i / 6, `rgba(${rgb},${a * (0.5 + 0.5 * Math.cos((i / 6) * Math.PI))})`);
     g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore();
   };
-  for (let i = 0; i < 260; i++) blob(r() * 18 - 9, r() * 24 - 12, 0.3 + r() * 1.2, 0.3 + r(), r() > 0.5 ? '165,100,82,0.07' : '255,232,215,0.07');
-  // big planes of the face
-  blob(0, 6.8, 5, 3, '240,212,192,0.35');
-  blob(0, -1.2, 0.8, 3.2, '248,222,204,0.45');
-  blob(0, -2.9, 1.7, 1, '185,105,88,0.38');
-  blob(0, -9.4, 2, 1.3, '240,208,188,0.3');
-  blob(0, -7.35, 2, 0.6, '110,62,50,0.42');
-  blob(0, -11.8, 7, 2.6, '95,58,48,0.5');
+  for (let i = 0; i < 420; i++) blob(r() * 18 - 9, r() * 24 - 12, 0.25 + r() * 1.1, 0.25 + r() * 0.9, r() > 0.5 ? '178,108,90,0.07' : '255,236,220,0.08');
+  blob(0, -2.9, 1.9, 1.1, '196,116,98,0.3');
+  blob(0, -9.6, 2.2, 1.4, '214,140,120,0.16');
+  blob(0, -4.3, 1.5, 0.5, '140,82,68,0.22');
+  blob(0, -7.75, 2.1, 0.55, '125,74,62,0.34');
+  blob(0, -12, 8, 2, '95,58,48,0.45');
   for (const s of [-1, 1]) {
-    blob(s * 4.3, -2.2, 2.4, 1.6, '200,118,100,0.25');
-    blob(s * 6.1, -5.8, 1.7, 4.2, '110,68,56,0.42', s * -0.3);
-    blob(s * 1.15, -1.4, 0.6, 3, '130,80,66,0.32');
-    blob(s * 1.65, -4.4, 0.5, 1.5, '125,72,60,0.28', s * 0.4);
-    blob(s * 7.4, 3.5, 2.2, 5, '110,68,56,0.35');
-    blob(s * 1.5, 1.0, 1, 1.4, '95,54,46,0.5');
-    blob(s * 3.1, 0.75, 2.5, 1.45, '88,50,44,0.62');
-    blob(s * 3.0, -0.75, 1.8, 0.55, '120,72,68,0.42', s * 0.12);
-    blob(s * 0.78, -3.3, 0.42, 0.24, '52,24,20,0.95');
-    g.save(); g.scale(s, 1); // draw one eye, x growing outward
-    const lid = new Path2D('M1.75 .12 C2.2 .62 3.5 .92 4.6 .42 C4.1 -.1 2.7 -.3 1.75 .12Z');
-    g.fillStyle = '#b9aca4'; g.fill(lid);
-    g.save(); g.clip(lid);
-    g.fillStyle = '#1d2422'; g.beginPath(); g.arc(3.12, 0.33, 0.6, 0, 7); g.fill();
-    g.fillStyle = '#4c5b58'; g.beginPath(); g.arc(3.12, 0.28, 0.45, 0, 7); g.fill();
-    g.fillStyle = '#080909'; g.beginPath(); g.arc(3.12, 0.32, 0.25, 0, 7); g.fill();
-    blob(3.1, 0.88, 1.9, 0.55, '18,8,8,0.95');
-    blob(1.9, 0.15, 0.4, 0.3, '140,75,68,0.7');
-    g.restore();
-    g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(3.12 + s * 0.18, 0.44, 0.075, 0, 7); g.fill();
-    g.strokeStyle = '#1b100e'; g.lineWidth = 0.2; g.stroke(new Path2D('M1.75 .12 C2.2 .62 3.5 .92 4.72 .38'));
-    g.strokeStyle = 'rgba(85,45,38,.75)'; g.lineWidth = 0.09; g.stroke(new Path2D('M4.6 .4 C4.1 -.1 2.7 -.3 1.75 .12'));
-    g.stroke(new Path2D('M1.95 .62 C2.7 1.12 3.8 1.2 4.8 .72'));
-    for (let i = 0; i < 150; i++) { // brow hairs: low and nearly straight
-      const t = r(), x = 1.25 + t * 4, y = 1.62 + Math.sin(t * 2.6) * 0.42 - t * 0.12 + (r() - 0.5) * 0.52 * (1 - t * 0.6);
-      g.strokeStyle = `rgba(${48 + r() * 25},${34 + r() * 16},${27 + r() * 12},.75)`; g.lineWidth = 0.05 + r() * 0.05;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.35, y + 0.2 - t * 0.28); g.stroke();
+    blob(s * 4.6, -2.6, 2.6, 2, '205,118,100,0.14');
+    blob(s * 1.3, 0.9, 0.9, 1.5, '105,60,52,0.5');
+    blob(s * 3.15, 0.75, 2.4, 1.35, '96,54,48,0.62');
+    blob(s * 3.0, -0.75, 1.9, 0.5, '150,94,88,0.28', s * 0.1);
+    blob(s * 0.78, -3.95, 0.38, 0.2, '60,28,22,0.9', s * 0.3);
+    blob(s * 2.1, -3.45, 0.25, 0.6, '150,88,74,0.3');
+    blob(s * 6.8, -6.5, 1.6, 4, '130,82,68,0.25', s * -0.25);
+    g.save(); g.scale(s, 1); // one eye, x growing outward
+    const top = 'M1.75 .22 C2.2 .56 3.0 .74 3.65 .66 C4.15 .58 4.5 .36 4.66 .1', lid = new Path2D(top + ' C4.1 -.1 3.5 -.16 2.95 -.12 C2.4 -.07 2.0 .06 1.75 .22Z');
+    g.strokeStyle = 'rgba(160,88,80,.7)'; g.lineWidth = 0.13; g.stroke(lid);
+    g.save(); g.translate(0, 0.05); g.strokeStyle = '#23130f'; g.lineWidth = 0.19; g.stroke(new Path2D(top)); g.restore();
+    for (let i = 0; i < 26; i++) { // lashes
+      const t = i / 25, x = 2.1 + t * 2.6, y = 0.5 + Math.sin(t * 2.5 + 0.25) * 0.2 - t * 0.34;
+      g.strokeStyle = 'rgba(30,17,13,.6)'; g.lineWidth = 0.035; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.06 + t * 0.16, y + 0.2 + r() * 0.08); g.stroke();
+    }
+    g.strokeStyle = 'rgba(110,62,54,.6)'; g.lineWidth = 0.1; g.stroke(new Path2D('M1.95 .62 C2.6 .98 3.7 1.08 4.75 .5')); // lid fold
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(lid); g.globalCompositeOperation = 'source-over';
+    blob(3.3, 1.98, 2.3, 0.5, '110,76,56,0.55');
+    for (let i = 0; i < 420; i++) { // soft, low, nearly straight brow
+      const t = r(), thick = 0.72 * Math.sin(Math.min(1, t * 1.5 + 0.35) * 1.57) * (1 - t * 0.72), x = 1.35 + t * 3.9;
+      const y = 1.62 + Math.sin(t * 2.5) * 0.26 - t * 0.08 + (r() - 0.5) * thick;
+      g.strokeStyle = `rgba(${112 + r() * 34},${84 + r() * 24},${66 + r() * 20},.4)`; g.lineWidth = 0.025 + r() * 0.025;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.2 + t * 0.12, y + 0.17 - t * 0.25); g.stroke();
     }
     g.restore();
   }
-  g.save(); g.translate(0, -0.7); g.scale(0.9, 0.86);
-  g.fillStyle = '#b57f72';
-  g.fill(new Path2D('M-2.4 -5.6 C-1.5 -5.15 -.7 -4.85 0 -5.05 C.7 -4.85 1.5 -5.15 2.4 -5.6 C1.5 -6.75 -1.5 -6.75 -2.4 -5.6Z'));
-  blob(0, -5.25, 2.1, 0.32, '120,66,58,0.45');
-  g.strokeStyle = '#5a2d29'; g.lineWidth = 0.13;
-  g.stroke(new Path2D('M-2.5 -5.68 C-1.2 -5.45 -.5 -5.62 0 -5.53 C.5 -5.62 1.2 -5.45 2.5 -5.68'));
-  blob(0, -6.05, 1.2, 0.3, '225,175,162,0.5'); g.restore();
-  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(110,62,48,${0.1 + r() * 0.25})`; g.beginPath(); g.arc((r() - 0.5) * 12, -5 + r() * 5, 0.03 + r() * 0.035, 0, 7); g.fill(); }
-  g.fillStyle = 'rgba(70,38,32,.85)'; g.beginPath(); g.arc(-3.9, -4.4, 0.09, 0, 7); g.fill();
-  g.setTransform(1, 0, 0, 1, 0, 0); grain(g, 1024, 1024, 13);
+  // Mouth: full lower lip, corners turned slightly down.
+  g.save(); g.translate(0, -0.62); g.scale(0.9, 0.9); g.filter = 'blur(4px)';
+  g.fillStyle = '#c9857e'; g.fill(new Path2D('M-2.45 -6.3 C-1.6 -5.6 -.75 -5.22 -.35 -5.24 C-.15 -5.26 -.1 -5.36 0 -5.36 C.1 -5.36 .15 -5.26 .35 -5.24 C.75 -5.22 1.6 -5.6 2.45 -6.3 C1.6 -6.2 -1.6 -6.2 -2.45 -6.3Z'));
+  g.fillStyle = '#d5968e'; g.fill(new Path2D('M-2.4 -6.3 C-1.5 -6.05 1.5 -6.05 2.4 -6.3 C1.6 -7.1 .8 -7.32 0 -7.32 C-.8 -7.32 -1.6 -7.1 -2.4 -6.3Z')); g.filter = 'none';
+  blob(0, -6.75, 1.2, 0.3, '240,196,184,0.4');
+  g.strokeStyle = 'rgba(104,54,48,.8)'; g.lineWidth = 0.1; g.stroke(new Path2D('M-2.35 -6.3 C-1.7 -6.14 -.7 -6.05 0 -6.16 C.7 -6.05 1.7 -6.14 2.35 -6.3')); g.restore();
+  for (let i = 0; i < 26; i++) { const x = (r() - 0.5) * 3.8; g.strokeStyle = 'rgba(140,74,68,.16)'; g.lineWidth = 0.03; g.beginPath(); g.moveTo(x, -6.3); g.lineTo(x * 1.06, -6.95); g.stroke(); }
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(140,84,64,${0.08 + r() * 0.2})`; g.beginPath(); g.arc((r() - 0.5) * 11, -4.5 + r() * 5, 0.02 + r() * 0.03, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(84,48,40,.8)'; g.beginPath(); g.arc(-3.9, -4.6, 0.075, 0, 7); g.fill();
+  g.setTransform(1, 0, 0, 1, 0, 0); grain(g, N, N, 12);
+  const t = texture(c, { repeat: false }); t.anisotropy = 8; return t;
+}
+
+export function eyeTexture() { // the eyeball seen straight on
+  const [c, g] = canvas(256), r = rng(2);
+  g.fillStyle = '#cfc4bc'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#20221f'; g.beginPath(); g.arc(128, 128, 62, 0, 7); g.fill();
+  const q = g.createRadialGradient(128, 128, 18, 128, 128, 58); q.addColorStop(0, '#8a9490'); q.addColorStop(0.45, '#8ea0a4'); q.addColorStop(1, '#4a5a60');
+  g.fillStyle = q; g.beginPath(); g.arc(128, 128, 57, 0, 7); g.fill();
+  for (let i = 0; i < 90; i++) { const a = r() * 6.28; g.strokeStyle = r() > 0.5 ? 'rgba(170,180,165,.2)' : 'rgba(10,14,14,.28)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(128 + Math.cos(a) * 24, 128 + Math.sin(a) * 24); g.lineTo(128 + Math.cos(a) * 54, 128 + Math.sin(a) * 54); g.stroke(); }
+  g.fillStyle = '#070707'; g.beginPath(); g.arc(128, 128, 25, 0, 7); g.fill();
+  const lid = g.createLinearGradient(0, 40, 0, 120); lid.addColorStop(0, 'rgba(20,10,8,.95)'); lid.addColorStop(1, 'rgba(20,10,8,0)'); // shade under the upper lid
+  g.fillStyle = lid; g.fillRect(0, 0, 256, 120);
+  g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(144, 106, 6, 0, 7); g.fill();
   return texture(c, { repeat: false });
+}
+
+export function snakeTexture() { // cream skin with dark-edged scales
+  const [c, g] = canvas(256), img = g.createImageData(256, 256), r = rng(9), n = 8;
+  const pts = Array.from({ length: n * n }, () => [0.5 + (r() - 0.5) * 0.7, 0.5 + (r() - 0.5) * 0.7]);
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const X = (x / 256) * n, Y = (y / 256) * n, ix = Math.floor(X), iy = Math.floor(Y); let a = 9, b = 9;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const p = pts[((iy + j + n) % n) * n + ((ix + i + n) % n)], d = Math.hypot(ix + i + p[0] - X, iy + j + p[1] - Y);
+      if (d < a) { b = a; a = d; } else if (d < b) b = d;
+    }
+    const e = Math.min(1, (b - a) / 0.16) ** 2, o = (y * 256 + x) * 4;
+    [[62, 150], [55, 142], [46, 126]].forEach(([d, l], k) => { img.data[o + k] = d + (l - d) * e - a * 30; }); img.data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0); grain(g, 256, 256, 20);
+  return texture(c);
 }
 
 export function floorTexture() { // stained, cracked concrete

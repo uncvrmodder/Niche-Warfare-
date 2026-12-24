@@ -20,11 +20,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x07090a);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.22;
+scene.environmentIntensity = 0.32;
 scene.fog = new THREE.Fog(0x07090a, 9, 34);
 // One hard work light from high beside the mirror, plus a dim cool fill from behind.
 const sun = new THREE.DirectionalLight(0xffeed2, 2.1);
-sun.position.set(5.5, 9, -7.5); sun.castShadow = true;
+sun.position.set(2.5, 8.5, -9); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.015;
 Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, far: 30 });
 const rim = new THREE.DirectionalLight(0x7f9fc4, 0.9); rim.position.set(-6, 5, 7); scene.add(rim);

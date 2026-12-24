@@ -120,34 +120,57 @@ function armRing(side, s, keys, from, to, wrinkle = () => 0) {
 // ---- Head ------------------------------------------------------------------------------------
 const bump = (x, y, cx, cy, sx, sy) => Math.exp(-(((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2));
 const HEAD_MID = 0.095; // face centre above the head joint
+const EYE = V(0.0315, 0.005, -0.0715), EYE_R = 0.0122;
 
-function headGeometry() {
-  const nu = 104, nv = 84, pos = [], uv = [], idx = [];
+// Skull and jaw outline by height: half width, depth in front, depth behind.
+const SKULL = [
+  [-0.116, 0.004, 0.044, -0.03], [-0.1145, 0.0155, 0.062, -0.012], [-0.11, 0.025, 0.0735, 0.004], [-0.1, 0.034, 0.081, 0.022], [-0.085, 0.0442, 0.0845, 0.042],
+  [-0.065, 0.0538, 0.0855, 0.064], [-0.045, 0.0608, 0.086, 0.083], [-0.02, 0.0672, 0.087, 0.096], [0.005, 0.0715, 0.088, 0.101], [0.03, 0.0735, 0.0895, 0.101],
+  [0.06, 0.071, 0.083, 0.093], [0.085, 0.057, 0.064, 0.074], [0.098, 0.04, 0.044, 0.052], [0.105, 0.0225, 0.025, 0.03], [0.108, 0.002, 0.002, 0.003]];
+
+function skull(az, y, out = 0) { // point on the bare head; az 0 is the front, +az toward +X
+  const [w, f, b] = sample(SKULL, y), c = Math.cos(az), sn = Math.sin(az), e = c > 0 ? 0.88 : 1;
+  return V(Math.sign(sn) * Math.abs(sn) ** e * (w + out), y, c > 0 ? -(c ** e) * (f + out) : -c * (b + out));
+}
+
+function face(px, py) { // sculpted relief, in metres, pushed forward from the skull
+  const ax = Math.abs(px), S = smoothstep;
+  let f = 0;
+  const tip = S(-py, -0.012, 0.028), under = 1 - S(-py, 0.0295, 0.0475);
+  f += bump(px, 0, 0, 0, 0.0062 + 0.004 * tip, 1) * (0.003 + 0.0092 * tip) * S(-py, -0.024, -0.002) * under;
+  f += bump(px, py, 0, -0.0315, 0.0108, 0.0098) * 0.0088;
+  f += bump(ax, py, 0.0125, -0.0345, 0.006, 0.0064) * 0.0064;
+  f -= bump(ax, py, 0.031, 0.008, 0.017, 0.0105) * 0.0065 + bump(ax, py, 0.0145, 0.008, 0.0055, 0.008) * 0.0035;
+  f += bump(ax, py, 0.03, 0.0225, 0.023, 0.0075) * 0.0042 + bump(px, py, 0, 0.022, 0.011, 0.01) * 0.0018;
+  f += bump(ax, py, 0.038, -0.034, 0.02, 0.02) * 0.0045;
+  f += bump(ax, py, 0.0265, -0.046, 0.009, 0.012) * 0.0012;
+  f += bump(px, py, 0, -0.06, 0.027, 0.017) * 0.0045;
+  f += bump(ax, py, 0.006, -0.0565, 0.0105, 0.004) * 0.0054 + bump(px, py, 0, -0.0668, 0.0142, 0.005) * 0.0072;
+  f -= bump(px, py, 0, -0.0612, 0.021, 0.0019) * 0.0028 + bump(ax, py, 0.0232, -0.0632, 0.004, 0.004) * 0.0014;
+  f -= bump(px, py, 0, -0.048, 0.0032, 0.006) * 0.0013 + bump(px, py, 0, -0.0775, 0.017, 0.005) * 0.0036;
+  f += bump(px, py, 0, -0.096, 0.019, 0.011) * 0.0045;
+  return f;
+}
+
+// Head surface, or with cap set, a slightly larger shell that stops at the hairline.
+function headGeometry(cap = false) {
+  const nu = cap ? 64 : 128, nv = cap ? 50 : 118, pos = [], uv = [], idx = [], keep = [];
   for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) {
-    const v = (i / nv) * Math.PI, t = (j / nu) * 2 - 1;
-    const a = Math.sign(t) * Math.abs(t) ** 1.45 * Math.PI; // more detail at the front
-    const y = Math.cos(v), sx = Math.sin(v) * Math.sin(a), sz = -Math.sin(v) * Math.cos(a);
-    const low = smoothstep(-y, 0.1, 0.95), front = smoothstep(-sz, 0.05, 0.6);
-    let px = Math.sign(sx) * Math.abs(sx) ** 0.92 * 0.079 * (1 - 0.27 * low ** 1.5), py = y * (y > 0 ? 0.108 : 0.113);
-    let pz = sz > 0 ? sz * 0.1 * (1 - 0.35 * low) : -(Math.abs(sz) ** 0.82) * (0.089 - 0.006 * low);
-    const ax = Math.abs(px);
-    let f = 0;
-    const tip = smoothstep(-py, -0.018, 0.027);
-    f += bump(px, 0, 0, 0, 0.0085 + 0.003 * tip, 1) * (0.005 + 0.017 * tip) * smoothstep(-py, -0.03, -0.004) * (1 - smoothstep(-py, 0.026, 0.036));
-    f += bump(ax, py, 0.011, -0.028, 0.006, 0.006) * 0.006;
-    f -= bump(ax, py, 0.031, 0.006, 0.017, 0.011) * 0.0105;
-    f += bump(ax, py, 0.031, 0.004, 0.012, 0.0075) * 0.0045;
-    f += bump(ax, py, 0.028, 0.025, 0.026, 0.008) * 0.005;
-    f += bump(ax, py, 0.045, -0.018, 0.014, 0.014) * 0.004;
-    f -= bump(ax, py, 0.044, -0.052, 0.014, 0.018) * 0.004;
-    f += bump(px, py, 0, -0.053, 0.02, 0.0045) * 0.0038 + bump(px, py, 0, -0.0605, 0.017, 0.0045) * 0.0046;
-    f -= bump(px, py, 0, -0.071, 0.017, 0.005) * 0.002;
-    f += bump(px, py, 0, -0.095, 0.02, 0.014) * 0.006;
-    pz -= f * front;
-    pos.push(px, (py > 0 ? py : py * 0.9) + HEAD_MID, pz); uv.push(px / 0.2 + 0.5, py / 0.26 + 0.5);
+    const k = i / nv, t = (j / nu) * 2 - 1, az = Math.sign(t) * Math.abs(t) ** 1.4 * Math.PI; // finer at the front
+    const y = lerp(0.108, -0.116, k < 0.12 ? k * k / 0.24 + k * 0.5 : k); // finer at the crown
+    const p = skull(az, y, cap ? 0.0025 : 0), front = smoothstep(Math.cos(az), 0.05, 0.55);
+    if (!cap && p.z < 0) {
+      p.z -= face(p.x, p.y) * front;
+      // Eyelids wrap over the eyeball.
+      const dx = Math.abs(p.x) - EYE.x, dy = p.y - EYE.y, q = (EYE_R + 0.0011) ** 2 - dx * dx - dy * dy;
+      if (q > 0) { const lid = EYE.z - Math.sqrt(q), k2 = clamp(0.5 + (p.z - lid) / 0.005, 0, 1); p.z = lerp(p.z, lid, k2) - 0.00125 * k2 * (1 - k2) * 4; }
+    }
+    pos.push(p.x, p.y + HEAD_MID, p.z); uv.push(p.x / 0.2 + 0.5, p.y / 0.26 + 0.5);
+    const a = Math.abs(az); keep.push(p.y > (a < 1.25 ? lerp(0.08, 0.03, smoothstep(a, 0.1, 1.25)) : lerp(0.03, -0.07, smoothstep(a, 1.25, 1.9))));
   }
   for (let i = 0; i < nv; i++) for (let j = 0; j < nu; j++) {
-    const a = i * (nu + 1) + j, b = a + nu + 1; idx.push(a, a + 1, b, b, a + 1, b + 1);
+    const a = i * (nu + 1) + j, b = a + nu + 1;
+    if (!cap || (keep[a] && keep[a + 1] && keep[b] && keep[b + 1])) idx.push(a, a + 1, b, b, a + 1, b + 1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -156,33 +179,40 @@ function headGeometry() {
   return g;
 }
 
-const BLONDE = new THREE.Color('#eee0bd'), SAND = new THREE.Color('#b2986c'), ROOT = new THREE.Color('#6d5638'), INK = new THREE.Color('#1c1715');
+function eyeGeometry() { // unit-mapped so the iris texture faces forward
+  const g = new THREE.SphereGeometry(EYE_R, 28, 20), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / (2 * EYE_R) + 0.5, p.getY(i) / (2 * EYE_R) + 0.5);
+  return g;
+}
 
-// Choppy, centre-parted hair: a blonde top layer ending around the jaw, over longer black lengths.
-// Each lock is a curved ribbon with a strand texture that frays at the tip.
+const PLATINUM = new THREE.Color('#f7f3e8'), ASH = new THREE.Color('#b5a992'), ROOT = new THREE.Color('#b3a993'), INK = new THREE.Color('#1a1513');
+
+// One long, centre-parted cut: silver-platinum that fades through ash into black from about nose level.
+// Each lock is a curved ribbon tapering to a point, with a strand texture that frays at the tip.
 function hairGeometry() {
-  const r = TX.rng(77), pos = [], col = [], uv = [], nor = [], idx = [];
-  const at = (az, el, k) => V(Math.sin(az) * Math.cos(el) * 0.082 * k, Math.sin(el) * 0.111 * k, -Math.cos(az) * Math.cos(el) * 0.1 * k);
-  const lock = ({ side, az, width, end, puff, part, black = false, flick = 0 }) => {
-    const top = lerp(0.86, Math.PI / 2, 1 - Math.abs(part * 2 - 1));
-    const root = at(part > 0.5 ? Math.PI : 0, top, black ? 1.0 : 1.05 + puff * 0.35); root.x += side * 0.003;
-    const A = side * az, out = 1.09 + puff, drift = (r() - 0.5) * 0.34;
-    const pts = [root, at(A * 0.85, 1.0, 1.1 + puff * 0.9), at(A, 0.5, out + 0.03), at(A + drift * 0.5, 0, out + 0.06)];
-    const tip = at(A + drift, 0, out + 0.05 + flick);
-    pts.push(at(A + drift, 0, out + 0.09).setY(end * 0.55), tip.setY(end));
-    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), n = 18, m = 4;
-    const tint = 0.8 + r() * 0.4, warm = r() * 0.5, u0 = r() * 0.62, base = pos.length / 3;
+  const r = TX.rng(1234), pos = [], col = [], uv = [], nor = [], idx = [];
+  const lock = ({ side, az, width, end, off, part, black = false, wave = 0.005, shade = 1, tuck = 0.5 }) => {
+    const drift = (r() - 0.5) * 0.24, ph = r() * 6, low = (y) => Math.max(y, black ? -0.06 : -0.03);
+    const on = (a, y, o) => { const p = skull(side * a, low(y), o); p.y = y; return p; };
+    // Front locks start at the parting and open out, leaving a pointed arch of forehead.
+    const arch = 1 - smoothstep(az, 0.6, 1.5), zr = lerp(-0.067, 0.062, part);
+    const root = V(side * (0.0015 + r() * 0.002), 0.1085 - (zr - 0.004) ** 2 * 5 + (black ? -0.002 : 0.004), zr);
+    const pts = [root, V(side * 0.021, root.y + (black ? -0.004 : 0.002), zr * 0.96), on(az * lerp(0.85, 0.42, arch), 0.09, 0.0095 + off), on(az * lerp(1, 0.76, arch), 0.062, 0.0085 + off), on(az * lerp(1, 0.94, arch), 0.026, 0.0095 + off),
+      on(az + drift * 0.5, lerp(0.02, end, 0.5), 0.01 + off), on(az + drift, end, 0.012 + off * 0.6 + (tuck - 0.5) * 0.045)];
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), n = 16, m = 3;
+    const tint = (0.84 + r() * 0.26) * shade, warm = r() ** 2 * 0.4, fade = -0.012 - r() * 0.026, u0 = r() * 0.7, base = pos.length / 3;
     for (let i = 0; i <= n; i++) {
       const t = i / n, p = curve.getPoint(t), tan = curve.getTangent(t);
-      const normal = V(p.x, Math.max(p.y, 0), p.z).normalize(), across = tan.cross(normal).normalize();
-      const w = width * (0.4 + 0.6 * smoothstep(t, 0, 0.3)) * (1 - 0.6 * smoothstep(t, 0.6, 1));
-      const c = black ? INK.clone() : ROOT.clone().lerp(BLONDE, smoothstep(t, 0, 0.13)).lerp(SAND, warm * 0.6 + 0.5 * smoothstep(t, 0.7, 1));
-      // Deeper locks sit in shadow, which separates the layers.
-      c.multiplyScalar(tint * (black ? 1 : lerp(0.6, 1, smoothstep(puff, 0, 0.07))));
+      const normal = V(p.x, Math.max(p.y - 0.01, 0), p.z).normalize(), across = tan.cross(normal).normalize();
+      p.addScaledVector(across, Math.sin(t * 7 + ph) * wave * t);
+      const w = width * (0.35 + 0.65 * smoothstep(t, 0, 0.35)) * (1 - 0.85 * smoothstep(t, 0.72, 1));
+      const c = ROOT.clone().lerp(PLATINUM, smoothstep(t, 0, 0.1)).lerp(ASH, Math.min(1, warm + smoothstep(-p.y, -fade - 0.024, -fade)));
+      c.lerp(INK, smoothstep(-p.y, -fade - 0.004, -fade + 0.024));
+      c.multiplyScalar(tint);
       for (let j = 0; j <= m; j++) {
-        const u = (j / m) * 2 - 1, q = p.clone().addScaledVector(across, u * w).addScaledVector(normal, (1 - u * u) * w * 0.4);
-        pos.push(q.x, q.y + HEAD_MID, q.z); col.push(c.r, c.g, c.b); uv.push(u0 + (j / m) * 0.36, t);
-        const N = normal.clone().addScaledVector(across, u * 0.75).normalize(); nor.push(N.x, N.y, N.z);
+        const u = (j / m) * 2 - 1, q = p.clone().addScaledVector(across, u * w).addScaledVector(normal, (1 - u * u) * w * 0.55);
+        pos.push(q.x, q.y + HEAD_MID, q.z); col.push(c.r, c.g, c.b); uv.push(u0 + (j / m) * 0.28, t);
+        const N = normal.clone().addScaledVector(across, u * 0.7).normalize(); nor.push(N.x, N.y, N.z);
       }
     }
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
@@ -190,20 +220,24 @@ function hairGeometry() {
     }
   };
   for (const side of [-1, 1]) {
-    for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 17; i++) {
-      const f = (i + r()) / 17;
-      lock({ side, az: lerp(1.0, Math.PI + 0.1, f), width: 0.015 + r() * 0.007, end: -0.115 - r() * 0.07, puff: 0.02 + layer * 0.05, part: 0.35 + f * 0.6, black: true, flick: r() * 0.2 });
+    for (let i = 0; i < 46; i++) { // black lengths, close to the neck
+      const f = (i + r()) / 46;
+      lock({ side, az: lerp(1.35, Math.PI + 0.1, f), width: 0.013 + r() * 0.008, end: -0.135 - r() * 0.055, off: -0.007 + r() * 0.009, part: 0.55 + f * 0.4, black: true, tuck: 0.3 });
     }
-    for (let layer = 0; layer < 4; layer++) for (let i = 0; i < 19; i++) {
-      const f = (i + r()) / 19;
-      lock({ side, az: lerp(0.78, Math.PI + 0.1, f), width: 0.012 + r() * 0.009, end: -0.018 - r() ** 1.4 * 0.085 + layer * 0.004,
-        puff: layer * 0.03 + r() * 0.06, part: clamp(f * 0.9 + r() * 0.1, 0, 1), flick: (r() - 0.35) * 0.16 });
+    for (let layer = 0; layer < 3; layer++) for (let i = 0; i < 24; i++) {
+      const f = (i + r()) / 24;
+      lock({ side, az: lerp(0.86, Math.PI + 0.1, f), width: 0.0085 + r() * 0.006, end: (r() < 0.25 ? -0.055 : -0.115) - r() * 0.05 + layer * 0.004,
+        off: layer * 0.0035 + r() * 0.004, part: clamp(0.1 + f * 0.85 + (r() - 0.5) * 0.15, 0, 1), shade: 0.62 + layer * 0.19, tuck: 0.4 + r() * 0.6 });
     }
-    for (let i = 0; i < 16; i++) { // fringe swept off the parting, over the temples and cheekbones
-      const k = r();
-      lock({ side, az: 0.52 + k * 0.42, width: 0.004 + r() * 0.007, end: lerp(0.012, -0.05, k) - r() * 0.035, puff: 0.05 + r() * 0.09, part: r() * 0.14, flick: r() * 0.05 });
+    for (let i = 0; i < 15; i++) { // front pieces that sweep past the outer brow
+      const k = (i + r()) / 15;
+      lock({ side, az: 0.62 + k * 0.36, width: 0.005 + r() * 0.005, end: lerp(-0.035, -0.12, k) - r() * 0.04, off: r() * 0.007, part: r() * 0.2, tuck: 0.3 });
     }
+    for (let i = 0; i < 11; i++) // loose wisps over the forehead
+      lock({ side, az: 0.42 + r() * 0.3, width: 0.0014 + r() * 0.0016, end: 0.012 - r() * 0.05, off: -0.002 + r() * 0.006, part: r() * 0.12, wave: 0.007 });
   }
+  // On one side a few longer strands fall past the eye to the jaw.
+  for (let i = 0; i < 6; i++) lock({ side: -1, az: 0.52 + i * 0.06, width: 0.0022 + r() * 0.0022, end: -0.055 - r() * 0.05, off: 0.001 + r() * 0.005, part: r() * 0.1, wave: 0.006, tuck: 0.2 });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -241,9 +275,8 @@ function handGroup(s, mat, gripping) {
 function beltBuckle(leather, metal) { // sits on the hips, facing -Z
   const g = new THREE.Group();
   const add = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); };
-  for (const y of [-1, 1]) add(0.058, 0.008, 0.008, 0, y * 0.022, -0.006, metal);
-  for (const x of [-1, 1]) add(0.008, 0.052, 0.008, x * 0.026, 0, -0.006, metal);
-  add(0.056, 0.005, 0.005, 0, 0, -0.011, metal);
+  add(0.078, 0.047, 0.007, 0, 0, -0.005, metal);
+  add(0.066, 0.036, 0.003, 0, 0, -0.0095, metal);
   add(0.012, 0.045, 0.009, -0.055, 0, -0.001, leather);
   return g;
 }
@@ -252,9 +285,9 @@ function chainGeometry() { // lies on the collar and dips at the front
   const pts = [];
   for (let i = 0; i < 40; i++) {
     const a = (i / 40) * Math.PI * 2, f = Math.max(0, -Math.sin(a)); // f: 1 at the front
-    pts.push(V(Math.cos(a) * 0.053, 1.532 - f ** 1.5 * 0.019, 0.017 + Math.sin(a) * (0.056 + f ** 2 * 0.007)));
+    pts.push(V(Math.cos(a) * 0.056, 1.532 - f ** 1.5 * 0.019, 0.017 + Math.sin(a) * (0.056 + f ** 2 * 0.007)));
   }
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.0019, 6, true);
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.0012, 6, true);
 }
 
 function bootGeometries(k, s) {
@@ -275,19 +308,21 @@ function assets() {
   const cloth = new THREE.MeshStandardMaterial({ map: TX.clothTexture(), roughness: 0.92 });
   const denim = new THREE.MeshStandardMaterial({ map: TX.denimTexture(), roughness: 0.95 });
   const leather = new THREE.MeshStandardMaterial({ map: TX.leatherTexture(), roughness: 0.55 });
+  const plate = new THREE.MeshStandardMaterial({ color: 0x4a463e, metalness: 0.7, roughness: 0.55 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd9b878, metalness: 0.9, roughness: 0.3 });
   const metal = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, metalness: 0.95, roughness: 0.25 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xd8b5a0, roughness: 0.6 });
-  const boot = new THREE.MeshStandardMaterial({ color: 0x0e0e10, roughness: 0.33 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xdcb9a4, roughness: 0.6 });
+  const boot = new THREE.MeshStandardMaterial({ map: TX.snakeTexture(), roughness: 0.45 });
   const body = [];
   const add = (geo, mat) => body.push([geo, mat]);
   const folds = (y) => (0.0026 * Math.sin(y * 88) + 0.0016 * Math.sin(y * 47 + 1)) * (1 - smoothstep(y, 0.99, 1.17));
   add(loft(vertical(TORSO, 0.945, 1.512, torsoWeights, folds), 56, 48, [1, 1], [true, false], 2.25), tee);
   add(loft(vertical([[0.897, 0.169, 0.119], [0.94, 0.167, 0.116]], 0.897, 0.94, () => ['hips', 1]), 2, 48, [1, 1], [false, false], 2.25), leather);
   add(loft(vertical([[0.77, 0.08, 0.055], [0.8, 0.142, 0.098], [0.85, 0.166, 0.118], [0.95, 0.162, 0.112]], 0.77, 0.95, () => ['hips', 1]), 12, 40, [2, 0.22], [true, true], 2.25), denim);
-  add(loft(vertical([[1.44, 0.054, 0.056, 0.018], [1.52, 0.046, 0.051, 0.018], [1.6, 0.048, 0.055, 0.014]], 1.44, 1.6,
+  add(loft(vertical([[1.44, 0.054, 0.056, 0.018], [1.52, 0.05, 0.053, 0.018], [1.6, 0.051, 0.055, 0.016]], 1.44, 1.6,
     (y) => { const q = smoothstep(y, 1.47, 1.57); return y < 1.46 ? ['chest', 1] : ['neck', 1 - q, 'head', q]; }), 12, 28), skin);
   for (const [k, s] of [['R', 1], ['L', -1]]) {
-    const armMat = new THREE.MeshStandardMaterial({ map: k === 'R' ? TX.armTexture() : null, color: k === 'R' ? 0xffffff : 0xd8b5a0, roughness: 0.6 });
+    const armMat = new THREE.MeshStandardMaterial({ map: k === 'R' ? TX.armTexture() : null, color: k === 'R' ? 0xffffff : 0xdcb9a4, roughness: 0.6 });
     const arm = [[0, 0.046, 0.05], [0.1, 0.044, 0.049], [0.2, 0.039, 0.043], [0.28, 0.036, 0.037], [0.34, 0.036, 0.039], [0.44, 0.029, 0.031], [0.52, 0.022, 0.027], [0.55, 0.02, 0.026]];
     add(loft(armRing(k, s, arm, 0.04, 0.55), 36, 24, [1, -1]), armMat);
     const sleeve = [[-0.05, 0.012, 0.02], [-0.025, 0.038, 0.047], [0.01, 0.052, 0.061], [0.06, 0.059, 0.064], [0.13, 0.062, 0.067], [0.225, 0.065, 0.071]];
@@ -300,7 +335,7 @@ function assets() {
     add(loft(vertical(leg, 0.045, 0.86, w, stack), 70, 32, [1, 1], [true, true]), denim);
     for (const g of bootGeometries(k, s)) add(g, boot);
   }
-  shared = { body, skin, head: headGeometry(), hair: hairGeometry(), face: TX.faceTexture(), strands: TX.hairTexture(), chain: chainGeometry(), leather, metal };
+  shared = { body, skin, head: headGeometry(), cap: headGeometry(true), hair: hairGeometry(), eye: eyeGeometry(), iris: TX.eyeTexture(), face: TX.faceTexture(), strands: TX.hairTexture(), chain: chainGeometry(), leather, metal, plate, gold };
   return shared;
 }
 
@@ -317,15 +352,22 @@ export class Avatar {
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
       this.group.add(m); m.bind(skeleton);
     }
-    this.headMats = [
-      new THREE.MeshStandardMaterial({ map: a.face, roughness: 0.58 }),
-      new THREE.MeshStandardMaterial({ map: a.strands, alphaTest: 0.5, vertexColors: true, roughness: 0.62, side: THREE.DoubleSide })];
-    [a.head, a.hair].forEach((geo, i) => {
-      const m = new THREE.Mesh(geo, this.headMats[i]); m.castShadow = true; this.bones.head.add(m); // no received shadows: hair this close to skin only makes streaks
-    });
-    const chain = new THREE.Mesh(a.chain, a.metal); chain.position.copy(J.chest).negate();
+    const skinMat = new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }); // eye openings are cut by alpha
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xa89f8c, roughness: 0.9 });
+    const hairMat = new THREE.MeshStandardMaterial({ map: a.strands, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide });
+    const eyeMat = new THREE.MeshStandardMaterial({ map: a.iris, roughness: 0.12 });
+    // Slightly larger than life, scaled about the eyes so the view still lines up.
+    const skullGroup = new THREE.Group(), k = 1.12; skullGroup.scale.setScalar(k); skullGroup.position.set(0, 0.1 * (1 - k), -0.088 * (1 - k)); this.bones.head.add(skullGroup);
+    this.headMats = [skinMat, capMat, hairMat, eyeMat];
+    for (const [geo, mat, x] of [[a.head, skinMat], [a.cap, capMat], [a.hair, hairMat], [a.eye, eyeMat, 1], [a.eye, eyeMat, -1]]) {
+      const m = new THREE.Mesh(geo, mat); // no received shadows: hair this close to skin only makes streaks
+      if (x) m.position.set(x * EYE.x, EYE.y + HEAD_MID, EYE.z); else m.castShadow = true;
+      if (x) m.rotation.y = Math.PI;
+      skullGroup.add(m);
+    }
+    const chain = new THREE.Mesh(a.chain, a.gold); chain.position.copy(J.chest).negate();
     this.bones.chest.add(chain);
-    const buckle = beltBuckle(a.leather, a.metal); buckle.position.set(0, 0.918 - J.hips.y, -0.119); this.bones.hips.add(buckle);
+    const buckle = beltBuckle(a.leather, a.plate); buckle.position.set(0, 0.918 - J.hips.y, -0.119); this.bones.hips.add(buckle);
 
     this.hands = {};
     for (const [k, s] of [['R', 1], ['L', -1]]) { this.hands[k] = handGroup(s, a.skin, k === 'R'); this.group.add(this.hands[k]); }
