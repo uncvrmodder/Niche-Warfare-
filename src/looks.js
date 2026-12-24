@@ -41,7 +41,7 @@ const CLOUD = { cut: 'cloud', root: '#150e0b', mid: '#4b3528', tip: '#8d6a51', c
 const GREEN = { cut: 'cloud', root: '#4a9a1c', mid: '#46a62c', tip: '#1f5a26', coil: '#241b15', crown: '#8fd433', barrels: true };
 const SHAG = { cut: 'layers', root: '#1a110d', mid: '#443127', tip: '#75594a' };
 
-const AUBURN = { cut: 'curls', root: '#26140f', mid: '#5c2c1f', tip: '#96502f', shine: 0.75 }, BROWN = { cut: 'curls', root: '#2e1f17', mid: '#6b4934', tip: '#a0754f', shine: 0.75 }, DARK = { cut: 'curls', root: '#1f1611', mid: '#4a3325', tip: '#7c5a3f', shine: 0.75 };
+const AUBURN = { cut: 'curls', root: '#2b1611', mid: '#6b3324', tip: '#ad6040', shine: 0.75 }, BROWN = { cut: 'curls', root: '#2e1f17', mid: '#6b4934', tip: '#a0754f', shine: 0.75 }, DARK = { cut: 'curls', root: '#241a14', mid: '#57402f', tip: '#8f6a4b', shine: 0.75 };
 
 export const LOOKS = {
   nettspend: {
@@ -139,7 +139,7 @@ export const LOOKS = {
     ],
   },
   bunii: {
-    name: 'Bunii', gun: 'hopper', skin: 0xd0a68b, ears: true, facialHair: 'thin', handInk: { L: 'clef' }, slim: 0.016, face: youngFace, septum: { color: 0x3a3b40 }, lipStud: true, browStud: [-0.0465, 0.0265],
+    name: 'Bunii', gun: 'hopper', skin: 0xd0a68b, ears: true, facialHair: 'thin', handInk: { L: 'clef' }, slim: 0.028, narrow: 0.92, face: youngFace, septum: { color: 0x3a3b40 }, lipStud: true, browStud: [-0.0465, 0.0265],
     iris: ['#3c261a', '#38241b', '#1b110d'],
     paint: { base: '#d3a98e', neck: '#d0a68b', under: '206,136,104,0.7', shine: '248,220,194,0.5', lipTop: '#b0746a', lipLow: '#cf8a82', lipEnd: '184,124,104,0.8', lipEndLow: '200,140,122,0.7', brow: [44, 30, 26], browWidth: 1.15, eyeWidth: 0.92, eyeHeight: 0.9 },
     fits: [

@@ -361,9 +361,9 @@ function beanieGeometry() { // ribbed knit with a turned-up cuff
 }
 // A ring through the middle of the nose: a horseshoe that hangs below the nostrils, open at the bottom, with a bead on each end.
 function septumRing(at) {
-  const R = 0.0051, gap = 0.62, c = V(at.x, at.y - 0.0034, at.z + 0.0012), lean = 0.32, place = (g) => { g.rotateX(lean); return g.translate(c.x, c.y, c.z); };
+  const R = 0.0053, gap = 0.34, c = V(at.x, at.y - 0.0036, at.z + 0.0002), lean = 0.2, place = (g) => { g.rotateX(lean); return g.translate(c.x, c.y, c.z); };
   const arc = new THREE.TorusGeometry(R, 0.0009, 10, 40, Math.PI * 2 - gap * 2); arc.rotateZ(-Math.PI / 2 + gap); arc.scale(0.96, 1.06, 1);
-  return [place(arc), ...[-1, 1].map((s) => place(new THREE.SphereGeometry(0.00125, 14, 10).translate(Math.sin(gap) * R * s * 0.96, -Math.cos(gap) * R * 1.06, 0)))];
+  return [place(arc), ...[-1, 1].map((s) => place(new THREE.SphereGeometry(0.0012, 14, 10).translate(Math.sin(gap) * R * s * 0.96, -Math.cos(gap) * R * 1.06, 0)))];
 }
 function earGeometry(s) { // shell-shaped, with a rolled rim and a hollow
   const pos = [], idx = [], A = 40, R = 14;
@@ -427,6 +427,7 @@ export class Avatar {
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
       this.group.add(m); m.bind(skeleton); if (geo.morphAttributes.position) { if (this.palms) this.palms.L = m; else this.palms = { R: m }; } // the right hand comes first
     }
+    this.bones.chest.scale.x = look.narrow ?? 1; // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
     const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: 0.5 }); // eye openings are cut by alpha
     const long = fit.hair === 'long', capMat = std({ color: long ? 0xa89f8c : 0x15100d, roughness: 0.9 });
     const hairMat = a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
