@@ -186,7 +186,8 @@ export const LOOKS = {
   bleood: {
     name: 'Bleood', gun: 'redwood', skin: 0x74503c, ears: true, facialHair: 'thin', handInk: { R: 'star', L: 'clef' }, slim: 0.026, narrow: 0.93,
     face: {
-      smoothCheeks: true, soft: 0.7,
+      smoothCheeks: true, soft: 0.35, build: { bone: 1.8, hollow: 1.4, hood: 1, corner: 0.6 },
+      form: { forehead: 2, nose: 2.4, chin: 4.5, cheek: 0.035, jaw: -0.05, chinW: -0.07, noseW: 0.12, bridge: 0.6, mouthW: 0.05, lips: 0.14, pout: 1.2, brow: 1, chinOut: 1.4, eyes: -0.03, tilt: 0.7, fat: -1.4 },
       skull: xavFace.skull.map(([y, w, f, b]) => [y, w * (y < -0.05 ? 0.975 : 1), f, b]),
       jaw: xavFace.jaw.map(([x, y]) => [x * 0.95, y + 0.0006]), profile: xavFace.profile, reach: xavFace.reach,
       lips: xavFace.lips.map(([x, a, b, c]) => [x * 1.02, a + 0.05 * (1 - x / 2.5), b, c - 0.06 * (1 - x / 2.5)]), nose: { width: 1.16, lift: 0.001, round: 0.002 },
@@ -202,7 +203,8 @@ export const LOOKS = {
   che: {
     name: 'Che', gun: 'deadweight', skin: 0xc9a084, ears: true, handInk: { R: 'star', L: 'clef' }, slim: 0.03, narrow: 0.93,
     face: {
-      smoothCheeks: true, soft: 0.8, build: { bone: 1.3, hollow: 0.8, ridge: 0.6, hood: 1.3, corner: 0.8 },
+      smoothCheeks: true, soft: 1, build: { bone: 0.8, hollow: 0, ridge: -0.3, hood: 1.5, corner: 0 },
+      form: { forehead: 1.5, nose: -1.5, lip: -0.6, chin: -2.5, temple: 0.02, cheek: 0.05, jaw: 0.01, chinW: 0.02, noseW: 0.14, bridgeW: 0.16, bridge: -1, tip: -0.6, tipUp: 0.6, mouthW: 0.08, lips: 0.24, pout: 1.4, eyes: 0.07, apart: 1.3, tilt: -0.7, fat: 1.8 },
       skull: nettFace.skull.map(([y, w, f, b]) => [y, w * (y < -0.05 ? 0.99 : 1), f, b]),
       jaw: nettFace.jaw.map(([x, y]) => [x * 1.0, y + 0.0002]), profile: nettFace.profile, reach: nettFace.reach,
       lips: xavFace.lips.map(([x, a, b, c]) => [x * 0.96, a, b, c - 0.02 * (1 - x / 2.5)]), nose: { width: 1.08, lift: 0.0008, round: 0.0014 },
@@ -218,7 +220,8 @@ export const LOOKS = {
   osamason: {
     name: 'OsamaSon', gun: 'drumline', skin: 0x775340, ears: true, handInk: { R: 'star', L: 'clef' }, slim: 0.024, narrow: 0.93,
     face: { // a longer face with firm cheekbones
-      smoothCheeks: true, soft: 0.4, build: { bone: 2, hollow: 1.6, ridge: -0.4, brow: 1.2, hood: 1.1, corner: 1 },
+      smoothCheeks: true, soft: 0.1, build: { bone: 2.4, hollow: 2, ridge: 0.2, brow: 1.2, hood: 1.1, corner: 1.4 },
+      form: { forehead: 3, nose: 3.2, lip: 0.8, chin: 6, temple: -0.02, cheek: 0.02, jaw: -0.06, chinW: 0.02, noseW: 0.1, tip: 0.8, mouthW: 0.02, lips: 0.12, pout: 1.6, brow: 1.8, chinOut: 1, eyes: -0.06, apart: -0.4, tilt: 0.4, fat: -2.4 },
       skull: xavFace.skull.map(([y, w, f, b]) => [y, w * (y < -0.05 ? 0.945 : y < 0 ? 0.985 : 1), f, b]),
       jaw: xavFace.jaw.map(([x, y]) => [x * 0.93, y - 0.0016 * Math.max(0, 1 - x / 0.04)]), profile: xavFace.profile, reach: xavFace.reach,
       lips: xavFace.lips.map(([x, a, b, c]) => [x * 1.04, a + 0.08 * (1 - x / 2.5), b, c - 0.1 * (1 - x / 2.5)]), nose: { width: 1.18, lift: 0.0006, round: 0.0024 },

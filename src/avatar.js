@@ -10,6 +10,7 @@ import { skin } from './fabric.js';
 import { haircut, hairMaterial, underlay, underMaterial, headband, shaved, ropeMaterial, headscarf } from './hair.js';
 import { V, X, Z, BACK, NAMES, frame, sample } from './shapes.js';
 import { LOOKS } from './looks.js';
+import { warp, reshape } from './form.js';
 
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 export const EYE_HEIGHT = 1.66;
@@ -494,6 +495,10 @@ export class Avatar {
     if (look.septum) put(septumRing(surface(0.0001, -0.0466)), std({ color: fit.septum ?? look.septum.color, metalness: fit.septum ? 0.95 : 0.1, roughness: 0.3 }));
     if (look.browStud) put(new THREE.SphereGeometry(0.0012, 12, 8), a.metal.clone(), ...surface(...look.browStud).toArray());
     if (look.lipStud || fit.lipStud) put(new THREE.SphereGeometry(fit.lipStud ? 0.0017 : 0.0011, 12, 8), a.metal.clone(), ...surface(-0.0137,-0.0736).toArray());
+    const form = look.face.form; if (form) for (const m of skullGroup.children) {
+      if (m.geometry === a.eye) { warp(form, m.position); m.scale.setScalar(1 + (form.eyes ?? 0)); continue; } // eyeballs stay round
+      m.updateMatrix(); m.geometry = reshape(m.geometry, form, id, m.matrix); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
+    }
     for (const [geo, mat] of a.chain) { const m = new THREE.Mesh(geo, mat); m.position.copy(J.chest).negate(); this.bones.chest.add(m); }
     this.hands = {};
     for (const k of ['R', 'L']) { this.hands[k] = new THREE.Group(); this.group.add(this.hands[k]); }
