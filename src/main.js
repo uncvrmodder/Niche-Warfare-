@@ -284,7 +284,7 @@ function pose(dt, eye, hands, pull) {
 
 const clock = new THREE.Timer();
 renderer.setAnimationLoop((time) => {
-  clock.update(time); const dt = Math.min(clock.getDelta(), 0.05);
+  clock.update(time); const dt = THREE.MathUtils.clamp(clock.getDelta(), 0, 0.05); // the headset clock can start behind the page clock
   updateEffects(dt);
   const vr = renderer.xr.isPresenting;
   if (vr) updateVR(dt); else updateFlat(dt);
