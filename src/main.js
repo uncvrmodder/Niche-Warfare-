@@ -40,7 +40,7 @@ const TURNS = ['30 deg', '45 deg', 'Smooth'];
 // ---- The player ----------------------------------------------------------------------------------------------
 let me = null, twin = null; // twin is the copy the mirror shows
 function dress() {
-  const old = me, oldTwin = twin; me = acquire(set.who, set.fit); scene.add(me.holder); twin = acquire(set.who, set.fit, false, true); world.reflect(twin.holder);
+  const old = me, oldTwin = twin; me = acquire(set.who, set.fit); scene.add(me.holder); twin = acquire(set.who, set.fit, true); world.reflect(twin.holder);
   if (old && !old.fallen) release(old); if (oldTwin) release(oldTwin);
 }
 const body = { x: 0, y: 0, z: 0 }, fall = { vy: 0, grounded: true };
@@ -85,7 +85,7 @@ function killSeen(m) {
   if (m.by === id) { marker = { t: 0, kill: true, at: V(m.pose.eye[0], m.pose.eye[1] - 0.3, m.pose.eye[2]) }; banner = { t: 0, good: true, title: victim + ' down', sub: m.zone === 'head' ? 'Headshot' + (m.streak > 1 ? ', ' + m.streak + ' in a row' : '') : m.streak > 1 ? m.streak + ' in a row' : '' }; sfx.play('kill', { gain: 0.85, wet: 0.1, ui: true, vary: 0 }); buzz(0.6, 120); }
   if (m.id === id) {
     dead = { t: 0, wait: RULES.respawn, by: m.by === id ? '' : by, how: gunName + (m.zone === 'head' ? ', headshot' : ''), at: V(body.x, body.y, body.z), from: V(...m.dir) }; hp = 0; reloading = 0; sfx.play('down', { gain: 0.9, wet: 0.3 }); buzz(1, 260, 'both');
-    me.setHeadVisible(true); me.fallen = true; people.drop(me, m, whoOf(m.by), slow.clone()); const mine = me; me = null; dress(); me.holder.visible = false; mine.fallen = false;
+    me.face(true); me.fallen = true; people.drop(me, m, whoOf(m.by), slow.clone()); const mine = me; me = null; dress(); me.holder.visible = false; mine.fallen = false;
   } else people.fall(m, whoOf(m.by));
 }
 
@@ -254,7 +254,7 @@ function frame(time) {
   net.step(dt, paused); const live = paused ? 0 : dt; cooldown -= live; kick = Math.max(0, kick - live * 9); heat = Math.max(0, heat - live * 1.7); shake = Math.max(0, shake - dt * 3); copied -= dt; if ((noticeT -= dt) < 0) notice = '';
   if (reloading > 0 && (reloading -= live) <= 0) { reloading = 0; ammo = gun().mag; } if (marker && (marker.t += dt) > 0.6) marker = null; if (banner) banner.t += dt; feed = feed.filter((f) => (f.t += dt) < 6); hurts = hurts.filter((h) => (h.t += dt) < 0.9); if (dead) dead.t += live;
   if (vr) updateVR(dt); else updateFlat(live || (mode === 'menu' ? dt : 0)); click = false;
-  people.update(live, net.now - net.delay); vfx.update(live);
+  people.budget = vr || phone ? { near: 4.5, count: 1 } : { near: 13, count: 4 }; people.update(live, net.now - net.delay, camera.getWorldPosition(V())); vfx.update(live);
   let view = camera; const eye = camera.getWorldPosition(V());
   if (!vr) {
     if (mode === 'menu') { view = viewCam; menuCamera(); }
@@ -262,7 +262,7 @@ function frame(time) {
     else if (third) { view = viewCam; viewCam.clearViewOffset(); viewCam.zoom = 1; viewCam.fov = camera.fov; const o = V(0.5, 0.12, 2.1).applyQuaternion(camera.quaternion), L = o.length(), w = castWorld(eye, o.clone().divideScalar(L), L + 0.2); viewCam.position.copy(eye).addScaledVector(o.divideScalar(L), Math.min(L, (w?.t ?? 99) - 0.2)); viewCam.quaternion.copy(camera.quaternion); viewCam.updateProjectionMatrix(); }
     else if (shake > 0.01) { camera.rotation.z = Math.sin(clockT * 47) * shake * 0.006; camera.rotation.x += Math.sin(clockT * 61) * shake * 0.004; camera.updateMatrixWorld(true); }
   }
-  me?.setHeadVisible(view !== camera); view.updateMatrixWorld(); const from = view.getWorldPosition(V()); world.update(clockT, from, mode === 'menu' ? body : { x: body.x, y: body.y, z: body.z });
+  me?.face(view !== camera); view.updateMatrixWorld(); const from = view.getWorldPosition(V()); world.update(clockT, from, mode === 'menu' ? body : { x: body.x, y: body.y, z: body.z });
   sfx.update(dt, from, view.getWorldDirection(V()), V(0, 1, 0).applyQuaternion(view.getWorldQuaternion(Q())), !!dead); if (vr || board.m.visible || strip.m.visible) vrScreens(); if (!vr) { board.m.visible = strip.m.visible = veil.m.visible = cross.m.visible = false; drawScreen(); }
   renderer.render(scene, view);
 }

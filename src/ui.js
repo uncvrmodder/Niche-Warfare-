@@ -38,7 +38,7 @@ export class UI {
     y = s.mode === 'online' ? this.onlineForm(s, m, y, cw, v) : this.soloForm(s, m, y, cw, v);
     y = Math.max(y + 8 * v, h - m * k - 122 * v); this.button('play', s.busy ?? (s.panel ? 'Play' : s.vrOK ? 'Play on this screen' : 'Play'), m, y, cw, 62 * v, { kind: 'main', size: 27 * v });
     if (!s.panel) { this.button('vr', s.vrOK ? 'Enter VR' : 'No headset found', m, y + 72 * v, cw * 0.62, 50 * v, { off: !s.vrOK, size: 21 * v }); this.button('controls', 'Controls', m + cw * 0.62 + 8 * v, y + 72 * v, cw * 0.38 - 8 * v, 50 * v, { size: 21 * v }); } else this.button('close', 'Back', m, y + 72 * v, cw, 50 * v, { size: 21 * v });
-    const lw = 356 * u, lx = w - m - lw; this.label(s, lx, Math.max(m * 0.8, h - m - 372 * v), lw, v); this.roster(s, lx - 268 * v, m, 244 * v, h - m * 2, v);
+    const lw = 356 * u, lx = w - m - lw; const ly = Math.max(m * 0.8, h - m * k - 372 * v); this.label(s, lx, ly, lw, v); this.roster(s, lx, m * k, lw, ly - m * k - 14 * v, v);
     this.extras(s, u);
   }
   menuTall(s) {
@@ -58,9 +58,9 @@ export class UI {
     field('edit-name', 'Your name', s.name, y, 'Tap to type'); field('edit-room', 'Room code', s.room, y + 50 * u, 'PUBLIC'); this.button('new-room', 'New private room', x, y + 100 * u, w * 0.5 - 4 * u, 38 * u, { size: 17 * u }); this.button('copy', s.copied ? 'Link copied' : 'Copy invite link', x + w * 0.5 + 4 * u, y + 100 * u, w * 0.5 - 4 * u, 38 * u, { size: 17 * u }); this.stepper('bots', 'Bots fill in', String(s.bots), x, y + 146 * u, w, 36 * u, u); return y + 188 * u;
   }
   lines(t, x, y, w, size, color) { this.font(size, 'Barlow', 500); const words = t.split(' '); let l = ''; for (const k of words) { if (this.g.measureText(l + k).width > w) { this.text(l, x, y, size, color, { weight: 500 }); y += size * 1.35; l = ''; } l += k + ' '; } this.text(l, x, y, size, color, { weight: 500 }); return y; }
-  roster(s, x, y, w, h, u) { // the cast, as a numbered loading list
-    const n = s.names.length, row = Math.min(46 * u, h / n), top = y + h - row * n; if (x < 372 * u + 90 * u) return;
-    s.names.forEach((name, i) => { const Y = top + i * row, on = i === s.who, hot = this.spot('who-' + i, x, Y, w, row - 3); if (on) this.rect(x, Y, w, row - 3, RED); else if (hot) this.rect(x, Y, w, row - 3, 'rgba(231,224,205,.16)'); else this.rect(x, Y, w, row - 3, 'rgba(8,9,9,.5)'); this.text(String(i + 1).padStart(2, '0'), x + 10 * u, Y + row * 0.62, row * 0.4, on ? '#fff' : DIM, { face: 'Stencil' }); this.text(name, x + 46 * u, Y + row * 0.63, row * 0.48, on ? '#fff' : PAPER, { max: w - 56 * u }); });
+  roster(s, x, y, w, h, u) { // the cast, as a numbered loading list in two columns
+    const n = s.names.length, col = n > 5 ? 2 : 1, per = Math.ceil(n / col), row = Math.min(44 * u, h / per), cw = (w - (col - 1) * 5 * u) / col, top = y + h - row * per; if (row < 14 * u) return;
+    s.names.forEach((name, i) => { const X = x + Math.floor(i / per) * (cw + 5 * u), Y = top + (i % per) * row, on = i === s.who, hot = this.spot('who-' + i, X, Y, cw, row - 4 * u); this.rect(X, Y, cw, row - 4 * u, on ? RED : hot ? 'rgba(231,224,205,.2)' : 'rgba(8,9,9,.66)'); this.text(String(i + 1).padStart(2, '0'), X + 10 * u, Y + row * 0.6, row * 0.4, on ? '#fff' : DIM, { face: 'Stencil' }); this.text(name, X + 42 * u, Y + row * 0.61, row * 0.47, on ? '#fff' : PAPER, { max: cw - 50 * u }); });
   }
   label(s, x, y, w, u) { // a shipping label for whoever is picked
     const g = this.g, h = 372 * u, p = 18 * u; this.rect(x, y, w, h, PAPER); this.frame(x + 6 * u, y + 6 * u, w - 12 * u, h - 12 * u, INK, 2 * u);

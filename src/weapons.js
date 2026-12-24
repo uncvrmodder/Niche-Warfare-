@@ -1,13 +1,10 @@
 // What each character carries, plus the shot maths the browser and the server must agree on.
 import { LOOKS } from './looks.js';
+import { GUNS } from './guns.js';
 
-const g = (name, type, sound, damage, gap, mag, reload, spread, recoil, o = {}) => ({ name, type, sound, damage, gap, mag, reload, spread, recoil, auto: false, pellets: 1, flash: 'small', muzzle: [0, 0.062, -0.165], support: null, range: 40, ...o });
-// Used until a character has its own model; the numbers are the balance either way.
-export const TABLE = {
-  goldie: g('Goldie', 'pistol', 'pistol', 27, 0.14, 13, 1.35, 0.008, 1),
-};
-export const gunId = (who) => LOOKS[who]?.gun ?? 'goldie';
-export const gunFor = (who) => TABLE[gunId(who)] ?? TABLE.goldie;
+const RANGE = { pistol: 32, heavy: 36, revolver: 42, smg: 25, shotgun: 10, rifle: 50 }; // metres before damage starts to fade
+export const TABLE = Object.fromEntries(Object.entries(GUNS).map(([id, g]) => [id, { ...g, id, gap: g.rate, support: g.support ?? null, range: RANGE[g.sound] ?? 30, kick: g.recoil.pitch / 0.16 }]));
+export const gunFor = (who) => TABLE[LOOKS[who]?.gun] ?? TABLE.goldie;
 export const ZONES = { head: 1.7, body: 1, legs: 0.75 };
 
 export function seeded(n) { // small deterministic random, the same on both sides of a match

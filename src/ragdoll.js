@@ -72,23 +72,4 @@ export class Ragdoll {
   }
 }
 
-// ---- Putting the joints onto a character ---------------------------------------------------------------
-// The newer characters do this themselves (joints and poseJoints). This is the same job for one that cannot.
-const CHILD = { hips: 'chest', chest: 'neck', neck: 'head', armR: 'foreR', foreR: 'handR', legR: 'shinR', shinR: 'footR', armL: 'foreL', foreL: 'handL', legL: 'shinL', shinL: 'footL' };
-const basis = (dir, ref) => { const y = dir.clone().normalize(), x = V().crossVectors(y, ref); if (x.lengthSq() < 1e-6) x.crossVectors(y, V(1, 0, 0.01)); x.normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, V().crossVectors(x, y))); };
-const rests = new WeakMap();
-export function jointsOf(avatar) {
-  avatar.group.updateMatrixWorld(true); if (avatar.joints) return Object.fromEntries(Object.entries(avatar.joints()).map(([k, v]) => [k, v.clone()]));
-  return Object.fromEntries(NAMES.map((n) => [n, avatar.bones[n].getWorldPosition(V())]));
-}
-export function applyJoints(avatar, points, facing, drop) {
-  if (avatar.poseJoints) return avatar.poseJoints(points, { facing, dropGun: !!drop });
-  avatar.group.updateMatrixWorld(true); const inv = avatar.group.matrixWorld.clone().invert(), L = Object.fromEntries(NAMES.map((n) => [n, points[n].clone().applyMatrix4(inv)])), f = facing.clone().transformDirection(inv);
-  let rest = rests.get(avatar.constructor); if (!rest) { rest = {}; const inverses = avatar.group.children.find((c) => c.isSkinnedMesh).skeleton; NAMES.forEach((n) => { rest[n] = V().setFromMatrixPosition(inverses.boneInverses[inverses.bones.indexOf(avatar.bones[n])].clone().invert()); }); rests.set(avatar.constructor, rest); }
-  const front = V(0, 0, -1), Q = {};
-  for (const n of NAMES) { const c = CHILD[n]; if (c) Q[n] = basis(V().subVectors(L[c], L[n]), f).multiply(basis(V().subVectors(rest[c], rest[n]), front).invert()); }
-  Q.head = Q.neck.clone(); for (const s of ['R', 'L']) { Q['hand' + s] = Q['fore' + s].clone(); Q['foot' + s] = Q['shin' + s].clone(); }
-  for (const n of NAMES) avatar.setBone(n, L[n], Q[n]);
-  for (const s of ['R', 'L']) { const h = avatar.hands[s]; h.position.copy(L['hand' + s]); h.quaternion.setFromUnitVectors(front, V().subVectors(L['hand' + s], L['fore' + s]).normalize()); }
-  if (drop) { avatar.group.parent.attach(avatar.gun.group); return avatar.gun.group; }
-}
+export const jointsOf = (avatar) => { avatar.holder?.updateMatrixWorld(true); return Object.fromEntries(Object.entries(avatar.joints()).map(([k, v]) => [k, v.clone()])); };

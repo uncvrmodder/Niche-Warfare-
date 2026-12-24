@@ -79,7 +79,7 @@ void main() {
   vec3 a = texture2D(uLight, vL).rgb; E = a * a * ${SCALE.toFixed(1)}; D = texture2D(uLightDir, vL).rgb * 2. - 1.; float len = min(1., length(D)); vec3 l = D / max(len, .001); float gl = max(dot(ng, l), .18);
   E *= mix(1., clamp(dot(nrm, l), 0., 1.) / gl, len * .85); vec3 L = E * len / gl;
   #else
-  volumeLight(vP, ng, E, D); float len = min(1., length(D)); vec3 l = D / max(len, .001); vec3 L = E * len * 2.2; E = E * max(.12, 1. + 1.9 * dot(nrm, D)); 
+  volumeLight(vP, ng, E, D); float len = min(1., length(D)); vec3 l = D / max(len, .001); vec3 L = E * len * 2.2; E = E * max(.3, 1. + 1.9 * dot(nrm, D)) + .02; 
   #endif
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
   float sh = mix(.34, 1., getShadowMask()); E *= sh; L *= sh;
@@ -122,12 +122,12 @@ function patch(m) {
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         if (vDepotM < .5) sh = receiveShadow ? ${SHADOW || '1.'} : 1.;
         #endif
-        irradiance += E * mix(1.05, .62, len) * (.92 + .3 * dn.y * 0. ) * mix(.8, 1., sh);
-        vec3 l = D / max(len, .001); if (vDepotM > .5) l.z = -l.z; directLight.direction = normalize((viewMatrix * vec4(l, 0.)).xyz); directLight.color = E * len * 3. * mix(.25, 1., sh); directLight.visible = true;
+        irradiance += E * mix(.95, .55, len) * mix(.8, 1., sh);
+        vec3 l = D / max(len, .001); if (vDepotM > .5) l.z = -l.z; directLight.direction = normalize((viewMatrix * vec4(l, 0.)).xyz); directLight.color = E * len * 1.9 * mix(.25, 1., sh); directLight.visible = true;
         RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
         for (int i = 0; i < 2; i++) { vec3 d = uFlashP[i] - dp; float r = dot(d, d) + .02; if (vDepotM > .5) d.z = -d.z; directLight.direction = normalize((viewMatrix * vec4(d, 0.)).xyz); directLight.color = uFlashC[i] / (r + .15) * smoothstep(110., 10., r); RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }
         #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
-        radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * clamp(dot(E, vec3(.6)), .05, 1.6);
+        radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * clamp(dot(E, vec3(.6)), .22, 1.7);
         #endif
       }`);
   };
@@ -207,13 +207,14 @@ export async function createWorld(renderer, scene, { software = false } = {}) {
   const cut = new THREE.Mesh(pane, new THREE.ShaderMaterial({ vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.); }', colorWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp })); cut.position.copy(centre); cut.renderOrder = 2;
   const wipe = new THREE.Mesh(pane, new THREE.ShaderMaterial({ vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99999; }', fragmentShader: 'void main() { gl_FragColor = vec4(.01, .012, .013, 1.); }', depthFunc: THREE.AlwaysDepth, ...STENCIL })); wipe.position.copy(centre); wipe.renderOrder = 3;
   const seal = new THREE.Mesh(pane, new THREE.MeshBasicMaterial({ color: 0x9fb8b4, transparent: true, opacity: 0.05 })); seal.position.copy(centre); seal.renderOrder = 6; mirror.add(cut, wipe, seal);
-  const stencilled = new WeakSet();
-  function reflect(root) { root.traverse((o) => { if (o.isMesh) { o.renderOrder = 4; o.castShadow = false; for (const m of [o.material].flat()) if (!stencilled.has(m)) { stencilled.add(m); Object.assign(m, STENCIL); } } }); flip.add(root); return root; }
+  const glassy = new WeakMap(); // the mirror's copy needs its own materials, because characters share theirs
+  const copy = (m) => { let c = glassy.get(m); if (!c) { c = m.clone(); if (patched.has(m)) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; patched.add(c); } if (m.normalScale) c.normalScale = m.normalScale; Object.assign(c, STENCIL); glassy.set(m, c); } return c; };
+  function reflect(root) { root.traverse((o) => { if (o.isMesh && !o.userData.glass) { o.userData.glass = true; o.renderOrder = 4; o.castShadow = false; o.material = Array.isArray(o.material) ? o.material.map(copy) : copy(o.material); } }); flip.add(root); return root; }
 
   // ---- Reflections: photograph the hall once ----------------------------------------------------------------
   if (!software) {
     mirror.visible = flip.visible = false; const rt = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, type: THREE.HalfFloatType }), cam = new THREE.CubeCamera(0.1, 60, rt), tone = renderer.toneMapping; cam.position.set(0, 2.6, -3); renderer.toneMapping = THREE.NoToneMapping; scene.add(cam); eyeU.value.copy(cam.position); cam.update(renderer, scene); scene.remove(cam); renderer.toneMapping = tone; shared.uEnv.value = rt.texture; shared.uEnvOn.value = 1;
-    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromCubemap(rt.texture).texture; scene.environmentIntensity = 1; pm.dispose();
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromCubemap(rt.texture).texture; scene.environmentIntensity = 2.6; pm.dispose();
   }
   return {
     group, flip, mirror, reflect, sun, stats: g,
