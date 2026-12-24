@@ -1,7 +1,8 @@
 // Draws Depot 9: baked light, bumpy surfaces with moving highlights, signs, lamps, haze and the locker-room mirror.
 import * as THREE from 'three';
 import { build, lightUV, VOLUME } from './geometry.js';
-import { MIRROR, DECK } from './arena.js';
+import { MIRROR, DECK, solids } from './arena.js';
+import { boxes, groundAt } from './physics.js';
 import { PICS, PLACED, ON, ATLAS } from './decals.js';
 
 const media = (f) => new URL('./media/' + f, import.meta.url).href;
@@ -12,18 +13,21 @@ const HAZE = [0.020, 0.024, 0.027];
 // Light shared by everything: two muzzle flashes, the light volume and the reflections.
 export const shared = {
   uVol: { value: null }, uVolDir: { value: null }, uFlashP: { value: [V(), V()] }, uFlashC: { value: [V(), V()] }, uEnv: { value: null }, uEnvOn: { value: 0 }, uTime: { value: 0 }, uLift: { value: 1 },
+  uTouch: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uTouchN: { value: 0 }, // where feet and fallen bodies meet the ground
+  uStage: { value: 0 }, uKey: { value: V(0, 3.4, 0) }, uKeyC: { value: V(1, 0.93, 0.82) }, // the front screen: the depot goes dark except for one lamp over the character
 };
 const n = VOLUME.n, vol0 = [VOLUME.x0, VOLUME.y0, VOLUME.z0], size = n.map((k, i) => k * VOLUME.step[i]), f3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(',')})`;
 const LIGHT_GLSL = /* glsl */`
 precision highp sampler3D;
-uniform sampler3D uVol, uVolDir; uniform vec3 uFlashP[2]; uniform vec3 uFlashC[2]; uniform float uLift;
+uniform sampler3D uVol, uVolDir; uniform vec3 uFlashP[2]; uniform vec3 uFlashC[2]; uniform float uLift, uStage; uniform vec3 uKey, uKeyC;
 void volumeLight(vec3 p, vec3 n, out vec3 E, out vec3 D) {
   vec3 q = (p + n * .16 - ${f3(vol0)} + .5 * ${f3(VOLUME.step)}) / ${f3(size)}; q = clamp(q, .5 / ${f3(n)}, 1. - .5 / ${f3(n)});
   vec3 a = texture(uVol, q).rgb; E = a * a * ${SCALE.toFixed(1)}; D = texture(uVolDir, q).rgb * 2. - 1.;
+  if (uStage > .0) { vec3 d = uKey - p; float r2 = dot(d, d); d /= sqrt(r2); E = E * mix(1., .05, uStage) + uStage * uKeyC * smoothstep(.5, .93, d.y) / (r2 + .4); D = mix(D, d * .97, uStage); }
 }
 vec3 flashLight(vec3 p, vec3 n) {
   vec3 s = vec3(0.);
-  for (int i = 0; i < 2; i++) { vec3 d = uFlashP[i] - p; float r = dot(d, d) + .02; s += uFlashC[i] * (max(dot(n, d) / sqrt(r), 0.) * .85 + .15) / (r + .15) * smoothstep(110., 10., r); }
+  for (int i = 0; i < 2; i++) { vec3 d = uFlashP[i] - p; float r = dot(d, d) + .02; s += uFlashC[i] * (max(dot(n, d) / sqrt(r), 0.) * .85 + .15) / (r + .45) * smoothstep(110., 10., r); }
   return s;
 }`;
 const dirShadow = /getShadow\( directionalShadowMap\[ i \][^;]*?vDirectionalShadowCoord\[ i \] \)/.exec(THREE.ShaderChunk.lights_fragment_begin)?.[0] ?? '';
@@ -52,6 +56,7 @@ void main() {
 const fragment = /* glsl */`
 varying vec3 vP, vN, vTint; varying vec2 vUv; varying float vDepth;
 uniform sampler2D map, bumps; uniform vec3 uEye; uniform float uRough, uMetal, uClip;
+uniform vec4 uTouch[16]; uniform int uTouchN;
 uniform samplerCube uEnv; uniform float uEnvOn;
 #ifdef FLAT
 varying vec2 vL; uniform sampler2D uLight, uLightDir;
@@ -78,12 +83,14 @@ void main() {
   #ifdef FLAT
   vec3 a = texture2D(uLight, vL).rgb; E = a * a * ${SCALE.toFixed(1)}; D = texture2D(uLightDir, vL).rgb * 2. - 1.; float len = min(1., length(D)); vec3 l = D / max(len, .001); float gl = max(dot(ng, l), .18);
   E *= mix(1., clamp(dot(nrm, l), 0., 1.) / gl, len * .85); vec3 L = E * len / gl;
+  if (uStage > .0) { vec3 E2, D2; volumeLight(vP, ng, E2, D2); l = normalize(mix(l, D2, uStage)); float shade = clamp(dot(E, vec3(.6)), .25, 1.); E2 *= max(.12, dot(nrm, D2)) * shade; E = mix(E, E * .05 + E2, uStage); L = mix(L, E2, uStage); }
   #else
   volumeLight(vP, ng, E, D); float len = min(1., length(D)); vec3 l = D / max(len, .001); vec3 L = E * len * 2.2; E = E * max(.3, 1. + 1.9 * dot(nrm, D)) + .02; 
   #endif
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
   float sh = mix(.34, 1., getShadowMask()); E *= sh; L *= sh;
   #endif
+  float ao = 1.; if (ng.y > .4) for (int i = 0; i < 16; i++) { if (i >= uTouchN) break; vec3 d = vP - uTouch[i].xyz; float r = uTouch[i].w; ao *= 1. - .84 * exp(-dot(d.xz, d.xz) / (r * r)) * smoothstep(.45, .06, abs(d.y)); } E *= ao; L *= ao; float peak = max(E.r, max(E.g, E.b)); if (peak > 1.5) E *= (1.5 + (peak - 1.5) / (1. + (peak - 1.5) / 1.6)) / peak;
   vec3 fl = flashLight(vP, nrm); E += fl;
   vec3 F0 = mix(vec3(.04), col, uMetal), H = normalize(view + l); float r2 = max(rough * rough, .004), nh = max(dot(nrm, H), 0.), k = nh * nh * (r2 * r2 - 1.) + 1., nv = max(dot(nrm, view), .02), nl = max(dot(nrm, l), 0.);
   float fr = pow(1. - nv, 5.); vec3 F = F0 + (max(vec3(1. - rough), F0) - F0) * fr;
@@ -91,7 +98,7 @@ void main() {
   float lum = dot(E, vec3(.3, .59, .11));
   if (uEnvOn > 0.) { vec3 R = reflect(-view, nrm), c = vec3(${((-11 + 11) / 2).toFixed(1)}, 2.6, -3.), lo = vec3(-21., -.2, -15.), hi2 = vec3(21., 7., 15.); vec3 tt = max((hi2 - vP) / R, (lo - vP) / R); float d = min(min(tt.x, tt.y), tt.z); R = vP + R * d - c; vec3 env = textureLod(uEnv, R, rough * 6.5).rgb; spec += env * F * (1. - rough * .75) * smoothstep(.0, .5, lum + .12) * 1.4; }
   vec3 outc = col * (1. - uMetal * .75) * E * .3183 * uLift + spec * uLift + fl * F * .1;
-  outc = mix(${f3(HAZE)}, outc, exp(-vDepth * .013));
+  outc = mix(${f3(HAZE)}, outc, exp(-vDepth * .013)); outc = mix(outc, vec3(dot(outc, vec3(.3, .59, .11))) * vec3(.93, 1., 1.03), uStage * .62);
   gl_FragColor = vec4(outc, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -113,7 +120,7 @@ function patch(m) {
   patched.add(m); const before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
   m.customProgramCacheKey = () => (key ? key() : '') + 'depot';
   m.onBeforeCompile = function (s, r) {
-    before?.call(this, s, r); for (const k of ['uVol', 'uVolDir', 'uFlashP', 'uFlashC', 'uLift']) s.uniforms[k] = shared[k];
+    before?.call(this, s, r); for (const k of ['uVol', 'uVolDir', 'uFlashP', 'uFlashC', 'uLift', 'uStage', 'uKey', 'uKeyC']) s.uniforms[k] = shared[k];
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 dw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n dw = instanceMatrix * dw;\n#endif\n dw = modelMatrix * dw; vDepotM = determinant(mat3(modelMatrix)) < 0. ? 1. : 0.; vDepotP = dw.xyz; }');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM;' + LIGHT_GLSL)
       .replace('#include <lights_fragment_maps>', /* glsl */`
@@ -122,10 +129,16 @@ function patch(m) {
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         if (vDepotM < .5) sh = receiveShadow ? ${SHADOW || '1.'} : 1.;
         #endif
-        irradiance += E * mix(.95, .55, len) * mix(.8, 1., sh);
-        vec3 l = D / max(len, .001); if (vDepotM > .5) l.z = -l.z; directLight.direction = normalize((viewMatrix * vec4(l, 0.)).xyz); directLight.color = E * len * 1.9 * mix(.25, 1., sh); directLight.visible = true;
+        float peak = max(E.r, max(E.g, E.b)); E *= peak > 1.1 ? (1.1 + (peak - 1.1) / (1. + (peak - 1.1) / 1.1)) / peak : 1.; // bright spots keep some colour in skin and pale cloth
+        float up = dn.y * .5 + .5, under = mix(.6, 1., sh), edge = pow(1. - clamp(abs(dot(normalize(vNormal), geometryViewDir)), 0., 1.), 3.); irradiance += E * edge * .5 * (1. - uStage);
+        #ifndef STANDARD
+        reflectedLight.directDiffuse += E * (.0035 + edge * .02) * (dn.y * .5 + .6); // a little fuzz, so far-off black cloth keeps its shape
+        #endif
+        irradiance += E * mix(mix(.32, .84, up * up) * mix(1., .7, len) * under, .24, uStage);
+        vec3 l = D / max(len, .001); if (vDepotM > .5) l.z = -l.z; directLight.direction = normalize((viewMatrix * vec4(l, 0.)).xyz); directLight.color = E * len * mix(2.7 * mix(.12, 1., sh), 1.9 * mix(.25, 1., sh), uStage); directLight.visible = true;
         RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-        for (int i = 0; i < 2; i++) { vec3 d = uFlashP[i] - dp; float r = dot(d, d) + .02; if (vDepotM > .5) d.z = -d.z; directLight.direction = normalize((viewMatrix * vec4(d, 0.)).xyz); directLight.color = uFlashC[i] / (r + .15) * smoothstep(110., 10., r); RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }
+        for (int i = 0; i < 2; i++) { vec3 d = uFlashP[i] - dp; float r = dot(d, d) + .02; if (vDepotM > .5) d.z = -d.z; directLight.direction = normalize((viewMatrix * vec4(d, 0.)).xyz); directLight.color = min(uFlashC[i] / (r + 1.1), vec3(1.5 + 4. * uStage)) * smoothstep(110., 10., r); RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }
+        if (uStage > .0) { float rim = pow(1. - clamp(dot(geometryNormal, geometryViewDir), 0., 1.), 2.4) * smoothstep(-.25, .7, dn.y + dn.z * .5); reflectedLight.directSpecular += uStage * rim * vec3(.5, .66, .82) * (.05 + .5 * material.diffuseColor); }
         #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
         radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * clamp(dot(E, vec3(.6)), .22, 1.7);
         #endif
@@ -165,6 +178,22 @@ export async function createWorld(renderer, scene, { software = false } = {}) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new F(pos, 3)); geo.setAttribute('normal', new F(nor, 3)); geo.setAttribute('uv', new F(uv, 2)); geo.setAttribute('uv1', new F(uv1, 2)); geo.setAttribute('tint', new F(tint, 3)); geo.setIndex(idx); add(m, geo, true);
   }
   for (const m in g.shapes) { const s = g.shapes[m], geo = new THREE.BufferGeometry(); geo.setAttribute('position', new F(s.pos, 3)); geo.setAttribute('normal', new F(s.nor, 3)); geo.setAttribute('uv', new F(s.uv, 2)); geo.setAttribute('tint', new F(s.tint.map((c) => c ** 2.2), 3)); geo.setIndex(s.idx); add(m, geo, false); }
+
+  // ---- Dark seams where things meet the floor -----------------------------------------------------------
+  {
+    const pos = [], a = [], idx = [], out = 0.17;
+    boxes.forEach((b, at) => {
+      const S = solids[at]; if (!b.shoot || b.y1 - b.y0 < 0.12 || S.k === 'bench' || S.k === 'rail') return; const P = (x, z) => [b.x + x * b.c + z * b.s, b.z - x * b.s + z * b.c];
+      const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [P(i * b.hw, j * b.hd), P(i * (b.hw + out), j * (b.hd + out))]);
+      for (let k = 0; k < 4; k++) { // each side in short pieces, left out where the floor beside it is missing or lower
+        const [p0, q0] = ring[k], [p1, q1] = ring[(k + 1) % 4], n = Math.max(1, Math.ceil(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 0.8)), mix = (u, v, t) => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t];
+        for (let i = 0; i < n; i++) { const A = mix(p0, p1, i / n), B = mix(p0, p1, (i + 1) / n), C = mix(q0, q1, (i + 1) / n), D = mix(q0, q1, i / n), m = [(A[0] + B[0] + C[0] + D[0]) / 4, (A[1] + B[1] + C[1] + D[1]) / 4]; if ([m, C, D].some((q) => Math.abs(groundAt(q[0], q[1], b.y0 + 0.02) - b.y0) > 0.03)) continue; const o = pos.length / 3; for (const q of [A, B, C, D]) pos.push(q[0], b.y0 + 0.004, q[1]); a.push(1, 1, 0, 0); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+      }
+      if (S.hide && Math.abs(groundAt(b.x, b.z, b.y0 + 0.02) - b.y0) < 0.03) { const o = pos.length / 3; for (const [q] of ring) pos.push(q[0], b.y0 + 0.004, q[1]); a.push(1, 1, 1, 1); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); } // things a little smaller than the box around them
+    });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new F(pos, 3)); geo.setAttribute('a', new F(a, 1)); geo.setIndex(idx);
+    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, vertexShader: 'attribute float a; varying float k; void main() { k = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying float k; void main() { gl_FragColor = vec4(0., 0., 0., k * k * .62); }' })); m.renderOrder = 4; group.add(m);
+  }
 
   // ---- Signs, paint and graffiti ----------------------------------------------------------------------
   {

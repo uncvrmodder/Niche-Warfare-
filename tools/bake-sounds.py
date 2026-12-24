@@ -35,11 +35,13 @@ def shot(T, crack, body, low, lowf, length, bright, action, tail=.5):
     o += hp(noise(L), 1400) * env(L, .0002, crack) * bright * 2.6; o += bp(noise(L), 700, 4200) * env(L, .0004, crack * 2.8) * 3.2
     o += bp(noise(L), 160, 950) * env(L, .0008, body * .8) * 2.0; o += bp(noise(L), 80, 260) * env(L, .002, body * 1.2) * .75
     o += np.pad(sweep(L, lowf * 3.4, lowf, low * .8, 34), 0)[:n(L)] * .5
-    o = drive(o, 1.9); air = bp(noise(L), 250, 3000) * (np.exp(-t(L) / (body * 3.4)) - np.exp(-t(L) / .012)) * .17 * tail; o += air
+    o += bp(noise(L), 110, 480) * env(L, .0015, body * 1.35) * 2.3; o += np.pad(sweep(L, 210, 88, body * 1.1, 26), 0)[:n(L)] * .42 # weight in the chest, under the crack
+    o = drive(o, 1.9); air = bp(noise(L), 250, 3000) * (np.exp(-t(L) / (body * 4.2)) - np.exp(-t(L) / .012)) * .24 * tail; o += air
     for d, g in ((.019, .3), (.031, .22), (.047, .17), (.068, .11)): # walls and floor nearby
         k = n(d * R.uniform(.9, 1.1)); e = bp(o, 90, 2800); o[k:] += e[:-k] * g * tail
     for s, base, g, d in action: o += at(L, (s * R.uniform(.94, 1.06), metal(.09, base * R.uniform(.95, 1.05), d), g))
-    o = hp(o, 38); return fade(norm(drive(o * (1 + .7 * np.exp(-t(L) / .006)), 1.1), .97), .05)
+    dark = np.exp(-t(L) / .010); o = o + .55 * bp(o, 0, 380) - sosfiltfilt(butter(1, 3600, 'high', fs=SR, output='sos'), o) * (.62 - .34 * dark) # bright only for the first instant
+    o = hp(o, 34); return fade(norm(drive(o * (1 + .7 * np.exp(-t(L) / .006)), 1.1), .97), .05)
 GUNS = {
     'pistol': lambda: shot(.00055, .0055, .030, .045, 72, .62, 1.0, [(.016, 2900, .07, .010), (.052, 2300, .10, .014)]),
     'heavy': lambda: shot(.00085, .0075, .046, .075, 56, .75, .95, [(.018, 2300, .07, .012), (.062, 1800, .11, .017)]),

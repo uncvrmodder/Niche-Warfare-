@@ -6,7 +6,7 @@ import { shared, lit } from './world.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a);
 const MAX = 512, HOLES = 128, SHELLS = 40;
 const SURF = ['concrete', 'metal', 'wood', 'brick', 'gravel', 'card', 'tile'];
-const DUST = { concrete: [0.55, 0.53, 0.49], brick: [0.56, 0.4, 0.33], tile: [0.75, 0.76, 0.72], wood: [0.5, 0.39, 0.26], card: [0.55, 0.43, 0.28], gravel: [0.33, 0.3, 0.27], metal: [0.35, 0.35, 0.36] };
+const DUST = { concrete: [0.55, 0.53, 0.49], brick: [0.5, 0.45, 0.4], tile: [0.75, 0.76, 0.72], wood: [0.48, 0.41, 0.32], card: [0.5, 0.44, 0.35], gravel: [0.33, 0.3, 0.27], metal: [0.35, 0.35, 0.36] };
 const KIND = { smoke: 0, streak: 1, star: 2, glow: 3, chip: 4, ring: 5 };
 const volume = /* glsl */`precision highp sampler3D; uniform sampler3D uVol; vec3 room(vec3 p) { vec3 q = clamp((p - vec3(-21.51, -1.34, -15.41)) / vec3(43.4, 8.16, 32.86), .01, .99); vec3 a = texture(uVol, q).rgb; return a * a * 6. + vec3(.03); }`;
 
@@ -21,13 +21,13 @@ export class Vfx {
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       uniforms: { uVol: shared.uVol, cloud: { value: cloud } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: `${volume} attribute vec4 at, dir, tone; attribute vec3 info; varying vec2 q; varying vec4 c; varying vec3 i;
-        void main() { q = position.xy; i = info; vec4 m = viewMatrix * vec4(at.xyz, 1.); vec3 light = info.y > .5 ? vec3(1.) : room(at.xyz) * .5; c = vec4(tone.rgb * light, tone.a);
+        void main() { q = position.xy; i = info; vec4 m = viewMatrix * vec4(at.xyz, 1.); vec3 light = info.y > .5 ? vec3(1.) : room(at.xyz); if (info.y < .5) light = mix(light, vec3(dot(light, vec3(.3, .59, .11))), .6) * .42 / (1. + .28 * max(light.r, max(light.g, light.b))); c = vec4(tone.rgb * light, tone.a);
           if (dir.w > .5) { vec3 e = (viewMatrix * vec4(at.xyz + dir.xyz, 1.)).xyz, a = m.xyz, ax = e - a; vec3 side = normalize(cross(ax + vec3(1e-5), a)); float w = max(at.w, -a.z * .0011); m.xyz = mix(a, e, q.y * .5 + .5) + side * q.x * w; }
           else { float r = dir.x, s = sin(r), k = cos(r); m.xy += mat2(k, s, -s, k) * q * at.w; }
           gl_Position = projectionMatrix * m; }`,
       fragmentShader: `uniform sampler2D cloud; varying vec2 q; varying vec4 c; varying vec3 i;
         void main() { float r = length(q), a = 0., add = i.y; vec3 col = c.rgb; float k = i.x;
-          if (k < .5) { float n = texture2D(cloud, q * .22 + i.z).r + .5 * texture2D(cloud, q * .47 - i.z * 1.7).r; a = smoothstep(1., .15, r + (n - .75) * .9) * smoothstep(1., .75, r); col *= .7 + .5 * n; }
+          if (k < .5) { float n = texture2D(cloud, q * .22 + i.z).r + .5 * texture2D(cloud, q * .47 - i.z * 1.7).r; a = smoothstep(1., .1, r + (n - .72) * 1.7) * smoothstep(1., .6, r); col *= .55 + .62 * n * (1. - .35 * q.y); }
           else if (k < 1.5) { a = exp(-q.x * q.x * 3.5) * smoothstep(-1., .7, q.y) * smoothstep(1., .92, q.y); }
           else if (k < 2.5) { float t = atan(q.y, q.x), p = pow(abs(sin(t * 2.5 + i.z * 6.)), 5.) * .6 + pow(abs(sin(t * 4. - i.z * 9.)), 9.) * .35, n = texture2D(cloud, q * .35 + i.z).r; a = smoothstep(.1, 1., (.34 + p * .75) * (.6 + .8 * n) - r * .85) * 1.7 + exp(-r * r * 22.) * 1.4; col = mix(col, vec3(1., .93, .8) * max(col.r, 1.), clamp(a - .7, 0., 1.)); }
           else if (k < 3.5) { a = pow(max(0., 1. - r), 2.5); }
@@ -69,8 +69,10 @@ export class Vfx {
     const c = DUST[surf] ?? DUST.concrete, few = this.few, out = (s, j) => n.clone().multiplyScalar(s).add(V(rnd(-j, j), rnd(-j, j), rnd(-j, j)));
     if (surf === 'metal') { this.add('star', p.clone().addScaledVector(n, 0.01), { life: 0.05, s0: 0.05, s1: 0.09, c: [6, 4.4, 2.4] }); for (let i = 0; i < (few ? 4 : 11); i++) this.add('streak', p, { v: out(rnd(1.5, 5), 2.6), life: rnd(0.14, 0.5), s0: 0.0032, s1: 0.0012, len: 0.024, c: [7, 3.9, 1.3], g: 9.8, bounce: 1 }); this.add('smoke', p, { v: out(0.5, 0.15), life: 0.5, s0: 0.02, s1: 0.13, c, a: 0.25, add: 0, drag: 3 }); }
     else {
-      for (let i = 0; i < (few ? 1 : 3); i++) this.add('smoke', p.clone().addScaledVector(n, 0.02), { v: out(rnd(0.5, 1.9), 0.35), life: rnd(0.5, 1.15), s0: 0.03, s1: rnd(0.16, 0.34) * power, c, a: 0.42, add: 0, drag: 3.6, spin: rnd(-1.5, 1.5), g: 0.25 });
-      for (let i = 0; i < (few ? 2 : 7); i++) this.add('chip', p, { v: out(rnd(1, 3.6), 1.5), life: rnd(0.35, 0.8), s0: rnd(0.004, 0.011), s1: 0.004, c: c.map((x) => x * rnd(0.6, 1.1)), add: 0, g: 9.8, spin: rnd(-14, 14), bounce: 1 });
+      const soft = surf === 'card' || surf === 'wood', up = V(0, 1, 0), hard = surf === 'tile' || surf === 'concrete' || surf === 'brick';
+      for (let i = 0; i < (few ? 2 : 6); i++) { const f = i / 6; this.add('smoke', p.clone().addScaledVector(n, 0.01 + f * 0.03), { v: out(rnd(1.6, 5.5) * (soft ? 0.6 : 1), 0.7), life: rnd(0.16, 0.42), s0: 0.012, s1: rnd(0.06, 0.13) * power, c, a: soft ? 0.34 : 0.6, add: 0, drag: 9, spin: rnd(-3, 3), g: 0.4 }); } // the jet that leaves the hole
+      for (let i = 0; i < (few ? 1 : 2); i++) this.add('smoke', p.clone().addScaledVector(n, 0.05), { v: out(rnd(0.2, 0.7), 0.22).add(up.clone().multiplyScalar(0.08)), life: rnd(0.8, 1.7), s0: 0.05, s1: rnd(0.18, 0.32) * power, c, a: soft ? 0.12 : 0.22, add: 0, drag: 2.4, spin: rnd(-0.7, 0.7), g: 0.12 }); // and the haze it leaves
+      for (let i = 0; i < (few ? 3 : hard ? 13 : 8); i++) { const big = hard && i < 4; this.add('chip', p, { v: out(rnd(1, big ? 3 : 4.6), 1.6), life: big ? rnd(0.8, 1.5) : rnd(0.3, 0.8), s0: big ? rnd(0.009, 0.017) : rnd(0.003, 0.009), s1: big ? 0.009 : 0.003, c: c.map((x) => x * rnd(0.35, 0.85)), add: 0, g: 9.8, spin: rnd(-14, 14), bounce: 1 }); }
       if (surf !== 'card' && surf !== 'wood') for (let i = 0; i < (few ? 1 : 3); i++) this.add('streak', p, { v: out(rnd(2, 5), 2), life: rnd(0.05, 0.16), s0: 0.0026, s1: 0.001, len: 0.018, c: [5, 3, 1.2], g: 6 });
     }
     const i = this.hole++ % HOLES; this.h.at.setXYZW(i, p.x, p.y, p.z, (surf === 'metal' ? 0.032 : surf === 'wood' || surf === 'card' ? 0.034 : 0.05) * rnd(0.85, 1.2)); this.h.nor.setXYZW(i, n.x, n.y, n.z, Math.max(0, SURF.indexOf(surf))); this.h.at.needsUpdate = this.h.nor.needsUpdate = true; this.holeGeo.instanceCount = Math.min(HOLES, this.hole);

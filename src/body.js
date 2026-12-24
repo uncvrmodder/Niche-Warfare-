@@ -1,6 +1,7 @@
 // Reads the packed body and garment meshes, and measures them so jewellery, belts and prints can sit on the cloth.
 import * as THREE from 'three';
 import { META, MESHES } from './assets/meshes.js';
+import { NAMES, IDX } from './shapes.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const JOINTS = Object.fromEntries(Object.entries(META.J).map(([k, v]) => [k, V(...v)]));
@@ -8,6 +9,27 @@ export const GRIP = V(...META.grip); // the middle of a gun's grip, seen from th
 // The palm's own axes at rest: -Z runs to the fingers, +Y to the thumb.
 export const HAND_REST = Object.fromEntries(Object.entries(META.hand).map(([k, m]) => [k, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(m[0][0], m[1][0], m[2][0]), V(m[0][1], m[1][1], m[2][1]), V(m[0][2], m[1][2], m[2][2])))]));
 
+// Elbows and knees get a helper bone turned half as far as the lower limb, so a sleeve bends round the joint instead of collapsing into it.
+export const HINGES = [['armR', 'foreR'], ['armL', 'foreL'], ['legR', 'shinR'], ['legL', 'shinL']];
+// The forearm turns with the hand near the wrist and stays with the elbow at the other end, as real ones do.
+export const TWISTS = [['foreR', 'handR'], ['foreL', 'handL']], TWIST = Object.fromEntries(TWISTS.map(([a], i) => [a, NAMES.length + HINGES.length + i]));
+const turned = new WeakSet();
+export function untwist(geo) {
+  const p = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight; if (turned.has(sw)) return geo; turned.add(sw);
+  const v = V(), axes = TWISTS.map(([a, b]) => { const o = JOINTS[a], d = JOINTS[b].clone().sub(o), l = d.length(); return { from: IDX[a], to: TWIST[a], o, d: d.divideScalar(l), l }; });
+  for (let i = 0; i < p.count; i++) for (const { from, to, o, d, l } of axes) {
+    let at = -1, free = -1; for (let k = 0; k < 4; k++) { if (sw.getComponent(i, k) < 0.002) free = k; else if (si.getComponent(i, k) === from) at = k; } if (at < 0) continue;
+    const q = v.fromBufferAttribute(p, i).sub(o).dot(d) / l, t = Math.min(1, Math.max(0, (q - 0.12) / 0.8)), w = sw.getComponent(i, at), m = w * t * t * (3 - 2 * t); if (m < 0.004) continue;
+    if (w - m < 0.004) { si.setComponent(i, at, to); continue; } if (free < 0) continue; si.setComponent(i, free, to); sw.setComponent(i, free, m); sw.setComponent(i, at, w - m);
+  }
+  return geo;
+}
+function soften(si, sw, n) {
+  for (let i = 0; i < n; i++) HINGES.forEach(([a, b], h) => {
+    let ia = -1, ib = -1, free = -1; for (let k = 0; k < 4; k++) { const q = i * 4 + k; if (!sw[q]) free = q; else if (si[q] === IDX[a]) ia = q; else if (si[q] === IDX[b]) ib = q; } if (ia < 0 || ib < 0) return;
+    const t = sw[ia] + sw[ib], k = sw[ib] / t, mid = Math.round(t * (1 - Math.abs(1 - 2 * k))), low = k < 0.5 ? ib : ia, high = k < 0.5 ? ia : ib; si[low] = NAMES.length + h; sw[low] = mid; sw[high] = t - mid;
+  });
+}
 const geos = {};
 export function mesh(set, part) {
   const key = set + '/' + part; if (geos[key]) return geos[key];
@@ -17,6 +39,7 @@ export function mesh(set, part) {
   const pos = new Float32Array(m.n * 3), uv = new Float32Array(m.n * 2);
   for (let i = 0; i < pos.length; i++) pos[i] = m.lo[i % 3] + (q[i] / 65535) * (m.hi[i % 3] - m.lo[i % 3]);
   for (let i = 0; i < uv.length; i++) uv[i] = m.ul[i % 2] + (uq[i] / 65535) * (m.uh[i % 2] - m.ul[i % 2]);
+  soften(si, sw, m.n);
   const g = new THREE.BufferGeometry(), set3 = (n, a, s, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, s, norm));
   set3('position', pos, 3); set3('normal', nor, 3, true); set3('uv', uv, 2); set3('skinIndex', si, 4); set3('skinWeight', sw, 4, true);
   if (col) { const c = new Uint8Array(m.n * 3); for (let i = 0; i < m.n; i++) c.fill(col[i], i * 3, i * 3 + 3); set3('color', c, 3, true); }

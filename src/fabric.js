@@ -41,7 +41,7 @@ export function cloth(options, { kind = 'jersey', repeat = [50, 30], depth = 0.5
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D weave; uniform vec4 weaveSet, rib;')
       .replace('#include <map_fragment>', '#include <map_fragment>\nvec3 weft = texture2D(weave, vMapUv * weaveSet.xy).xyz; float ribbed = step(rib.x, vMapUv.y) * step(vMapUv.y, rib.y) * rib.w, ribAt = vMapUv.x * rib.z * 6.28318;\ndiffuseColor.rgb *= weft.z * 2. * (1. - ribbed * .28 * (1. - cos(ribAt)));')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(normal + tbn * vec3((weft.xy * 2. - 1.) * weaveSet.z + vec2(sin(ribAt) * ribbed, 0.), 0.));\n#endif')
-      .replace('#include <opaque_fragment>', 'outgoingLight += (reflectedLight.indirectDiffuse * 1.6 + reflectedLight.directDiffuse * .5) * weaveSet.w * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.);\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight += (reflectedLight.indirectDiffuse * 1.6 + reflectedLight.directDiffuse * .5) * weaveSet.w * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.) * smoothstep(-.12, .06, dot(normal, normalize(vViewPosition)));\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'cloth';
   return m;
@@ -49,13 +49,13 @@ export function cloth(options, { kind = 'jersey', repeat = [50, 30], depth = 0.5
 
 // Light wraps a little past the edge of the shadow, and more so in red, the way it does through real skin.
 const flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); flat.needsUpdate = true;
-export function skin(options, { strength = 1, pores = [44, 60] } = {}) {
+export function skin(options, { strength = 1, pores = [44, 60], tone = 0.72 } = {}) {
   const m = std({ roughness: 0.56, normalMap: flat, ...options });
   m.onBeforeCompile = (s) => {
-    s.uniforms.weave = { value: weave('skin') }; s.uniforms.poreSet = { value: new THREE.Vector2(...pores) };
+    s.uniforms.weave = { value: weave('skin') }; s.uniforms.tone = { value: tone }; s.uniforms.poreSet = { value: new THREE.Vector2(...pores) };
     s.uniforms.bleed = { value: new THREE.Vector3(0.34, 0.1, 0.05).multiplyScalar(strength) };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D weave; uniform vec2 poreSet;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nvec3 pore = texture2D(weave, vMapUv * poreSet).xyz; roughnessFactor *= .82 + .36 * pore.z; diffuseColor.rgb *= .93 + .14 * pore.z;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D weave; uniform vec2 poreSet; uniform float tone;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nvec3 pore = texture2D(weave, vMapUv * poreSet).xyz; roughnessFactor *= .82 + .36 * pore.z; diffuseColor.rgb = diffuseColor.rgb * vec3(1., .965, .94) * tone * (.93 + .14 * pore.z);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + tbn * vec3((pore.xy * 2. - 1.) * .22, 0.));')
       .replace('#include <lights_physical_pars_fragment>', `uniform vec3 bleed;\n${THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * diffuseBRDF', 'reflectedLight.directDiffuse += saturate((dot(geometryNormal, directLight.direction) + bleed) / ((1. + bleed) * (1. + bleed))) * directLight.color * diffuseBRDF')}`);
   };

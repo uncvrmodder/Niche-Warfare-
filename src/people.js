@@ -5,8 +5,9 @@ import { MUZZLE } from './gun.js';
 import { gunFor } from './weapons.js';
 import { castWorld } from './physics.js';
 import { Ragdoll, jointsOf } from './ragdoll.js';
-import { lit } from './world.js';
+import { lit, shared } from './world.js';
 import { lighten } from './light.js';
+import { freeHand, workGun } from './reload.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const spare = new Map();
@@ -16,9 +17,15 @@ export function acquire(who, fit, mirror = false) { // the mirror's copies are d
   if (!a) { a = new Avatar(who, fit); a.key = key; a.holder = new THREE.Group(); a.holder.add(a.group); lit(a.holder); a.stub = false; a.stub = new THREE.Box3().setFromObject(a.gun.group).applyMatrix4(a.gun.group.matrixWorld.clone().invert()).min.z - gunFor(who).muzzle[2] > 0.08; if (!mirror) lighten(a, who + ':' + fit); }
   a.yaw = null; a.velocity?.setScalar(0); a.detail?.(true); a.face?.(true); a.holder.position.y = 0; a.holder.visible = true; return a;
 }
-export function release(a) { a.holder.removeFromParent(); if (a.loose) { a.loose.removeFromParent(); a.loose = null; } if (!spare.has(a.key)) spare.set(a.key, []); spare.get(a.key).push(a); }
+export function release(a) { workGun(a, null); a.holder.removeFromParent(); if (a.loose) { a.loose.removeFromParent(); a.loose = null; } if (!spare.has(a.key)) spare.set(a.key, []); spare.get(a.key).push(a); }
 // Characters stand on y = 0 in their own space; the holder lifts them to whatever floor they are on.
-export function poseOn(a, f, dt, eye, hands, scale, kick = 0, pull = 0) { a.holder.position.y = f; const low = (h) => h && { p: h.p.clone().setY(h.p.y - f), q: h.q }; a.pose(dt, low(eye), { R: low(hands.R), L: low(hands.L) }, scale, kick, pull); }
+export function poseOn(a, f, dt, eye, hands, scale, kick = 0, pull = 0) { a.holder.position.y = f; const low = (h) => h && { p: h.p.clone().setY(h.p.y - f), q: h.q, squeeze: h.squeeze }; a.pose(dt, low(eye), { R: low(hands.R), L: low(hands.L) }, scale, kick, pull); }
+// Darkens the ground right under everyone's feet and under the fallen, which the lamp shadow alone leaves too light.
+export function ground(standing, fallen, from) {
+  const spots = []; for (const a of standing) if (a?.holder.visible && a.holder.parent) for (const n of ['footR', 'footL']) { const m = a.bones[n].matrixWorld; spots.push([V().setFromMatrixPosition(m).add(V(-m.elements[8], 0, -m.elements[10]).multiplyScalar(0.075)).add(V(0, -0.07, 0)), 0.19]); }
+  for (const a of fallen) if (a.holder.visible) for (const [n, r] of [['chest', 0.34], ['hips', 0.32], ['kneeR', 0.17], ['kneeL', 0.17]]) if (a.bones[n]) spots.push([V().setFromMatrixPosition(a.bones[n].matrixWorld).add(V(0, -0.1, 0)), r]);
+  spots.sort((a, b) => a[0].distanceToSquared(from) - b[0].distanceToSquared(from)); shared.uTouchN.value = Math.min(16, spots.length); spots.slice(0, 16).forEach(([p, r], i) => shared.uTouch.value[i].set(p.x, p.y, p.z, r));
+}
 // `stub` marks a character whose long gun has no model of its own yet, so effects still leave the barrel you can see.
 export const muzzleOf = (a, who) => { a.holder.updateMatrixWorld(true); return a.gun.group.localToWorld(a.stub ? MUZZLE.clone() : V(...gunFor(who).muzzle)); };
 export const surfaceUnder = (x, y, z) => castWorld({ x, y: y + 0.4, z }, { x: 0, y: -1, z: 0 }, 1.2)?.surf ?? 'concrete';
@@ -45,7 +52,7 @@ export class People {
     for (const s of m.players) {
       if (s.id === me) continue; here.add(s.id); let p = this.all.get(s.id); if (!p) this.all.set(s.id, p = { id: s.id, buf: [], kick: 0, walk: 0, life: -1 }); p.info = s;
       if (s.dead || !s.pose) { if (!s.pose) p.buf = []; continue; }
-      if (p.life !== s.life) { p.life = s.life; p.buf = []; p.last = null; if (p.a) { release(p.a); p.a = null; } }
+      if (p.life !== s.life) { p.life = s.life; p.buf = []; p.last = null; p.reload = null; if (p.a) { release(p.a); p.a = null; } }
       if (p.gone === s.life) continue;
       const { who, fit } = s.pose; if (!p.a || p.who !== who || p.fit !== fit) { if (p.a) release(p.a); p.a = acquire(who, fit); p.who = who; p.fit = fit; this.scene.add(p.a.holder); }
       p.buf.push({ at: m.at, s: s.pose }); if (p.buf.length > 12) p.buf.shift();
@@ -56,7 +63,7 @@ export class People {
   fall(m, who) { // m is a kill message; who shot
     const p = this.all.get(m.id); if (!p?.a) return; p.gone = p.life; const a = p.a; p.a = null; this.drop(a, m, who, p.vel ?? V()); this.vfx.tag(jointsOf(a)[m.zone === 'head' ? 'head' : m.zone === 'legs' ? 'legR' : 'chest'], V(...m.dir), m.zone === 'head');
   }
-  drop(a, m, who, vel) { const j = jointsOf(a), f = V().crossVectors(V().subVectors(j.neck, j.hips), V().subVectors(j.armR, j.armL)); if (f.lengthSq() < 1e-6) f.set(0, 0, -1); while (this.bodies.length > 4) release(this.bodies.shift().a); const b = new Body(this.scene, this.vfx, this.sfx, a, j, f, vel, { ...m, who }); this.bodies.push(b); return b; }
+  drop(a, m, who, vel) { workGun(a, null); const j = jointsOf(a), f = V().crossVectors(V().subVectors(j.neck, j.hips), V().subVectors(j.armR, j.armL)); if (f.lengthSq() < 1e-6) f.set(0, 0, -1); while (this.bodies.length > 4) release(this.bodies.shift().a); const b = new Body(this.scene, this.vfx, this.sfx, a, j, f, vel, { ...m, who }); this.bodies.push(b); b.doll.others = this.bodies.map((x) => x.doll); return b; }
   update(dt, at, from) {
     for (const p of this.all.values()) {
       if (!p.a || !p.buf.length) continue; const b = p.buf; let i = b.length - 1; while (i > 0 && b[i].at > at) i--; const A = b[i], B = b[Math.min(i + 1, b.length - 1)], k = A === B ? 0 : Math.min(1, Math.max(0, (at - A.at) / (B.at - A.at)));
@@ -64,7 +71,9 @@ export class People {
       const eye = part('eye'), R = part('R'), L = part('L'), f = A.s.f + (B.s.f - A.s.f) * k; p.kick = Math.max(0, p.kick - dt * 10); p.now = { eye: [...eye.p.toArray(), ...eye.q.toArray()], f, scale: A.s.scale };
       if (p.last && dt > 0) { const v = V().subVectors(eye.p, p.last).divideScalar(dt); if (v.length() < 12) (p.vel ??= V()).lerp(v, 0.2); const d = Math.hypot(eye.p.x - p.last.x, eye.p.z - p.last.z); if (d < 1) p.walk += d; if (p.walk > 1.65) { p.walk = 0; if (eye.p.y - f > 1.3) this.sfx.step(surfaceUnder(eye.p.x, f, eye.p.z), { x: eye.p.x, y: f, z: eye.p.z }, 0.9); } } p.last = eye.p.clone();
       if (R && p.kick > 0) { R.p.add(V(0, 0.012 * p.kick, 0.03 * p.kick).applyQuaternion(R.q)); R.q.multiply(Q().setFromAxisAngle(V(1, 0, 0), p.kick * 0.14)); }
-      poseOn(p.a, f, dt, eye, { R, L }, A.s.scale, p.kick, p.kick);
+      if (p.reload && (p.reload.t += dt / p.reload.T) >= 1) p.reload = null; const load = p.reload && R ? p.reload.t : null;
+      if (load !== null) { const tip = Math.sin(Math.PI * load); R.p.y -= tip * 0.07; R.q.multiply(Q().setFromEuler(new THREE.Euler(tip * 0.3, 0, tip * 0.4))); }
+      poseOn(p.a, f, dt, eye, { R, L: load === null ? L : freeHand(p.a, R, load, gunFor(p.who).support ? null : V(-0.24, -0.72, 0).applyQuaternion(eye.q).add(eye.p), p.reload.n) }, A.s.scale, p.kick, p.kick); workGun(p.a, load, p.reload?.n);
     }
     this.bodies = this.bodies.filter((b) => b.update(dt));
     // Only the closest few get the full model; everyone else, and every shadow, uses the light one.
