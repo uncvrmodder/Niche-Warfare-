@@ -111,13 +111,15 @@ export function sleeveSheen(flat, body, sleeve) {
   const [c, g] = canvas(flat.W, flat.H), M = g.createImageData(flat.W, flat.H); for (let i = 0; i < flat.W * flat.H; i++) { const d = Number.isNaN(flat.at[i * 3]) ? -1 : seamAt(flat.at[i * 3], flat.at[i * 3 + 1], flat.at[i * 3 + 2]), k = THREE.MathUtils.smoothstep(d, -0.001, 0.001); M.data.set([0, 255 * THREE.MathUtils.lerp(body.roughness, sleeve.roughness, k), 255 * (sleeve.metalness ?? 0) * k, 255], i * 4); }
   g.putImageData(M, 0, 0); const t = texture(c); t.colorSpace = THREE.NoColorSpace; return t;
 }
-export function topTexture({ color, art, under, edge, lines, check, sleeve, stars }, cut = 'tee', stretch = 1, flat = null) {
+export function topTexture({ color, art, under, edge, lines, check, sleeve, stars, quilt, patch, spikes, plain }, cut = 'tee', stretch = 1, flat = null) {
   const H = TOP_H, [c, g] = canvas(2048, H), pale = heavy(color) > 120, base = H * (1 - HEM[cut]);
   g.fillStyle = art === 'jersey' ? under : color; g.fillRect(0, 0, 2048, H);
   smudge(g, 2048, H, 70, 210, pale ? 'rgba(70,52,40,.07)' : 'rgba(0,0,0,.2)', pale ? 'rgba(255,252,242,.1)' : 'rgba(110,110,118,.07)', 5);
   if (art === 'heather') heather(g, 2048, H);
   if (lines) pinstripes(g, 2048, H, lines, 12.4);
   if (check) plaid(g, 2048, H, check, 118 / stretch, 118);
+  if (patch) patchwork(g, 2048, H, 1);
+  if (quilt) quilting(g, 2048, H, QUILT / 0.000554, 40, pale ? 0.6 : 1);
   if (art === 'waves') waves(g, 2048, H, 560, true, 1 / stretch);
   if (art === 'halftone') halftone(g, 2048, H, 1);
   if (art === 'dots') dots(g, 2048, H, 128, H / 11, 14, 14 / stretch * 0.98);
@@ -129,7 +131,9 @@ export function topTexture({ color, art, under, edge, lines, check, sleeve, star
       if (check) { g.restore(); continue; }
       g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 4; g.beginPath(); g.moveTo(120, 640); g.lineTo(250, 480); g.lineTo(360, 480); g.stroke(); g.setLineDash([7, 5]); g.strokeStyle = 'rgba(170,180,215,.3)'; g.lineWidth = 2; g.beginPath(); g.moveTo(130, 646); g.lineTo(256, 488); g.stroke(); g.setLineDash([]); g.restore(); }
     if (stars) { g.fillStyle = '#b8242a'; for (const [x, y, R, a] of [[-78, -66, 44, -0.2], [4, 14, 46, 0.25], [-52, 118, 40, 0.5], [40, 170, 44, -0.35]]) star(g, x, y, R, a); }
-    if (!check && !stars) {
+    if (spikes) { // a jagged metal-style word of our own: NIGHTFALL as thorns
+      g.save(); g.translate(0, -30); g.strokeStyle = g.fillStyle = '#cfd1d6'; g.lineJoin = 'miter'; g.miterLimit = 12; const r = rng(38); for (const s of [-1, 1]) { g.save(); g.scale(s, 1); for (let i = 0; i < 9; i++) { const x = 6 + i * 13.5, h = 40 + 16 * Math.sin(i * 1.9) + i * 2.5; g.beginPath(); g.moveTo(x - 5, 6); g.lineTo(x - 1.5 + r() * 3, -h); g.lineTo(x + 5, 4); g.lineTo(x + r() * 5, h * 0.72); g.closePath(); g.fill(); g.beginPath(); g.moveTo(x - 8, -8 + (i % 3) * 7); g.lineTo(x + 15, -14 + (i % 2) * 14); g.lineTo(x + 4, -3 + (i % 3) * 6); g.fill(); } g.beginPath(); g.moveTo(118, 4); g.quadraticCurveTo(140, -30, 134, -78); g.quadraticCurveTo(122, -34, 104, -12); g.fill(); g.beginPath(); g.moveTo(112, 6); g.quadraticCurveTo(138, 34, 128, 82); g.quadraticCurveTo(116, 40, 98, 20); g.fill(); g.restore(); } g.restore(); }
+    if (!check && !stars && !spikes && !plain) {
     // a small printed card on the shirt: a fox-eared hero of our own
     g.save(); g.translate(0, 92); g.fillStyle = '#e9e4d6'; g.beginPath(); g.roundRect(-44, -76, 88, 150, 18); g.fill(); g.clip(); g.fillStyle = '#2f77a8'; g.fillRect(-44, -76, 88, 150); g.fillStyle = '#d9452f'; g.beginPath(); g.ellipse(0, 4, 40, 52, 0, 0, 7); g.fill(); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 36, -8); g.lineTo(s * 30, -70); g.lineTo(s * 6, -40); g.fill(); }
     g.fillStyle = '#f2c9a8'; g.beginPath(); g.ellipse(0, 6, 22, 28, 0, 0, 7); g.fill(); g.fillStyle = '#d9452f'; g.beginPath(); g.moveTo(-26, -6); g.quadraticCurveTo(-6, -34, 28, -8); g.quadraticCurveTo(4, -14, -26, 4); g.fill(); g.fillStyle = '#1d4d3a'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 9, 4, 4, 6, 0, 0, 7); g.fill(); } g.fillStyle = '#f3efe2'; g.beginPath(); g.ellipse(0, 66, 40, 26, 0, 0, 7); g.fill(); g.restore();
@@ -305,12 +309,14 @@ function dots(g, w, h, sx, sy, rx, ry) { // staggered rows that tile
   g.fillStyle = '#efede6';
   for (let j = w > 1000 ? 1 : 0; j * sy < h - 1; j++) for (let i = 0; i * sx < w - 1; i++) { g.beginPath(); g.ellipse((i + (j % 2 ? 0.75 : 0.25)) * sx, (j + 0.5) * sy, rx, ry, 0, 0, 7); g.fill(); }
 }
-export function clothTexture({ color, art, lines, check, collar, waffle }, cut = 'tee') { // matching sleeves: v from the shoulder to the cuff
+export function clothTexture({ color, art, lines, check, collar, waffle, quilt, patch }, cut = 'tee') { // matching sleeves: v from the shoulder to the cuff
   if (lines || check) { const [c, g] = canvas(512, 2048); if (lines) pinstripes(g, 512, 2048, lines, 17); else plaid(g, 512, 2048, check, collar ? (check.kind ? 66 : 512 / 6) : check.kind ? 80 : 512 / 5, collar ? (check.kind ? 890 : 4096) : check.kind ? 200 : 168); smudge(g, 512, 2048, 14, 160, 'rgba(0,0,0,.14)', 'rgba(255,255,255,.05)', 6); speckle(g, 512, 2048, 6); return texture(c); }
   const [c, g] = canvas(512), pale = heavy(color) > 120;
   g.fillStyle = color; g.fillRect(0, 0, 512, 512);
   smudge(g, 512, 512, 16, 120, pale ? 'rgba(70,52,40,.06)' : 'rgba(0,0,0,.16)', pale ? 'rgba(255,252,242,.08)' : 'rgba(110,110,118,.04)', 6);
   if (art === 'heather') heather(g, 512, 512);
+  if (patch && !collar) patchwork(g, 512, 512, 0.6);
+  if (quilt && !collar) quilting(g, 512, 512, 512 / 7, 30, pale ? 0.6 : 1);
   if (art === 'waves' && !collar) waves(g, 512, 512, 330, false);
   if (art === 'halftone') halftone(g, 512, 512, 0.62);
   if (art === 'dots') dots(g, 512, 512, 512 / 6, 512 / 10, 10, 6.5);
@@ -347,6 +353,15 @@ export function boxerTexture({ color, check = 'rgba(235,240,250,.2)' }) { // che
   g.fillStyle = check; for (let x = 23; x < 1024; x += 32) g.fillRect(x, 0, 2, 128); for (let y = 30; y < 128; y += 42) g.fillRect(0, y, 1024, 3);
   speckle(g, 1024, 128, 8); return texture(c);
 }
+export function scarfTexture() { // black silk with a lattice of leafy crosses, drawn for this game
+  const [c, g] = canvas(1024), S = 256; g.fillStyle = '#101013'; g.fillRect(0, 0, 1024, 1024); const leaf = (L, w) => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(w, -L * 0.3, w * 0.9, -L * 0.8, 0, -L); g.bezierCurveTo(-w * 0.9, -L * 0.8, -w, -L * 0.3, 0, 0); g.fill(); };
+  for (let y = 0; y <= 4; y++) for (let x = 0; x <= 4; x++) for (const [ox, oy, k, turn] of [[0, 0, 1, 0], [S / 2, S / 2, 0.62, Math.PI / 4]]) { g.save(); g.translate(x * S + ox, y * S + oy); g.scale(k, k); g.rotate(turn); g.fillStyle = '#dcdde0'; for (let q = 0; q < 4; q++) { g.save(); g.rotate(q * Math.PI / 2); g.translate(0, -12); leaf(62, 17); for (const s of [-1, 1]) { g.save(); g.translate(0, -34); g.rotate(s * 0.95); leaf(38, 10); g.restore(); g.save(); g.translate(0, -58); g.rotate(s * 0.6); leaf(26, 8); g.restore(); } g.fillStyle = '#101013'; g.fillRect(-1.6, -54, 3.2, 48); g.fillStyle = '#dcdde0'; g.restore(); } g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.fillStyle = '#101013'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill(); g.restore(); }
+  g.strokeStyle = 'rgba(220,221,224,.55)'; g.lineWidth = 3; for (let i = -4; i < 9; i++) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(i * S, 0); g.lineTo(i * S + s * 1024, 1024); g.stroke(); } speckle(g, 1024, 1024, 6); return texture(c);
+}
+// Stitch lines of a quilted jacket, soft and dark in the seam with light on the swell below it.
+function quilting(g, W, H, step, off = 0, k = 1) { for (let y = off; y < H; y += step) { const q = g.createLinearGradient(0, y - step * 0.5, 0, y + step * 0.5); q.addColorStop(0, 'rgba(255,255,255,.05)'); q.addColorStop(0.44, `rgba(0,0,0,${0.12 * k})`); q.addColorStop(0.5, `rgba(0,0,0,${0.42 * k})`); q.addColorStop(0.56, `rgba(0,0,0,${0.08 * k})`); q.addColorStop(1, 'rgba(255,255,255,.05)'); g.fillStyle = q; g.fillRect(0, y - step * 0.5, W, step); } }
+// Panels of worn cloth in near shades, sewn edge to edge.
+function patchwork(g, W, H, k) { const r = rng(53), tones = ['#4b4a30', '#565438', '#3d3f2b', '#605a3d', '#45432f', '#6a6245'], w = 210 * k, h = 170 * k; for (let y = 0, j = 0; y < H; y += h, j++) for (let x = -w / 2 * (j % 2); x < W; x += w) { g.fillStyle = tones[Math.floor(r() * tones.length)]; g.fillRect(x, y, w + 1, h + 1); g.fillStyle = `rgba(0,0,0,${r() * 0.14})`; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(16,16,8,.65)'; g.lineWidth = 3.5 * k; g.strokeRect(x, y, w, h); g.setLineDash([7 * k, 5 * k]); g.strokeStyle = 'rgba(210,204,160,.3)'; g.lineWidth = 1.6 * k; g.strokeRect(x + 6 * k, y + 6 * k, w - 12 * k, h - 12 * k); g.setLineDash([]); } }
 export function towelTexture([middle, edge]) { // a sweatband: loops of terry with coloured edges
   const [c, g] = canvas(256, 128), r = rng(3); g.fillStyle = middle; g.fillRect(0, 0, 256, 128); g.fillStyle = edge; g.fillRect(0, 0, 256, 36); g.fillRect(0, 92, 256, 36);
   for (let i = 0; i < 3000; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.16)'; g.fillRect(r() * 256, r() * 128, 2, 3); } return texture(c);
@@ -358,7 +373,7 @@ export function bandTexture({ band, color }) { // elastic waistband with a woven
 
 const WASH = { // cloth, worn colour, how worn, thread
   blue: ['#2b3a55', '150,172,204', 0.62, '#a9793f'], indigo: ['#1c2536', '104,124,158', 0.45, '#8f6a3c'], light: ['#5f7898', '204,216,230', 0.7, '#c09a62'],
-  purple: ['#3d2552', '146,112,180', 0.36, '#6a4a86'], black: ['#17181c', '88,90,98', 0.42, '#3a3b42'], grey: ['#4b4f58', '168,172,180', 0.5, '#74777f'], sand: ['#a59a85', '222,214,196', 0.5, '#7d6e55'],
+  ripped: ['#131417', '78,80,88', 0.4, '#2c2d33'], purple: ['#3d2552', '146,112,180', 0.36, '#6a4a86'], black: ['#17181c', '88,90,98', 0.42, '#3a3b42'], grey: ['#4b4f58', '168,172,180', 0.5, '#74777f'], sand: ['#a59a85', '222,214,196', 0.5, '#7d6e55'],
 };
 export function hideTexture() { // creased black leather trousers, cut like jeans
   const W = 1024, H = 2048, [c, g] = canvas(W, H), r = rng(67), y = (m) => (1 - m) * H; g.fillStyle = '#17171a'; g.fillRect(0, 0, W, H); smudge(g, W, H, 60, 190, 'rgba(0,0,0,.3)', 'rgba(150,152,165,.09)', 23);
@@ -395,6 +410,7 @@ export function denimTexture(wash = 'blue') {
   for (const [u, m] of [[0.862, 0.938], [0.985, 0.853]]) { g.fillStyle = '#8a6a44'; g.beginPath(); g.arc(px(u), y(m), 6, 0, 7); g.fill(); }
   g.fillStyle = 'rgba(5,7,12,.4)'; g.fillRect(0, y(0.092), W, 4); stitch(P(`M0 ${y(0.088)}H${W}`)); // hem, roped and rubbed pale
   for (let x = 0; x < W; x += 20) { g.fillStyle = `rgba(${worn},${(0.2 + r() * 0.5) * much})`; g.beginPath(); g.ellipse(x, y(0.064), 13, 5, -0.7, 0, 7); g.fill(); }
+  if (wash === 'ripped') { const q = rng(97), rip = (u, m, rw, rh) => { g.save(); g.translate(u * W, y(m)); g.beginPath(); for (let i = 0; i <= 26; i++) { const a = (i / 26) * 6.283, d = 0.82 + q() * 0.3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rw * d, Math.sin(a) * rh * d); } g.fillStyle = '#4e3528'; g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(178,180,188,.55)'; g.stroke(); g.clip(); for (let i = 0; i < rh * 0.42; i++) { const v = (q() * 2 - 1) * rh; g.strokeStyle = `rgba(${205 + q() * 40},${205 + q() * 38},${205 + q() * 34},${0.45 + q() * 0.5})`; g.lineWidth = 1.2 + q() * 2; g.beginPath(); g.moveTo(-rw * 1.1, v); g.quadraticCurveTo(0, v + (q() - 0.2) * 22, rw * 1.1, v + (q() - 0.5) * 9); g.stroke(); } g.restore(); }; rip(0.74, 0.53, 92, 62); rip(0.77, 0.7, 60, 26); rip(0.71, 0.4, 46, 22); }
   speckle(g, W, H, 11);
   return texture(c);
 }
@@ -544,7 +560,8 @@ function modelling(g, P, half, up, wide, r, soft = 0) {
 
 // Painted in centimetres: x -10..10, y -13..13, origin at the middle of the face.
 // The sculpt does most of the shading; this adds colour, soft creases, brows, lashes and lips.
-const lerp2 = THREE.MathUtils.lerp;
+export const QUILT = 0.092; // one row of a puffer, in metres
+const lerp2 = THREE.MathUtils.lerp, smooth = THREE.MathUtils.smoothstep;
 export function faceTexture(look) {
   const P = look.paint, LIPS = look.face.lips, half = LIPS.at(-1)[0], up = look.face.nose.lift * 100, wide = look.face.nose.width;
   const N = 2048, [c, g] = canvas(N), r = rng(17);
@@ -635,9 +652,11 @@ export function faceTexture(look) {
   if (look.facialHair === 'trimmed') { // a thin moustache parted in the middle, a patch under the lip, and stubble that thickens towards the chin: only fine dark hairs
     const J2 = look.face.jaw, edge = (x) => { let i = 1; while (i < J2.length - 1 && J2[i][0] * 100 < x) i++; const [a, b] = [J2[i - 1], J2[i]], q = Math.min(1, Math.max(0, (x / 100 - a[0]) / (b[0] - a[0]))); return (a[1] + (b[1] - a[1]) * q) * 100; };
     const hair = (x, y, turn, len, a, w = 0.02) => { const bend = (r() - 0.5) * 0.7; g.strokeStyle = `rgba(${26 + r() * 22},${19 + r() * 16},${16 + r() * 12},${a})`; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(turn) * len * 0.5, y + Math.sin(turn) * len * 0.5, x + Math.cos(turn + bend) * len, y + Math.sin(turn + bend) * len); g.stroke(); };
-    blob(0, -9.6, 2.8, 1.2, '70,54,46,0.3'); for (const s of [-1, 1]) { blob(s * 1.45, -5.55, 1.3, 0.24, '70,52,44,0.28', s * -0.24); blob(s * 4, -8, 1.9, 1.5, '92,74,62,0.16', s * 0.7); }
+    blob(0, -9.6, 2.8, 1.2, '70,54,46,0.3'); for (const s of [-1, 1]) { blob(s * 1.35, -5.6, 1.25, 0.26, '104,80,66,0.2', s * -0.14); blob(s * 4, -8, 1.9, 1.5, '92,74,62,0.16', s * 0.7); }
     for (const s of [-1, 1]) {
-      for (let i = 0; i < 560; i++) { const q = r() ** 0.8, x = 0.2 + q * 2.5, y = -5.2 - 0.12 * x - 0.075 * x * x + (r() + r() - 1) * (0.33 - 0.13 * q); hair(s * x, y, -1.57 + s * (0.55 + q * 0.35 + (r() - 0.5) * 0.5), 0.12 + r() * 0.13, 0.26 + r() * 0.32, 0.014 + r() * 0.01); }
+      for (let i = 0; i < 520; i++) { // sparse, close along the upper lip, thinning to nothing at both ends
+        const q = r(), x = 0.16 + q * 2.45, lip = lips(Math.min(x, half - 0.02), LIPS)?.top ?? LIPS.at(-1)[1], full2 = Math.sin(Math.min(1, q * 1.7 + 0.18) * 1.57) * (1 - smooth(q, 0.72, 1)), rise = 0.1 + r() * (0.24 + 0.14 * full2) + 0.16 * (1 - Math.min(1, x)) - 0.42 * smooth(x, 2.0, 2.6); if (r() > 0.25 + 0.75 * full2) continue;
+        hair(s * x, lip + rise + 0.06, -1.57 + s * (0.3 + q * 0.6 + (r() - 0.5) * 0.7), 0.08 + r() * 0.1, 0.14 + r() * 0.27, 0.011 + r() * 0.008); }
       for (let i = 0; i < 3400; i++) { const x = 1.2 + r() * 4.5, q = (x - 1.2) / 4.5, up2 = r() ** (1.5 + q) * (1.7 + 2.2 * q), y = edge(x) + 0.05 + up2; hair(s * x, y, -1.57 + s * (0.25 + (r() - 0.5) * 0.7), 0.06 + r() * 0.07, (0.5 - 0.26 * q) * (1 - 0.55 * up2 / (1.7 + 2.2 * q)), 0.016); }
     }
     for (let i = 0; i < 130; i++) { const y = r(); hair((r() + r() - 1) * (0.62 - 0.2 * y), -7.95 - y * 1.1, -1.57 + (r() - 0.5) * 0.7, 0.1 + r() * 0.08, 0.34); }

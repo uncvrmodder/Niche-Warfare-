@@ -57,7 +57,7 @@ export function skin(options, { strength = 1, pores = [44, 60], tone = 0.72 } = 
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D weave; uniform vec2 poreSet; uniform float tone;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nvec3 pore = texture2D(weave, vMapUv * poreSet).xyz; roughnessFactor *= .82 + .36 * pore.z; diffuseColor.rgb = diffuseColor.rgb * vec3(1., .965, .94) * tone * (.93 + .14 * pore.z);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + tbn * vec3((pore.xy * 2. - 1.) * .22, 0.));')
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float facing = saturate(dot(geometryNormal, geometryViewDir) * 2.2); reflectedLight.indirectSpecular *= .15 + .85 * facing; reflectedLight.directSpecular *= .3 + .7 * facing; } // no bright line where skin turns away')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float facing = saturate(dot(geometryNormal, geometryViewDir) * 2.2); float rich = smoothstep(.03, .2, dot(diffuseColor.rgb, vec3(.3, .6, .1))); reflectedLight.indirectSpecular *= (.15 + .85 * facing) * (.45 + .55 * rich); reflectedLight.directSpecular *= .3 + .7 * facing; } // no bright line where skin turns away')
       .replace('#include <lights_physical_pars_fragment>', `uniform vec3 bleed;\n${THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * diffuseBRDF', 'reflectedLight.directDiffuse += saturate((dot(geometryNormal, directLight.direction) + bleed) / ((1. + bleed) * (1. + bleed))) * directLight.color * diffuseBRDF')}`);
   };
   m.customProgramCacheKey = () => 'skin';
