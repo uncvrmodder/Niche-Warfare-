@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { WebSocket } from 'ws';
 import { attach } from '../multiplayer.js';
 import { gunFor } from '../src/weapons.js';
+import { Match, TICK } from '../src/match.js';
 
 async function arena(t) {
   const server = createServer(), wss = attach(server);
@@ -73,9 +74,17 @@ test('headset shots follow the tracked gun, not the head', async (t) => {
   assert.ok(s.ends[0][0] > 3); assert.ok(Math.abs(s.ends[0][2]) < 0.2);
 });
 
-test('bots fill a room, fight, and make way for people', async (t) => {
-  const { connect, match } = await arena(t), a = connect('BOTS&bots=3&skill=2'); await a.wait('spawn');
+test('bots fill a room and make way for people', async (t) => {
+  const { connect } = await arena(t), a = connect('BOTS&bots=3&skill=2'); await a.wait('spawn');
   assert.equal((await a.wait('state')).players.filter((p) => p.bot).length, 3);
-  await a.wait('shot', (s) => match('BOTS').players.get(s.id)?.bot).catch(() => assert.fail('bots never fired'));
   const b = connect('BOTS'); await b.wait('spawn'); await a.wait('state', (s) => s.players.filter((p) => p.bot).length === 2);
+});
+
+test('bots find each other and fight, from any start', () => {
+  for (let start = 1; start <= 30; start++) { // simulated time, so it does not depend on how fast this machine is
+    let seed = start * 7919, now = 0, shots = 0, kills = 0; const m = new Match({ bots: 3, skill: 2, now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647 });
+    m.join((x) => { if (x.type === 'shot') shots++; if (x.type === 'kill') kills++; }, { name: 'A', now });
+    while (now < 60000 && !kills) m.step(now += TICK);
+    assert.ok(shots && kills, 'start ' + start + ': ' + shots + ' shots and ' + kills + ' kills in a minute');
+  }
 });
