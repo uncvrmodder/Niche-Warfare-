@@ -361,7 +361,7 @@ function beanieGeometry() { // ribbed knit with a turned-up cuff
 }
 // A ring through the middle of the nose: an arm comes down out of each nostril and curves in, with a gap between the two tapered ends.
 function septumRing(at) {
-  const W = 0.0082, H = 0.0086, gap = 0.4, N = 56, M = 12, pos = [], nor = [], idx = [], c = V(at.x, at.y + 0.0012, at.z - 0.0012), lean = 0.16;
+  const W = 0.0096, H = 0.0092, gap = 0.46, N = 56, M = 12, pos = [], nor = [], idx = [], c = V(at.x, at.y + 0.0024, at.z - 0.0022), lean = 0.1;
   for (let i = 0; i <= N; i++) {
     const t = i / N, a = lerp(gap, Math.PI * 2 - gap, t), thick = 0.00135 * (0.45 + 0.55 * smoothstep(Math.min(t, 1 - t), 0, 0.09)) * (i === 0 || i === N ? 0.05 : 1), dir = V(Math.sin(a) / W, -Math.cos(a) / H, 0).normalize(); // 0 is straight down
     for (let k = 0; k <= M; k++) { const b = (k / M) * Math.PI * 2, n = dir.clone().multiplyScalar(Math.cos(b)).add(V(0, 0, Math.sin(b))), p = V(Math.sin(a) * W, -Math.cos(a) * H, 0).addScaledVector(n, thick); const y = p.y; p.y = y * Math.cos(lean); p.z += -y * Math.sin(lean); pos.push(p.x + c.x, p.y + c.y, p.z + c.z); nor.push(n.x, n.y, n.z); }
