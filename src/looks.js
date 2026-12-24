@@ -55,7 +55,7 @@ export const LOOKS = {
     iris: ['#3a2417', '#35211a', '#1d120d'],
     paint: { base: '#ca9d82', neck: '#c79a7e', under: '226,158,126,0.95', shine: '240,206,180,0.5', lipTop: '#a86f66', lipLow: '#c47f7a', lipEnd: '178,122,100,0.8', lipEndLow: '192,134,114,0.7', brow: [48, 35, 28], browWidth: 1.08 },
     fits: [
-      { name: 'Arch tee', hair: CLOUD, top: { color: '#5fc440', art: 'arch' }, pants: { kind: 'jeans', wash: 'grey' }, chain: 'chunky', shoes: { color: 0x17181a, stripe: 0xf0efea } },
+      { name: 'Moth tee', hair: CLOUD, top: { color: '#5fc440', art: 'arch' }, pants: { kind: 'jeans', wash: 'grey' }, chain: 'chunky', shoes: { color: 0x17181a, stripe: 0xf0efea } },
       { name: 'Green curls', hair: GREEN, top: { color: '#1b1c1f', art: 'pocket', sleeves: true, weave: 'jersey' }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xf0efea } },
       { name: 'Lime jersey', hair: { ...CLOUD, band: ['#eff1ea', '#17904a'] }, top: { color: '#7fc42b', art: 'jersey', under: '#eeeeea', edge: '#0f7a44' }, pants: { kind: 'jeans', wash: 'grey' }, shoes: { color: 0x17181a, stripe: 0xf0efea } },
       { name: 'Navy zip', hair: CLOUD, top: { color: '#1b2140', art: 'open', under: '#33483f', sleeves: true, bulk: 0.012 }, hood: true, pants: { kind: 'jeans', wash: 'grey' }, shoes: { color: 0x17181a, stripe: 0xf0efea } },
