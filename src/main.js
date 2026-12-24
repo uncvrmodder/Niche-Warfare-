@@ -11,6 +11,7 @@ import { People, acquire, release, poseOn, muzzleOf, surfaceUnder, ground } from
 import { Sfx } from './sfx.js';
 import { Vfx } from './vfx.js';
 import { UI, loadFonts } from './ui.js';
+import { freeHand, workGun, CUES, styleOf } from './reload.js';
 import { STAGE, atEase, lightStage, haze, Photos } from './stage.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), { clamp, lerp } = THREE.MathUtils, $ = (id) => document.getElementById(id);
@@ -82,7 +83,7 @@ const net = new Net((m) => {
     case 'spawn': { const again = dead; dead = null; life = m.life; hp = 100; ammo = gun().mag; reloading = 0; heat = 0; hurts = []; if (again || !me || me.fallen) dress(); me.holder.visible = true; place(m.x, m.y, m.z, m.yaw); results = null; sfx.play('spawn', { gain: 0.6, wet: 0.2 }); vrPanelIfOpen(); break; }
     case 'correct': place(m.x, m.y, m.z); break;
     case 'state': { match = m; const p = m.players.find((q) => q.id === id); if (p) { if (!dead) hp = p.hp; shield = p.shield; } if (!crew.length) people.state(m, id); break; }
-    case 'reload': { const p = people.all.get(m.id); if (p?.last) reloadSounds(gunFor(p.who), p.last); break; }
+    case 'reload': { const p = people.all.get(m.id); if (p?.last) { const g = gunFor(p.who); reloadSounds(g, p.last); p.reload = { t: 0, T: g.reload, n: loads(g) }; } break; }
     case 'shot': shotSeen(m); break;
     case 'kill': killSeen(m); break;
     case 'over': results = { board: m.board }; since = 0; sfx.play('over', { gain: 0.8, wet: 0.3 }); break;
@@ -116,7 +117,12 @@ function killSeen(m) {
 const hands = {}; // VR controllers by hand
 function buzz(strength, ms, which = 'right') { for (const k of which === 'both' ? ['right', 'left'] : [which]) { const h = hands[k]?.pad.hapticActuators?.[0]; h?.pulse?.(strength, ms); } if (phone && ms > 60) navigator.vibrate?.(ms / 2); }
 function eject(a, g, from) { if (g.sound === 'revolver' || g.sound === 'shotgun' && !g.auto && g.mag < 3) return; const q = a.gun.group.getWorldQuaternion(Q()), e = a.gun.spec?.eject, p = a.gun.group.localToWorld(e?.p ? V(...e.p) : Array.isArray(e) ? V(...e.slice(0, 3)) : V(0.015, 0.07, -0.05)); vfx.shell(p, V(1.5 + Math.random() * 0.8, 1.4 + Math.random() * 0.8, 0.25 + Math.random() * 0.4).applyQuaternion(q), g.sound); }
-function reloadSounds(g, at) { const o = (delay, gain = 0.8) => ({ delay, gain: at ? gain : gain * 0.7, at, wet: 0.18, vary: 0.05 }), T = g.reload; if (g.sound === 'revolver') { sfx.play('cylinder', o(0.05)); sfx.play('shellIn', o(T * 0.55)); sfx.play('cylinder', o(T * 0.75, 0.6)); } else if (g.sound === 'shotgun') { for (let i = 0; i < Math.min(4, g.mag); i++) sfx.play('shellIn', o(0.12 + i * (T * 0.7) / Math.min(4, g.mag))); sfx.play('pump', o(T * 0.78)); } else { sfx.play('magOut', o(0.08)); sfx.play('magIn', o(T * 0.52)); sfx.play('rack', o(T * 0.76)); } }
+const loads = (g) => Math.min(4, g.mag); // shells shown going in, whatever the tube holds
+function reloadSounds(g, at) {
+  const T = g.reload, say_ = (name, k, gain = 0.8) => sfx.play(name, { delay: k * T, gain: at ? gain : gain * 0.7, at, wet: 0.18, vary: 0.05 }), style = styleOf(g);
+  if (style === 'drum') { say_('cylinder', CUES.open); say_('shellIn', CUES.shells + 0.14); say_('cylinder', CUES.close - 0.04, 0.6); } else if (style === 'tube') { for (let i = 0; i < loads(g); i++) say_('shellIn', CUES.first + (CUES.last - CUES.first) * (i + 0.5) / loads(g)); say_('pump', CUES.pump); } else if (style === 'break') { say_('magOut', 0.12, 0.6); say_('shellIn', 0.42); say_('shellIn', 0.66); say_('rack', 0.8, 0.7); }
+  else { say_('magOut', CUES.magOut - 0.02); say_('magIn', CUES.magIn - 0.05); say_('rack', CUES.rack - 0.05); }
+}
 function reload() { const g = gun(); if (reloading > 0 || ammo >= g.mag || dead) return; reloading = g.reload; reloadSounds(g); net.send({ ...packet, life, reload: true }); }
 let packet = {};
 const pack = (h) => h && [...h.p.toArray(), ...h.q.toArray()].map((n) => Math.round(n * 1e4) / 1e4);
@@ -159,12 +165,12 @@ function updateFlat(dt) {
   rig.rotation.y = 0; rig.position.set(body.x, body.y, body.z); camera.position.set(0, tall + bob * 0.012, 0); camera.rotation.set(clamp(pitch + punch * 1.6, -1.55, 1.55), yaw + punchYaw, 0); rig.updateMatrixWorld(true); camera.updateMatrixWorld(true);
   const fov = lerp(run && speed > 4 ? 80 : 74, 52, ads); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 12)); camera.updateProjectionMatrix(); }
   const eye = { p: camera.getWorldPosition(V()), q: camera.getWorldQuaternion(Q()) }, g = gun(), at = (x, y, z) => ({ p: V(x, y, z).applyQuaternion(eye.q).add(eye.p), q: eye.q.clone() });
-  const sight = (g.sight ?? g.muzzle[1] + 0.026), sway = Math.sin(clockT * 1.7) * 0.0025, low = run && speed > 4 ? 1 : 0; updateFlat.low = lerp(updateFlat.low ?? 0, low, 1 - Math.exp(-dt * 10)); const lo = updateFlat.low, load = reloading > 0 ? Math.sin(Math.PI * clamp(1 - reloading / g.reload, 0, 1)) : 0;
-  let R = mode === 'menu' ? null : at(lerp(0.15, 0, ads) + bob * 0.006 - lo * 0.05, lerp(-0.17, -sight, ads) + sway + Math.abs(bob) * 0.004 - lo * 0.05 - load * 0.09, lerp(-0.44, g.support ? -0.3 : -0.4, ads)); if (R && (lo > 0.01 || load > 0.01)) R.q.multiply(Q().setFromEuler(new THREE.Euler(-lo * 0.5 + load * 0.35, lo * 0.6, load * 0.45)));
+  const sight = (g.sight ?? g.muzzle[1] + 0.026), sway = Math.sin(clockT * 1.7) * 0.0025, low = run && speed > 4 ? 1 : 0; updateFlat.low = lerp(updateFlat.low ?? 0, low, 1 - Math.exp(-dt * 10)); const lo = updateFlat.low, rt = reloading > 0 ? 1 - reloading / g.reload : 0, load = Math.min(1, rt * 7, (1 - rt) * 7) * (reloading > 0 ? 1 : 0), lean = load * load * (3 - 2 * load), drum = styleOf(g) === 'drum';
+  let R = mode === 'menu' ? null : at(lerp(0.15, 0, ads) + bob * 0.006 - lo * 0.05 - lean * 0.035, lerp(-0.17, -sight, ads) + sway + Math.abs(bob) * 0.004 - lo * 0.05 + lean * (g.support ? 0.05 : 0.075), lerp(-0.44, g.support ? -0.3 : -0.4, ads)); if (R && (lo > 0.01 || lean > 0.01)) R.q.multiply(Q().setFromEuler(new THREE.Euler(-lo * 0.5 + lean * (drum ? 0.75 : 0.5), lo * 0.6 + lean * 0.22, lean * (drum ? -0.15 : -0.55), 'YXZ')));
   if (play && R) { const fire = touch ? touch.on.fire : mouse; if (cooldown <= 0 && (g.auto ? fire || click : click)) { click = false; poseMe(dt, eye, at(lerp(0.15, 0, ads), lerp(-0.17, -sight, ads), -0.42), null, 1); if (pull(eye, R, support(R, g), false)) fired = 1; } }
-  finish(dt, eye, R, R && support(R, g, load), kick);
+  finish(dt, eye, R, R && support(R, g), kick);
 }
-const support = (R, g, load = 0) => (g.support ? { p: V(...g.support).add(V(0, -load * 0.12, load * 0.1)).applyQuaternion(R.q).add(R.p), q: R.q.clone() } : null);
+const support = (R, g) => (g.support ? { p: V(...g.support).applyQuaternion(R.q).add(R.p), q: R.q.clone() } : null);
 
 function updateVR(dt) {
   rig.updateMatrixWorld(true); renderer.xr.updateCamera(camera); camera.updateMatrixWorld(true);
@@ -196,9 +202,10 @@ function aimAt(o, f) { let far = castWorld(o, f, 60)?.t ?? 60; for (const p of p
 function finish(dt, eye, R, L, trigger) {
   const now = performance.now(); if (mode !== 'menu' && !dead && id && life && (fired || now >= nextSend)) { const p = pose(eye, R, L); if (!fired) net.send(p); nextSend = now + 45; } fired = null; if (dead) return;
   if (mode === 'menu') { atEase(me, set.who, STAGE, dt, clockT, viewCam.position); return; }
-  const g = gun(), big = g.support ? 0.6 : 1, jolt = (h) => h && { p: h.p.clone().add(V(0, 0.012 * kick * big, 0.034 * kick).applyQuaternion(R.q)), q: h.q.clone().multiply(Q().setFromAxisAngle(X, kick * 0.15 * big)), squeeze: h.squeeze }, held = { R: jolt(R), L: g.support && L && !(renderer.xr.isPresenting && !updateVR.two) ? jolt(L) : L };
-  grip = held.R; poseOn(me, body.y, dt, eye, held, scale, kick, trigger); if (renderer.xr.isPresenting && R && !panelView && !results && !(reloading > 0)) { const o = muzzleOf(me, set.who), f = V(0, 0, -1).applyQuaternion(R.q), w = aimAt(o, f), at = o.clone().addScaledVector(f, w - 0.02); laser.position.copy(at); laser.quaternion.copy(eye.q); laser.scale.setScalar(clamp(0.0034 * at.distanceTo(eye.p), 0.004, 0.06)); laser.visible = w > 0.5; }
-  if (world.flip.visible && twin) poseOn(twin, body.y, dt, eye, held, scale, kick, trigger);
+  const g = gun(), big = g.support ? 0.6 : 1, jolt = (h) => h && { p: h.p.clone().add(V(0, 0.012 * kick * big, 0.034 * kick).applyQuaternion(R.q)), q: h.q.clone().multiply(Q().setFromAxisAngle(X, kick * 0.15 * big)), squeeze: h.squeeze }, load = reloading > 0 && mode === 'flat' && R ? 1 - reloading / g.reload : null, held = { R: jolt(R), L: g.support && L && !(renderer.xr.isPresenting && !updateVR.two) ? jolt(L) : L };
+  if (load !== null) held.L = freeHand(me, held.R, load, g.support ? null : V(-0.24, -0.7, 0.02).applyQuaternion(eye.q).add(eye.p), loads(g));
+  grip = held.R; poseOn(me, body.y, dt, eye, held, scale, kick, trigger); const work = reloading > 0 ? 1 - reloading / g.reload : null; workGun(me, work, loads(g)); if (renderer.xr.isPresenting && R && !panelView && !results && !(reloading > 0)) { const o = muzzleOf(me, set.who), f = V(0, 0, -1).applyQuaternion(R.q), w = aimAt(o, f), at = o.clone().addScaledVector(f, w - 0.02); laser.position.copy(at); laser.quaternion.copy(eye.q); laser.scale.setScalar(clamp(0.0034 * at.distanceTo(eye.p), 0.004, 0.06)); laser.visible = w > 0.5; }
+  if (world.flip.visible && twin) { poseOn(twin, body.y, dt, eye, held, scale, kick, trigger); workGun(twin, work, loads(g)); }
 }
 
 // ---- Screens ------------------------------------------------------------------------------------------------------------
@@ -340,4 +347,4 @@ addEventListener('keyup', (e) => { keysDown.delete(e.code); if (e.code === 'Tab'
 dress(); lobby(); if (pace.level) applyLevel(); renderer.setAnimationLoop(frame); $('load').remove();
 fetch(new URL('./rooms', location.href)).then((r) => r.json()).then((r) => { online = !!r.online; }).catch(() => {}).finally(() => { if (!online && set.mode === 'online' && !invited) set.mode = 'solo'; });
 navigator.xr?.isSessionSupported('immersive-vr').then((ok) => { vrOK = ok; }).catch(() => {});
-window.__game = { setOnline(v) { online = v; }, renderer, scene, camera, viewCam, rig, world, people, net, ui, sfx, vfx, set, body, start, leave, act, reload, wear, get me() { return me; }, get mode() { return mode; }, get hp() { return hp; }, get ammo() { return ammo; }, get dead() { return dead; }, get results() { return results; }, get match() { return match; }, get id() { return id; }, get shots() { return shots; }, get marker() { return marker; }, get banner() { return banner; }, get hands() { return hands; }, get panel() { return panelView; }, get sheet() { return sheet; }, get touch() { return touch; }, look(y, p) { yaw = y; pitch = p; }, place, act2: (x, y) => { ui.move(x, y); ui.press(x, y); ui.release(x, y); } };
+window.__game = { gunNow: gun, setOnline(v) { online = v; }, renderer, scene, camera, viewCam, rig, world, people, net, ui, sfx, vfx, set, body, start, leave, act, reload, wear, get me() { return me; }, get mode() { return mode; }, get hp() { return hp; }, get ammo() { return ammo; }, get dead() { return dead; }, get results() { return results; }, get match() { return match; }, get id() { return id; }, get shots() { return shots; }, get marker() { return marker; }, get banner() { return banner; }, get hands() { return hands; }, get panel() { return panelView; }, get sheet() { return sheet; }, get touch() { return touch; }, look(y, p) { yaw = y; pitch = p; }, place, act2: (x, y) => { ui.move(x, y); ui.press(x, y); ui.release(x, y); } };
