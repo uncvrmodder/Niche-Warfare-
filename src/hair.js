@@ -135,15 +135,70 @@ const cropEdge = (az) => { const a = Math.abs(az); return MID + (a < 0.5 ? 0.055
 const frontEdge = (x) => MID + 0.053 + 0.0045 * smoothstep(Math.abs(x), 0.022, 0.046) - 0.009 * smoothstep(Math.abs(x), 0.05, 0.064);
 const growthAt = (y) => (QUARTER * 2 / Math.PI) * Math.acos(Math.min(1, (y - TOP) / HEAD.r.y));
 // The shaved scalp: a skin-tight copy of the head itself, solid under the crop and fading to stubble at the sides.
-export function shaved(head, root) {
+export function shaved(head, root, full = false) {
   const g = new THREE.BufferGeometry(), p = head.attributes.position.clone(), n = head.attributes.normal, col = [], c = new THREE.Color(root), keep = [];
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), az = Math.atan2(x, -(z - 0.01)), a = Math.abs(az), edge = cropEdge(az), low = MID + (a < 1.35 ? lerp(0.05, -0.012, smoothstep(a, 0.85, 1.3)) : a < 1.9 ? lerp(-0.012, 0, smoothstep(a, 1.35, 1.9)) : lerp(0, -0.085, smoothstep(a, 1.9, 2.4)));
-    const soft = lerp(0.0035, 0.02, smoothstep(a, 0.6, 1.05)), rough = 0.0012 * Math.sin(az * 47) + 0.0009 * Math.sin(az * 83 + 1), top = smoothstep(y + rough, edge - soft * 0.55, edge + soft * 0.6), side = 0.93 * smoothstep(y + rough * 2, edge - 0.072, edge + 0.006) ** 1.3 * smoothstep(y, low, low + 0.014) * smoothstep(a, 0.72, 1.0); p.setXYZ(i, x + n.getX(i) * 0.0009, y + n.getY(i) * 0.0009, z + n.getZ(i) * 0.0009); col.push(c.r, c.g, c.b, Math.max(top, side)); keep.push(Math.max(top, side) > 0.004);
+    const soft = lerp(0.0035, 0.02, smoothstep(a, 0.6, 1.05)), rough = 0.0012 * Math.sin(az * 47) + 0.0009 * Math.sin(az * 83 + 1), top = smoothstep(y + rough, edge - soft * 0.55, edge + soft * 0.6), side = 0.93 * smoothstep(y + rough * 2, edge - 0.072, edge + 0.006) ** 1.3 * smoothstep(y, low, low + 0.014) * smoothstep(a, 0.72, 1.0); p.setXYZ(i, x + n.getX(i) * 0.0009, y + n.getY(i) * 0.0009, z + n.getZ(i) * 0.0009); const all = full ? smoothstep(y + rough * 1.5, hairline(az) - 0.009, hairline(az) + 0.007) : Math.max(top, side); col.push(c.r, c.g, c.b, all); keep.push(all > 0.004);
   }
   g.setAttribute('position', p); g.setAttribute('normal', n); g.setAttribute('uv', head.attributes.uv); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); const I = head.index.array, idx = []; for (let i = 0; i < I.length; i += 3) if (keep[I[i]] || keep[I[i + 1]] || keep[I[i + 2]]) idx.push(I[i], I[i + 1], I[i + 2]); g.setIndex(idx); return g;
 }
+// Locks with real thickness: matted ropes of hair, lumpy, each with a halo of loose hairs.
+class Ropes extends Cards {
+  // path: root to tip. tone(t) gives a colour, dark how much the lock sits in the shade of the ones over it.
+  rope(path, radius, tone, r, shade = 1, sides = 7) {
+    const curve = new THREE.CatmullRomCurve3(path), L = curve.getLength(), n = Math.max(8, Math.round(L / 0.0085)), base = this.pos.length / 3, seed = r() * 90, P = curve.getSpacedPoints(n), reps = L / 0.052, off = r();
+    let side = V(1, 0, 0); for (let i = 0; i <= n; i++) {
+      const t = i / n, p = P[i], T = P[Math.min(n, i + 1)].clone().sub(P[Math.max(0, i - 1)]).normalize(); side.addScaledVector(T, -side.dot(T)); if (side.lengthSq() < 1e-6) side = V(0, 0, 1).addScaledVector(T, -T.z); side.normalize(); const up = T.clone().cross(side), round = p.clone().sub(HEAD.c).divide(HEAD.r).normalize(), end = Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.94) / 0.06) ** 2)), c = tone(t);
+      for (let k = 0; k <= sides; k++) {
+        const a = (k / sides) * Math.PI * 2, lump = 1 + 0.13 * Math.sin(t * L * 430 + seed + Math.sin(t * L * 170 + seed) * 2 + Math.sin(a + seed) * 1.2) + 0.12 * Math.sin(t * L * 190 + seed * 2) + 0.1 * Math.sin(t * L * 1400 + a * 2 + seed * 3), q = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)), w = radius(t) * lump * (0.25 + 0.75 * end), m = q.clone().multiplyScalar(0.8).addScaledVector(round, 0.45).normalize(), deep = shade * (0.62 + 0.38 * smoothstep(q.dot(round), -0.8, 0.5));
+        this.pos.push(p.x + q.x * w, p.y + q.y * w, p.z + q.z * w); this.nor.push(m.x, m.y, m.z); this.col.push(c.r * deep, c.g * deep, c.b * deep); this.uv.push(0.02 + 0.7 * (k / sides), off + t * reps); this.dir.push(T.x, T.y, T.z);
+        if (i < n && k < sides) { const u = base + i * (sides + 1) + k, v = u + sides + 1; this.idx.push(u, v, u + 1, v, v + 1, u + 1); }
+      }
+    }
+    const every = P.filter((_, i) => i % 2 === 0 || i === n); // the loose hairs: one flat strip facing out
+    this.fuzz(every, radius, tone, off, reps, shade);
+  }
+  fuzz(path, radius, tone, off, reps, shade) {
+    const base = this.pos.length / 3, n = path.length - 1;
+    for (let i = 0; i <= n; i++) { const t = i / n, p = path[i], T = path[Math.min(n, i + 1)].clone().sub(path[Math.max(0, i - 1)]).normalize(), round = p.clone().sub(HEAD.c).setY(0).normalize(), side = T.clone().cross(round).normalize(), w = radius(t) * 1.7, c = tone(t).multiplyScalar(0.72), m = round.clone();
+      for (const s of [-1, 1]) { this.pos.push(p.x + side.x * w * s, p.y + side.y * w * s, p.z + side.z * w * s); this.nor.push(m.x, m.y, m.z); this.col.push(c.r * shade * 1.05, c.g * shade * 1.05, c.b * shade * 1.05); this.uv.push(s < 0 ? 0.765 : 0.995, off + t * reps); this.dir.push(T.x, T.y, T.z); }
+      if (i < n) { const u = base + i * 2; this.idx.push(u, u + 1, u + 2, u + 2, u + 1, u + 3); } }
+  }
+}
+// Matted hair on the left, stray hairs on the right.
+function ropeTexture() {
+  if (textures.rope) return textures.rope;
+  const c = document.createElement('canvas'), r = rng(19), W = c.width = 512, H = c.height = 512, g = c.getContext('2d'); g.fillStyle = '#b4b4b4'; g.fillRect(0, 0, 384, H);
+  const arc = (x, y, L, a, bend, col, w) => { for (const oy of [0, -H, H]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x, y + oy); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5 + Math.sin(a) * bend, y + oy + Math.sin(a) * L * 0.5 - Math.cos(a) * bend, x + Math.cos(a) * L, y + oy + Math.sin(a) * L); g.stroke(); } };
+  g.save(); g.beginPath(); g.rect(0, 0, 376, H); g.clip();
+  for (let i = 0; i < 150; i++) { const x = r() * 376, y = r() * H, R = 14 + r() * 26; for (const oy of [0, -H, H]) { const q = g.createRadialGradient(x, y + oy, 2, x, y + oy, R), d = r() > 0.5; q.addColorStop(0, d ? 'rgba(40,40,40,.42)' : 'rgba(255,255,255,.4)'); q.addColorStop(1, 'rgba(128,128,128,0)'); g.fillStyle = q; g.fillRect(x - R, y + oy - R, R * 2, R * 2); } } // knots and hollows
+  for (let i = 0; i < 5200; i++) { const v = Math.round(85 + r() ** 0.6 * 170), a = Math.PI * (0.5 + (r() - 0.5) * 0.95) + (r() > 0.75 ? 0.8 : 0.2); arc(r() * 376, r() * H, 14 + r() * 34, a, (r() - 0.5) * 26, `rgba(${v},${v},${v},${0.25 + r() * 0.5})`, 0.8 + r() * 1.4); }
+  g.restore();
+  for (let i = 0; i < 330; i++) { const s = r() > 0.5 ? 1 : -1, x = 450 + s * (4 + r() * 26), v = Math.round(150 + r() * 105); arc(x, r() * H, 12 + r() * 26, s > 0 ? (r() - 0.35) * 1.5 : Math.PI - (r() - 0.35) * 1.5, (r() - 0.5) * 24, `rgba(${v},${v},${v},.95)`, 1.5 + r() * 0.7); }
+  const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return textures.rope = t;
+}
+export function ropeMaterial() {
+  const map = ropeTexture(), m = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 2.2, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.45 }); m.alphaToCoverage = true;
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <opaque_fragment>', `
+    #if NUM_DIR_LIGHTS > 0
+    { vec3 E = normalize(vViewPosition); float edge = pow(1. - saturate(abs(dot(normal, E))), 2.), behind = pow(saturate(dot(-directionalLights[0].direction, E) * .5 + .5), 2.); outgoingLight += directionalLights[0].color * diffuseColor.rgb * edge * (.18 + .7 * behind); }
+    #endif
+    #include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'rope'; return m;
+}
 const cuts = {
+  // Dreadlocks: rows of ropes from the crown, hanging straight once they clear the head.
+  dreads(cards, { root, mid, tip, tips = [], count = 100, thick = 0.0066, front = 0.012, sides = -0.085, back = -0.115, split = 0.5, regrow = 0.12, ends = 0.75, seed = 5, puff = 0.012 }) {
+    const r = rng(seed), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip), D = tips.map((x) => new THREE.Color(x)), rows = [0.008, 0.026, 0.046, 0.068, 0.092, 0.116, 0.138], total = rows.reduce((s, a) => s + Math.sin(a / QUARTER * 1.45), 0);
+    rows.forEach((s0, row) => { const n = Math.round(count * Math.sin(s0 / QUARTER * 1.45) / total) + (row < 3 ? 2 : 0); for (let i = 0; i < n; i++) {
+      const a0 = ((i + 0.5 + (r() - 0.5) * 0.7 + (row % 2) * 0.5) / n) * Math.PI * 2 - Math.PI, m = Math.abs(a0), from = Math.min(s0 + (r() - 0.5) * 0.014, growth(a0) - 0.002); if (s0 - from > 0.03) continue;
+      const over = 1 - row / rows.length, face = 1 - smoothstep(m, 0.45, 1.0), a1 = a0 + (m < 0.3 && r() < 0.45 ? -0.35 : 1) * Math.sign(a0) * split * face * (0.25 + r() * 0.9) + (r() - 0.5) * 0.16, stop = MID + lerp(lerp(front, sides, smoothstep(Math.abs(a1), 0.5, 1.05)), back, smoothstep(m, 1.6, 2.5)) + (r() - 0.5) * 0.05 + over * 0.012, lift = 0.0045 + over * puff + r() * 0.004, bow = (r() - 0.5) * 0.012, ph = r() * 6.28, kink = 0.0015 + r() * 0.0035, N = 14, path = [];
+      const end = alongTo(stop); if (end - from < 0.03) continue;
+      for (let j = 0; j <= N; j++) { const t = j / N, s = lerp(from, end, t), az = lerp(a0, a1, smoothstep(t, 0.05, 0.75)), hang = smoothstep(s, QUARTER * 0.85, QUARTER + 0.03), on = scalp(az, s, lift * smoothstep(t, 0, 0.22) + 0.002), out = lift + bow * t + 0.002 * Math.sin(ph + t * 9), free = V(Math.sin(az) * (HEAD.r.x + out + 0.004), on.y, HEAD.c.z - Math.cos(az) * (HEAD.r.z * (Math.cos(az) > 0 ? 1.03 : 0.97) + out)), p = on.lerp(free, hang * 0.9); p.x += kink * Math.sin(ph + t * 13) * t; p.z += kink * Math.cos(ph * 2 + t * 11) * t; path.push(p); }
+      const fat = thick * (0.8 + r() * 0.45), own = D.length && r() < 0.55 ? D[Math.floor(r() * D.length)] : C, light = 0.82 + r() * 0.3;
+      cards.rope(path, (t) => fat * (0.72 + 0.28 * smoothstep(t, 0, 0.15)) * (1 - 0.16 * t), (t) => A.clone().lerp(B, smoothstep(t, regrow * 0.4, regrow * 1.6)).lerp(own, smoothstep(t, ends, 1)).multiplyScalar(light), r, 0.66 + 0.34 * over);
+    } });
+  },
   // A wide natural afro: a dense soft middle, tufts breaking its outline, and single ringlets at the rim and over the forehead.
   cloud(cards, { root, mid, tip, coil = tip, crown = mid, size = 1, band = null, barrels = false }) {
     const r = rng(77), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip), D = new THREE.Color(coil), E = new THREE.Color(crown), jitter = (k) => V(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(k);
@@ -257,7 +312,7 @@ export function underlay(name, { root, mid, tip, crown = mid, size = 1, band = n
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return made[key] = g;
 }
-export const underMaterial = (name) => name === 'skullet' ? new THREE.MeshLambertMaterial({ map: buzzTexture(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }) : new THREE.MeshLambertMaterial({ map: matTexture(), vertexColors: true, side: THREE.DoubleSide });
+export const underMaterial = (name) => name === 'skullet' || name === 'dreads' ? new THREE.MeshLambertMaterial({ map: buzzTexture(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }) : new THREE.MeshLambertMaterial({ map: matTexture(), vertexColors: true, side: THREE.DoubleSide });
 // A towelling headband pressed into the hair.
 export function headband() {
   if (made.band) return made.band;
@@ -268,5 +323,5 @@ export function headband() {
 }
 export function haircut(name, options) {
   const key = name + JSON.stringify(options); if (made[key]) return made[key];
-  const cards = new Cards(); cuts[name](cards, options); return made[key] = cards.geometry();
+  const cards = name === 'dreads' ? new Ropes() : new Cards(); cuts[name](cards, options); return made[key] = cards.geometry();
 }
