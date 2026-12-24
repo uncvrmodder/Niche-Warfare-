@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Niche Warfare</title>
-<meta name="claude:search" content="A first-person 3D shooter prototype set in a dark brick warehouse at night. The player walks around, aims a gold pistol with a red laser sight and shoots walls and crates, in a VR headset or with keyboard and mouse. A mirror shows the player character.">
+<meta name="claude:search" content="A first-person 3D shooter prototype set in a dark brick warehouse at night. The player walks around, aims a gold pistol with a red laser sight and shoots walls and crates, in a VR headset or with keyboard and mouse. A mirror shows the player character. The player picks between two characters and several outfits.">
 <link rel="icon" href="data:,">
 <style>
 html,body{margin:0;height:100%;background:#0b0c0e;color:#ece8dd;font:15px/1.5 system-ui,sans-serif;overflow:hidden}
@@ -15,6 +15,9 @@ canvas{display:block}
 button{font:600 15px system-ui,sans-serif;padding:12px 18px;border:0;margin-right:6px;cursor:pointer;background:#d92b21;color:#fff}
 button.alt{background:#2b2d32;color:#ece8dd}
 button:disabled{opacity:.45;cursor:default}
+button.pick{padding:8px 12px;margin:0 6px 6px 0;font-size:14px;background:#2b2d32;color:#ece8dd}
+button.pick[aria-pressed=true]{background:#ece8dd;color:#0b0c0e}
+#menu h2{margin:0 0 6px;font-size:14px;font-weight:600;color:#b9b5aa}#fits{margin-bottom:10px}
 button:focus-visible{outline:3px solid #fff}
 #dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #000;display:none}
 .playing #menu{display:none}.playing.fp #dot{display:block}
@@ -24,10 +27,12 @@ button:focus-visible{outline:3px solid #fff}
 <body>
 <div id="menu">
   <h1>Niche Warfare</h1>
+  <h2>Character</h2><div id="who"></div>
+  <h2>Fit</h2><div id="fits"></div>
   <button id="vr" disabled>Enter VR</button><button id="flat" class="alt">Play on desktop</button>
   <p id="status">Checking for a headset…</p>
-  <p><b>VR:</b> left stick moves, right stick turns, right trigger shoots.<br>
-  <b>Desktop:</b> WASD moves, mouse aims, click shoots, V switches to third person.</p>
+  <p><b>VR:</b> left stick moves, right stick turns, right trigger shoots, X changes character, Y changes fit.<br>
+  <b>Desktop:</b> WASD moves, mouse aims, click shoots, V switches to third person, C changes character, F changes fit.</p>
 </div>
 <div id="dot"></div>
 <script type="module" src="./src/main.js"></script>

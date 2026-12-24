@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/environments/RoomEnvironment.js';
 import { Avatar, EYE_HEIGHT } from './avatar.js';
+import { LOOKS } from './looks.js';
 import { LASER, MUZZLE } from './gun.js';
 import { brickTexture, crateTexture, floorTexture } from './textures.js';
 
@@ -74,10 +75,26 @@ const camera = new THREE.PerspectiveCamera(70, 1, 0.04, 80);
 camera.rotation.order = 'YXZ'; rig.add(camera);
 const viewCam = new THREE.PerspectiveCamera(55, 1, 0.05, 80); // menu and third person
 
-const me = new Avatar(); scene.add(me.group);
+let who = 'nettspend', fitAt = 0;
+let me = new Avatar(who, fitAt); scene.add(me.group);
 // The mirror is a second copy of the player, flipped through the wall. It stays correct in stereo.
-const reflection = new Avatar(), flip = new THREE.Group();
+let reflection = new Avatar(who, fitAt); const flip = new THREE.Group();
 flip.scale.z = -1; flip.position.z = 2 * MIRROR.z; flip.add(reflection.group); scene.add(flip);
+
+// Swap the player and the mirror copy for another character or outfit.
+function wear(id, fit = 0) {
+  who = id; fitAt = fit;
+  const next = new Avatar(id, fit), twin = new Avatar(id, fit);
+  scene.remove(me.group); scene.add(next.group); flip.remove(reflection.group); flip.add(twin.group);
+  me = next; reflection = twin; showChoice();
+}
+const nextWho = () => { const ids = Object.keys(LOOKS); wear(ids[(ids.indexOf(who) + 1) % ids.length]); };
+const nextFit = () => { const n = LOOKS[who].fits.length; if (n > 1) wear(who, (fitAt + 1) % n); };
+function showChoice() {
+  const fill = (id, items, on, pick) => { const el = document.getElementById(id); el.replaceChildren(...items.map((label, i) => { const b = document.createElement('button'); b.className = 'pick'; b.textContent = label; b.setAttribute('aria-pressed', i === on); b.onclick = () => pick(i); return b; })); };
+  const ids = Object.keys(LOOKS); fill('who', ids.map((k) => LOOKS[k].name), ids.indexOf(who), (i) => wear(ids[i])); fill('fits', LOOKS[who].fits.map((f) => f.name), fitAt, (i) => wear(who, i));
+}
+showChoice();
 
 const controllers = {};
 for (let i = 0; i < 2; i++) {
@@ -89,6 +106,7 @@ for (let i = 0; i < 2; i++) {
 }
 
 const keys = new Set();
+const pressed = [false, false]; // left X and Y
 let mode = 'menu', third = false, yaw = 0, pitch = 0, snapReady = true, triggerDown = false, mouseDown = false;
 let bodyScale = 1, settle = 0, seatedLift = 0, kick = 0, cooldown = 0;
 
@@ -219,6 +237,7 @@ function updateVR(dt) {
   if (Math.abs(tx) < 0.4) snapReady = true;
   else if (snapReady && Math.abs(tx) > 0.7) { snapReady = false; snapTurn(-Math.sign(tx) * SNAP); rig.updateMatrixWorld(true); renderer.xr.updateCamera(camera); camera.updateMatrixWorld(true); }
   move(...stick(left), dt);
+  [nextWho, nextFit].forEach((go, i) => { const on = !!left?.pad.buttons[4 + i]?.pressed; if (on && !pressed[i]) go(); pressed[i] = on; });
 
   // Fit the body to the player once tracking has settled; lift seated players to standing height.
   const eyeY = camera.getWorldPosition(V()).y - seatedLift;
@@ -314,8 +333,9 @@ addEventListener('mousemove', (e) => {
 addEventListener('mousedown', (e) => { if (mode === 'flat' && e.button === 0 && e.target === renderer.domElement) mouseDown = true; });
 addEventListener('keydown', (e) => {
   if (mode !== 'flat') return;
+  if (!e.repeat && e.code === 'KeyC') nextWho(); if (!e.repeat && e.code === 'KeyF') nextFit();
   keys.add(e.code); if (e.code === 'KeyV' && !e.repeat) { third = !third; document.body.classList.toggle('fp', !third); }
 });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 
-window.__game = { me, reflection, camera, viewCam, rig, scene, renderer, get shots() { return shots; }, look(y, p) { yaw = y; pitch = p; } };
+window.__game = { get me() { return me; }, get reflection() { return reflection; }, wear, camera, viewCam, rig, scene, renderer, get shots() { return shots; }, look(y, p) { yaw = y; pitch = p; } };

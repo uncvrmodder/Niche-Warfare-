@@ -43,22 +43,52 @@ function smudge(g, w, h, count, size, dark, light, seed) {
 }
 
 // Wraps the torso once. The chest is at u = 0.75, and u runs right to left as seen from the front.
-export function teeTexture() {
+// Shirt body: u runs round the chest (0.75 is the front), v from hem to collar.
+export function topTexture({ color, art }) {
   const [c, g] = canvas(2048, 1024);
-  g.fillStyle = '#212124'; g.fillRect(0, 0, 2048, 1024);
-  smudge(g, 2048, 1024, 90, 150, 'rgba(0,0,0,.4)', 'rgba(95,95,100,.13)', 5);
-  g.save(); g.translate(1536, 330); g.scale(-1, 1);
-  g.fillStyle = '#e9e8e4'; g.textAlign = 'center'; g.font = '900 98px "Helvetica Neue", Helvetica, Arial, Roboto, sans-serif'; g.letterSpacing = '-5px';
-  g.fillText('early life crisis.', 0, 0, 640); g.restore();
-  grain(g, 2048, 1024, 16);
+  g.fillStyle = color; g.fillRect(0, 0, 2048, 1024);
+  smudge(g, 2048, 1024, 90, 150, art === 'chest' ? 'rgba(70,50,30,.13)' : 'rgba(0,0,0,.4)', art === 'chest' ? 'rgba(255,250,235,.16)' : 'rgba(95,95,100,.13)', 5);
+  if (art === 'dots') dots(g, 2048, 1024, 128, 1024 / 9, 15, 13);
+  g.save(); g.translate(1536, 330); g.scale(-1, 1); g.textAlign = 'center';
+  if (art === 'crisis') {
+    g.fillStyle = '#e9e8e4'; g.font = '900 98px "Helvetica Neue", Helvetica, Arial, Roboto, sans-serif'; g.letterSpacing = '-5px';
+    g.fillText('early life crisis.', 0, 0, 640);
+  } else if (art === 'chest') { // small slanted chest print
+    g.translate(170, -40); g.transform(1, 0.08, -0.2, 1, 0, 0); g.font = 'italic 900 50px Impact, "Arial Black", Arial, sans-serif'; g.lineJoin = 'round';
+    for (const [t, y] of [['XAV', 0], ['1C34', 42]]) { g.strokeStyle = '#1b1b1f'; g.lineWidth = 13; g.strokeText(t, 0, y); g.fillStyle = '#f3efe6'; g.fillText(t, 0, y); }
+  } else if (art === 'dots') { // boxed chest patch
+    g.fillStyle = '#0a0a0c'; g.fillRect(-140, 30, 280, 84); g.strokeStyle = '#2c2c32'; g.lineWidth = 4; g.strokeRect(-140, 30, 280, 84);
+    g.fillStyle = '#f1efe9'; g.font = 'italic 900 66px "Helvetica Neue", Arial, sans-serif'; g.fillText('1c34', 0, 95);
+  }
+  g.restore(); grain(g, 2048, 1024, 16);
   return texture(c);
 }
-export function clothTexture() { // matching plain black for the sleeves
-  const [c, g] = canvas(512);
-  g.fillStyle = '#212124'; g.fillRect(0, 0, 512, 512);
-  smudge(g, 512, 512, 40, 90, 'rgba(0,0,0,.4)', 'rgba(95,95,100,.13)', 6);
+function dots(g, w, h, sx, sy, rx, ry) { // staggered rows that tile
+  g.fillStyle = '#efede6';
+  for (let j = w > 1000 ? 1 : 0; j * sy < h - 1; j++) for (let i = 0; i * sx < w - 1; i++) { g.beginPath(); g.ellipse((i + (j % 2 ? 0.75 : 0.25)) * sx, (j + 0.5) * sy, rx, ry, 0, 0, 7); g.fill(); }
+}
+export function clothTexture({ color, art }) { // matching sleeves
+  const [c, g] = canvas(512), pale = art === 'chest';
+  g.fillStyle = color; g.fillRect(0, 0, 512, 512);
+  smudge(g, 512, 512, 40, 90, pale ? 'rgba(70,50,30,.13)' : 'rgba(0,0,0,.4)', pale ? 'rgba(255,250,235,.16)' : 'rgba(95,95,100,.13)', 6);
+  if (art === 'dots') dots(g, 512, 512, 512 / 6, 512 / 10, 10, 6.5);
   grain(g, 512, 512, 16);
   return texture(c);
+}
+export function fleeceTexture() { // heather grey sweatpants, creased
+  const [c, g] = canvas(512, 1024), r = rng(41);
+  g.fillStyle = '#7f8388'; g.fillRect(0, 0, 512, 1024);
+  smudge(g, 512, 1024, 70, 120, 'rgba(40,42,48,.28)', 'rgba(230,230,232,.2)', 15);
+  g.filter = 'blur(6px)';
+  for (let i = 0; i < 60; i++) { const x = r() * 512, y = r() * 1024, w = 60 + r() * 120, k = (r() - 0.5) * 60; for (const [o, col] of [[0, 'rgba(30,32,38,.3)'], [7, 'rgba(235,235,238,.2)']]) { g.strokeStyle = col; g.lineWidth = 4 + r() * 6; g.beginPath(); g.moveTo(x, y + o); g.quadraticCurveTo(x + w / 2, y + o + k, x + w, y + o + k * 0.5); g.stroke(); } }
+  g.filter = 'none';
+  for (let i = 0; i < 9000; i++) { g.fillStyle = r() > 0.5 ? 'rgba(235,235,238,.13)' : 'rgba(35,36,42,.16)'; g.fillRect(r() * 512, r() * 1024, 1.5, 3 + r() * 6); }
+  grain(g, 512, 1024, 20); return texture(c);
+}
+export function boxerTexture() { // blue waistband showing above the sweats
+  const [c, g] = canvas(1024, 64);
+  g.fillStyle = '#2d4a86'; g.fillRect(0, 0, 1024, 64); g.fillStyle = '#1e3463'; g.fillRect(0, 30, 1024, 34); g.fillStyle = 'rgba(220,228,245,.75)'; for (let x = 0; x < 1024; x += 64) g.fillRect(x + 8, 11, 34, 6);
+  grain(g, 1024, 64, 14); return texture(c);
 }
 
 export function denimTexture() { // one leg: u around, v from hem to hip
@@ -109,12 +139,12 @@ export function hairTexture() {
   const t = texture(c, { repeat: false }); t.flipY = false; return t;
 }
 
-export function armTexture(side) { // u runs around the arm, v from shoulder to wrist
+export function armTexture(side, look) { // u runs around the arm, v from shoulder to wrist
   const [c, g] = canvas(512, 1024), r = rng(21);
-  g.fillStyle = '#dcb9a4'; g.fillRect(0, 0, 512, 1024);
+  g.fillStyle = look.paint.neck; g.fillRect(0, 0, 512, 1024);
   smudge(g, 512, 1024, 60, 90, 'rgba(150,90,75,.13)', 'rgba(255,235,220,.12)', 14);
   g.strokeStyle = 'rgba(38,48,54,.8)'; g.lineCap = 'round';
-  if (side === 'R') {
+  if (!look.tattoos) { /* bare */ } else if (side === 'R') {
     // A tree beside the elbow: dense crown above, roots trailing down the forearm.
     const branch = (x, y, a, len, w) => {
       if (len < 6) return;
@@ -133,11 +163,8 @@ export function armTexture(side) { // u runs around the arm, v from shoulder to 
   return texture(c); // v runs negative down the arm, so this one has to wrap
 }
 
-// Lip outline in centimetres, traced from the reference: [distance from the middle, top edge, line between the lips, bottom edge].
-const LIPS = [[0, -5.96, -6.5, -7.48], [0.25, -5.93, -6.5, -7.475], [0.5, -5.865, -6.47, -7.46], [0.8, -5.82, -6.41, -7.41], [1.1, -5.87, -6.375, -7.29],
-  [1.4, -5.98, -6.375, -7.08], [1.7, -6.12, -6.39, -6.8], [2, -6.29, -6.42, -6.56], [2.25, -6.45, -6.45, -6.45]];
-export function lips(x) { // smooth curve through the table, or null outside the mouth
-  if (x >= 2.25) return null;
+export function lips(x, LIPS) { // smooth curve through the table, or null outside the mouth
+  if (x >= LIPS.at(-1)[0]) return null;
   let i = 0; while (x > LIPS[i + 1][0]) i++;
   const b = LIPS[i], c = LIPS[i + 1], a = LIPS[i - 1] ?? [-c[0], ...c.slice(1)], d = LIPS[i + 2] ?? c, h = c[0] - b[0], t = (x - b[0]) / h;
   const at = (k) => {
@@ -149,9 +176,10 @@ export function lips(x) { // smooth curve through the table, or null outside the
 
 // Painted in centimetres: x -10..10, y -13..13, origin at the middle of the face.
 // The sculpt does most of the shading; this adds colour, soft creases, brows, lashes and lips.
-export function faceTexture() {
+export function faceTexture(look) {
+  const P = look.paint, LIPS = look.face.lips, half = LIPS.at(-1)[0], up = look.face.nose.lift * 100, wide = look.face.nose.width;
   const N = 2048, [c, g] = canvas(N), r = rng(17);
-  g.fillStyle = '#dfbca8'; g.fillRect(0, 0, N, N);
+  g.fillStyle = P.base; g.fillRect(0, 0, N, N);
   g.translate(N / 2, N / 2); g.scale(N / 20, -N / 26); g.lineCap = 'round';
   const blob = (x, y, rx, ry, col, rot = 0) => {
     g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry);
@@ -160,9 +188,9 @@ export function faceTexture() {
     g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore();
   };
   for (let i = 0; i < 420; i++) blob(r() * 18 - 9, r() * 24 - 12, 0.25 + r() * 1.1, 0.25 + r() * 0.9, r() > 0.5 ? '178,108,90,0.07' : '255,236,220,0.08');
-  blob(0, -2.9, 1.9, 1.1, '196,116,98,0.3'); blob(0, -3.45, 0.6, 0.42, '255,236,224,0.6');
+  blob(0, -2.9, 1.9, 1.1, '196,116,98,0.3'); blob(0, -3.45 + up, 0.6 * wide, 0.42, P.shine);
   blob(0, -8.8, 2, 1.0, '214,140,120,0.14');
-  blob(0, -4.4, 1.5, 0.42, '255,196,170,0.95');
+  blob(0, -4.4 + up, 1.5 * wide, 0.42, P.under);
   blob(0, -7.85, 1.5, 0.35, '140,84,72,0.2');
   blob(0, -11.6, 8, 1.4, '95,58,48,0.45');
   for (const s of [-1, 1]) {
@@ -170,8 +198,8 @@ export function faceTexture() {
     blob(s * 1.3, 0.9, 0.9, 1.5, '105,60,52,0.5');
     blob(s * 3.15, 0.75, 2.4, 1.35, '96,54,48,0.62');
     blob(s * 3.0, -0.75, 1.9, 0.5, '150,94,88,0.28', s * 0.1);
-    blob(s * 0.95, -4.18, 0.42, 0.14, '64,26,20,1', s * -0.2);
-    blob(s * 1.88, -3.6, 0.2, 0.6, '150,88,74,0.35');
+    blob(s * 0.95 * wide, -4.18 + up, 0.42 * wide, 0.14, '64,26,20,1', s * -0.2);
+    blob(s * 1.88 * wide, -3.6 + up, 0.2, 0.6, '150,88,74,0.35');
     blob(s * 6.8, -6.5, 1.6, 4, '130,82,68,0.14', s * -0.25);
     g.save(); g.scale(s, 1); // one eye, x growing outward
     const top = 'M1.75 .22 C2.2 .56 3.0 .74 3.65 .66 C4.15 .58 4.5 .36 4.66 .1', lid = new Path2D(top + ' C4.1 -.1 3.5 -.16 2.95 -.12 C2.4 -.07 2.0 .06 1.75 .22Z');
@@ -185,44 +213,56 @@ export function faceTexture() {
     g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(lid); g.globalCompositeOperation = 'source-over';
     blob(3.3, 1.98, 2.3, 0.5, '110,76,56,0.55');
     for (let i = 0; i < 420; i++) { // soft, low, nearly straight brow
-      const t = r(), thick = 0.72 * Math.sin(Math.min(1, t * 1.5 + 0.35) * 1.57) * (1 - t * 0.72), x = 1.35 + t * 3.9;
+      const t = r(), thick = 0.72 * P.browWidth * Math.sin(Math.min(1, t * 1.5 + 0.35) * 1.57) * (1 - t * 0.72), x = 1.35 + t * 3.9;
       const y = 1.62 + Math.sin(t * 2.5) * 0.26 - t * 0.08 + (r() - 0.5) * thick;
-      g.strokeStyle = `rgba(${112 + r() * 34},${84 + r() * 24},${66 + r() * 20},.4)`; g.lineWidth = 0.025 + r() * 0.025;
+      g.strokeStyle = `rgba(${P.brow[0] + r() * 34},${P.brow[1] + r() * 24},${P.brow[2] + r() * 20},.4)`; g.lineWidth = 0.025 + r() * 0.025;
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.2 + t * 0.12, y + 0.17 - t * 0.25); g.stroke();
     }
     g.restore();
   }
   // Mouth: no outline. Colour is close to the skin and fades out at the edges.
   const trace = (a, b) => {
-    const p = new Path2D(), xs = Array.from({ length: 61 }, (_, i) => (i / 30 - 1) * 2.24);
-    xs.forEach((x, i) => p[i ? 'lineTo' : 'moveTo'](x, lips(Math.abs(x))[a]));
-    if (b) { xs.reverse().forEach((x) => p.lineTo(x, lips(Math.abs(x))[b])); p.closePath(); }
+    const p = new Path2D(), xs = Array.from({ length: 61 }, (_, i) => (i / 30 - 1) * (half - 0.01));
+    xs.forEach((x, i) => p[i ? 'lineTo' : 'moveTo'](x, lips(Math.abs(x), LIPS)[a]));
+    if (b) { xs.reverse().forEach((x) => p.lineTo(x, lips(Math.abs(x), LIPS)[b])); p.closePath(); }
     return p;
   };
   g.save(); g.filter = 'blur(7px)';
-  g.fillStyle = '#bd837e'; g.fill(trace('top', 'line')); g.fillStyle = '#da8d92'; g.fill(trace('line', 'bottom'));
+  g.fillStyle = P.lipTop; g.fill(trace('top', 'line')); g.fillStyle = P.lipLow; g.fill(trace('line', 'bottom'));
   g.filter = 'none'; g.save(); g.clip(trace('top', 'bottom'));
   for (const s of [-1, 1]) { blob(s * 1.5, -6.2, 0.8, 0.35, '120,68,60,0.4'); blob(s * 1.5, -6.85, 0.55, 0.5, '165,98,90,0.35'); }
-  for (const s of [-1, 1]) { blob(s * 2.0, -6.2, 0.75, 0.3, '196,146,128,0.8'); blob(s * 1.75, -6.85, 0.5, 0.42, '214,160,144,0.7'); }
+  for (const s of [-1, 1]) { blob(s * 2.0, -6.2, 0.75, 0.3, P.lipEnd); blob(s * 1.75, -6.85, 0.5, 0.42, P.lipEndLow); }
   blob(0, -6.44, 1.8, 0.13, '130,56,56,0.3'); blob(0, -6.9, 1.05, 0.26, '246,182,186,0.45');
   for (let i = 0; i < 70; i++) { const x = (r() - 0.5) * 3.2; g.strokeStyle = r() > 0.5 ? 'rgba(150,76,74,.06)' : 'rgba(250,206,200,.07)'; g.lineWidth = 0.02 + r() * 0.02; g.beginPath(); g.moveTo(x, -6.55); g.lineTo(x * 1.05, -6.8 - r() * 0.35); g.stroke(); }
   g.restore();
   g.filter = 'blur(2.5px)'; g.strokeStyle = 'rgba(84,32,30,.9)'; g.lineWidth = 0.085; g.stroke(trace('line'));
-  for (const s of [-1, 1]) blob(s * 2.28, -6.46, 0.24, 0.13, '96,54,42,0.55');
+  for (const s of [-1, 1]) blob(s * (half + 0.03), -6.46, 0.24, 0.13, '96,54,42,0.55');
   blob(0, -7.6, 1.0, 0.13, '110,60,46,0.5'); // shadow tucked under the lower lip
-  blob(-1.37, -7.37, 0.17, 0.17, '70,36,28,0.7'); // around the lip stud
+  if (look.lipStud) blob(-1.37, -7.37, 0.17, 0.17, '70,36,28,0.7'); // around the lip stud
   g.restore();
-  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(140,84,64,${0.08 + r() * 0.2})`; g.beginPath(); g.arc((r() - 0.5) * 11, -4.5 + r() * 5, 0.02 + r() * 0.03, 0, 7); g.fill(); }
-  g.fillStyle = 'rgba(84,48,40,.8)'; g.beginPath(); g.arc(-3.9, -4.6, 0.075, 0, 7); g.fill();
+  if (look.freckles) {
+    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(140,84,64,${0.08 + r() * 0.2})`; g.beginPath(); g.arc((r() - 0.5) * 11, -4.5 + r() * 5, 0.02 + r() * 0.03, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(84,48,40,.8)'; g.beginPath(); g.arc(-3.9, -4.6, 0.075, 0, 7); g.fill();
+  }
+  if (look.facialHair) { // thin moustache, a patch under the lip, light sideburns and jaw stubble
+    const hairs = (n, at, a, len, turn) => { for (let i = 0; i < n; i++) { const [x, y] = at(), q = turn(x) + (r() - 0.5) * 0.7, l = len * (0.5 + r()); g.strokeStyle = `rgba(30,20,16,${a * (0.4 + r() * 0.6)})`; g.lineWidth = 0.018 + r() * 0.014; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q) * l, y + Math.sin(q) * l); g.stroke(); } };
+    const down = (x) => (x > 0 ? -0.75 : -2.4);
+    for (const s of [-1, 1]) { blob(s * 1.35, -5.6, 1.35, 0.26, '58,36,28,0.4', s * -0.16); blob(s * 2.75, -6.3, 0.22, 0.6, '58,36,28,0.2'); blob(s * 6.7, -2.2, 0.6, 4, '40,26,20,0.16'); }
+    hairs(420, () => { const x = (0.15 + r() * 2.5) * (r() > 0.5 ? 1 : -1); return [x, -5.38 - Math.abs(x) * 0.17 + (r() - 0.5) * 0.34]; }, 0.3, 0.12, down);
+    hairs(70, () => [(r() - 0.5) * 0.9, -7.95 - r() * 0.45], 0.25, 0.11, () => -1.57);
+    hairs(420, () => { const t = r(), s = r() > 0.5 ? 1 : -1; return [s * (6.3 - t * t * 3.4 + (r() - 0.5) * 0.9), -2.5 - t * 6.3 + (r() - 0.5) * 0.8]; }, 0.2, 0.12, () => -1.57);
+    hairs(200, () => [(r() - 0.5) * 3.4, -9.7 - r() * 0.8], 0.26, 0.13, () => -1.57);
+    hairs(700, () => { const t = r(), s = r() > 0.5 ? 1 : -1; return [s * (1.4 + t * 4.7), -10.1 + t * t * 3.6 + r() * 0.55]; }, 0.3, 0.12, () => -1.57); // along the jaw's edge
+  }
   g.setTransform(1, 0, 0, 1, 0, 0); grain(g, N, N, 12);
   const t = texture(c, { repeat: false }); t.anisotropy = 8; return t;
 }
 
 // Neck skin: black line-work over soft grey shading, then the jaw's shadow, a U that hangs lowest under the chin.
 // u = 0.75 is the front. Drawn at 1024 x 512.
-export function neckTexture() {
+export function neckTexture(look) {
   const [c, g] = canvas(1024, 512), r = rng(8), INK = 'rgba(24,24,30,.86)';
-  g.fillStyle = '#dcb9a4'; g.fillRect(0, 0, 1024, 512);
+  g.fillStyle = look.paint.neck; g.fillRect(0, 0, 1024, 512);
   const line = (d, w = 3.2) => { g.lineWidth = w; g.stroke(new Path2D(d)); };
   const smoke = (x, y, rx, ry, a) => { g.save(); g.filter = 'blur(7px)'; g.fillStyle = `rgba(44,46,54,${a})`; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(x + (r() - 0.5) * rx, y + (r() - 0.5) * ry, rx * (0.25 + r() * 0.3), ry * (0.25 + r() * 0.3), r() * 3, 0, 7); g.fill(); } g.restore(); };
   g.lineCap = g.lineJoin = 'round';
@@ -247,9 +287,9 @@ export function neckTexture() {
   };
   const thorns = () => { smoke(0, 0, 36, 36, 0.6); let d = ''; for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283, q = i % 2 ? 9 : i % 4 ? 22 : 38; d += `${i ? 'L' : 'M'}${Math.cos(a) * q} ${Math.sin(a) * q} `; } line(d + 'Z', 2.8); g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); };
   g.strokeStyle = g.fillStyle = INK;
-  for (let i = 0; i < 26; i++) smoke(70 + r() * 884, 130 + r() * 140, 34, 20, 0.2 + r() * 0.18); // loose shading between the pieces
+  if (look.tattoos) for (let i = 0; i < 26; i++) smoke(70 + r() * 884, 130 + r() * 140, 34, 20, 0.2 + r() * 0.18); // loose shading between the pieces
   // [piece, x, y, size, turn]; x 768 is the throat.
-  for (const [m, x, y, k, a] of [[creature, 588, 166, 0.82, -0.2], [snake, 660, 214, 0.72, 0.3], [wing, 600, 240, 0.62, 0.2], [thorns, 706, 252, 0.42, 0.2], [wing, 736, 240, 0.5, -0.3], [creature, 790, 250, 0.5, 0.4], [snake, 838, 222, 0.55, -0.3], [thorns, 846, 176, 0.34, 0], [wing, 872, 250, -0.6, 0.2], [creature, 938, 160, 0.85, 0.1], [snake, 930, 234, 0.6, 0.8], [thorns, 984, 226, 0.5, 0], [thorns, 548, 226, 0.55, 0.3], [snake, 506, 170, 0.85, 0.4], [wing, 448, 232, 0.8, 0], [creature, 420, 150, 0.85, 0.2], [snake, 340, 200, 0.9, -0.3], [creature, 250, 170, 0.9, 1], [wing, 170, 220, 0.8, 0.3], [snake, 90, 170, 0.85, 0], [creature, 40, 235, 0.55, 0.5], [thorns, 300, 250, 0.5, 0], [thorns, 130, 140, 0.5, 0]]) {
+  if (look.tattoos) for (const [m, x, y, k, a] of [[creature, 588, 166, 0.82, -0.2], [snake, 660, 214, 0.72, 0.3], [wing, 600, 240, 0.62, 0.2], [thorns, 706, 252, 0.42, 0.2], [wing, 736, 240, 0.5, -0.3], [creature, 790, 250, 0.5, 0.4], [snake, 838, 222, 0.55, -0.3], [thorns, 846, 176, 0.34, 0], [wing, 872, 250, -0.6, 0.2], [creature, 938, 160, 0.85, 0.1], [snake, 930, 234, 0.6, 0.8], [thorns, 984, 226, 0.5, 0], [thorns, 548, 226, 0.55, 0.3], [snake, 506, 170, 0.85, 0.4], [wing, 448, 232, 0.8, 0], [creature, 420, 150, 0.85, 0.2], [snake, 340, 200, 0.9, -0.3], [creature, 250, 170, 0.9, 1], [wing, 170, 220, 0.8, 0.3], [snake, 90, 170, 0.85, 0], [creature, 40, 235, 0.55, 0.5], [thorns, 300, 250, 0.5, 0], [thorns, 130, 140, 0.5, 0]]) {
     g.save(); g.translate(x, y); g.rotate(a); g.scale(k, Math.abs(k)); g.fillStyle = INK; m(15); g.restore();
   }
   g.filter = 'blur(10px)'; g.fillStyle = 'rgba(70,38,30,.5)';
@@ -269,11 +309,11 @@ export function handInkTexture() {
   return texture(c, { repeat: false });
 }
 
-export function eyeTexture() { // the eyeball seen straight on
+export function eyeTexture([inner, mid, outer]) { // the eyeball seen straight on
   const [c, g] = canvas(256), r = rng(2);
   g.fillStyle = '#cfc4bc'; g.fillRect(0, 0, 256, 256);
   g.fillStyle = '#20221f'; g.beginPath(); g.arc(128, 128, 62, 0, 7); g.fill();
-  const q = g.createRadialGradient(128, 128, 18, 128, 128, 58); q.addColorStop(0, '#8a9490'); q.addColorStop(0.45, '#8ea0a4'); q.addColorStop(1, '#4a5a60');
+  const q = g.createRadialGradient(128, 128, 18, 128, 128, 58); q.addColorStop(0, inner); q.addColorStop(0.45, mid); q.addColorStop(1, outer);
   g.fillStyle = q; g.beginPath(); g.arc(128, 128, 57, 0, 7); g.fill();
   for (let i = 0; i < 90; i++) { const a = r() * 6.28; g.strokeStyle = r() > 0.5 ? 'rgba(170,180,165,.2)' : 'rgba(10,14,14,.28)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(128 + Math.cos(a) * 24, 128 + Math.sin(a) * 24); g.lineTo(128 + Math.cos(a) * 54, 128 + Math.sin(a) * 54); g.stroke(); }
   g.fillStyle = '#070707'; g.beginPath(); g.arc(128, 128, 25, 0, 7); g.fill();
