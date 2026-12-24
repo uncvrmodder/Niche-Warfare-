@@ -124,12 +124,17 @@ const EYE = V(0.0315, 0.005, -0.0715), EYE_R = 0.0122;
 
 // Skull and jaw outline by height: half width, depth in front, depth behind.
 const SKULL = [
+  [-0.105, 0.004, 0.05, -0.034], [-0.1036, 0.0145, 0.0635, -0.014], [-0.0995, 0.0245, 0.073, 0.004], [-0.0905, 0.0365, 0.0795, 0.024], [-0.078, 0.0472, 0.083, 0.046],
+  [-0.062, 0.0556, 0.0852, 0.066], [-0.045, 0.0618, 0.086, 0.083], [-0.02, 0.0672, 0.087, 0.096], [0.005, 0.0715, 0.088, 0.101], [0.03, 0.0735, 0.0895, 0.101],
+  [0.06, 0.071, 0.083, 0.093], [0.085, 0.057, 0.064, 0.074], [0.098, 0.04, 0.044, 0.052], [0.105, 0.0225, 0.025, 0.03], [0.108, 0.002, 0.002, 0.003]];
+// Hair hangs from its own copy of the outline, so reshaping the jaw never moves it.
+const HAIR_FORM = [
   [-0.116, 0.004, 0.044, -0.03], [-0.1145, 0.0155, 0.062, -0.012], [-0.11, 0.025, 0.0735, 0.004], [-0.1, 0.034, 0.081, 0.022], [-0.085, 0.0442, 0.0845, 0.042],
   [-0.065, 0.0538, 0.0855, 0.064], [-0.045, 0.0608, 0.086, 0.083], [-0.02, 0.0672, 0.087, 0.096], [0.005, 0.0715, 0.088, 0.101], [0.03, 0.0735, 0.0895, 0.101],
   [0.06, 0.071, 0.083, 0.093], [0.085, 0.057, 0.064, 0.074], [0.098, 0.04, 0.044, 0.052], [0.105, 0.0225, 0.025, 0.03], [0.108, 0.002, 0.002, 0.003]];
 
-function skull(az, y, out = 0) { // point on the bare head; az 0 is the front, +az toward +X
-  const [w, f, b] = sample(SKULL, y), c = Math.cos(az), sn = Math.sin(az), e = c > 0 ? 0.88 : 1;
+function skull(az, y, out = 0, form = SKULL) { // point on the bare head; az 0 is the front, +az toward +X
+  const [w, f, b] = sample(form, y), c = Math.cos(az), sn = Math.sin(az), e = c > 0 ? 0.88 : 1;
   return V(Math.sign(sn) * Math.abs(sn) ** e * (w + out), y, c > 0 ? -(c ** e) * (f + out) : -c * (b + out));
 }
 
@@ -144,21 +149,27 @@ function face(px, py) { // sculpted relief, in metres, pushed forward from the s
   f += bump(ax, py, 0.03, 0.0225, 0.023, 0.0075) * 0.0042 + bump(px, py, 0, 0.022, 0.011, 0.01) * 0.0018;
   f += bump(ax, py, 0.038, -0.034, 0.02, 0.02) * 0.0045;
   f += bump(ax, py, 0.0265, -0.046, 0.009, 0.012) * 0.0012;
-  f += bump(px, py, 0, -0.06, 0.027, 0.017) * 0.0045;
-  f += bump(ax, py, 0.006, -0.0565, 0.0105, 0.004) * 0.0054 + bump(px, py, 0, -0.0668, 0.0142, 0.005) * 0.0072;
-  f -= bump(px, py, 0, -0.0612, 0.021, 0.0019) * 0.0028 + bump(ax, py, 0.0232, -0.0632, 0.004, 0.004) * 0.0014;
-  f -= bump(px, py, 0, -0.048, 0.0032, 0.006) * 0.0013 + bump(px, py, 0, -0.0775, 0.017, 0.005) * 0.0036;
-  f += bump(px, py, 0, -0.096, 0.019, 0.011) * 0.0045;
+  // Mouth: a soft mound, then two rolled lips that follow the painted outline exactly.
+  f += bump(px, py, 0, -0.0585, 0.026, 0.017) * 0.0034;
+  const m = TX.lips(ax * 100), y = py * 100;
+  if (m) {
+    const up = (y - m.line) / (m.top - m.line), dn = (m.line - y) / (m.line - m.bottom), edge = Math.sqrt(m.fade);
+    if (up > 0 && up < 1) f += 0.0036 * edge * Math.sin(Math.PI * up ** 0.62) ** 0.8;
+    if (dn > 0 && dn < 1) f += 0.0046 * edge * Math.sin(Math.PI * dn ** 0.75) ** 0.8;
+  }
+  f -= bump(ax, py, 0.0235, -0.0605, 0.0035, 0.0035) * 0.0009;
+  f -= bump(px, py, 0, -0.0485, 0.003, 0.0045) * 0.001 + bump(px, py, 0, -0.0735, 0.016, 0.0045) * 0.0026;
+  f += bump(px, py, 0, -0.0885, 0.017, 0.0095) * 0.0034;
   return f;
 }
 
 // Head surface, or with cap set, a slightly larger shell that stops at the hairline.
 function headGeometry(cap = false) {
-  const nu = cap ? 64 : 128, nv = cap ? 50 : 118, pos = [], uv = [], idx = [], keep = [];
+  const nu = cap ? 64 : 128, nv = cap ? 50 : 150, pos = [], uv = [], idx = [], keep = [];
   for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) {
     const k = i / nv, t = (j / nu) * 2 - 1, az = Math.sign(t) * Math.abs(t) ** 1.4 * Math.PI; // finer at the front
-    const y = lerp(0.108, -0.116, k < 0.12 ? k * k / 0.24 + k * 0.5 : k); // finer at the crown
-    const p = skull(az, y, cap ? 0.0025 : 0), front = smoothstep(Math.cos(az), 0.05, 0.55);
+    const y = lerp(0.108, cap ? -0.116 : -0.105, k < 0.12 ? k * k / 0.24 + k * 0.5 : k); // finer at the crown
+    const p = skull(az, y, cap ? 0.0025 : 0, cap ? HAIR_FORM : SKULL), front = smoothstep(Math.cos(az), 0.05, 0.55);
     if (!cap && p.z < 0) {
       p.z -= face(p.x, p.y) * front;
       // Eyelids wrap over the eyeball.
@@ -193,7 +204,7 @@ function hairGeometry() {
   const r = TX.rng(1234), pos = [], col = [], uv = [], nor = [], idx = [];
   const lock = ({ side, az, width, end, off, part, black = false, wave = 0.005, shade = 1, tuck = 0.5 }) => {
     const drift = (r() - 0.5) * 0.24, ph = r() * 6, low = (y) => Math.max(y, black ? -0.06 : -0.03);
-    const on = (a, y, o) => { const p = skull(side * a, low(y), o); p.y = y; return p; };
+    const on = (a, y, o) => { const p = skull(side * a, low(y), o, HAIR_FORM); p.y = y; return p; };
     // Front locks start at the parting and open out, leaving a pointed arch of forehead.
     const arch = 1 - smoothstep(az, 0.6, 1.5), zr = lerp(-0.067, 0.062, part);
     const root = V(side * (0.0015 + r() * 0.002), 0.1085 - (zr - 0.004) ** 2 * 5 + (black ? -0.002 : 0.004), zr);

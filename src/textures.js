@@ -126,6 +126,14 @@ export function armTexture() { // u runs around the arm, v from shoulder to wris
   return texture(c, { repeat: false });
 }
 
+// Lip outline in centimetres at distance x from the middle, or null outside the mouth.
+export function lips(x) {
+  const t = x / 2.1; if (t >= 1) return null;
+  const line = -5.98 + 0.1 * Math.sin(Math.min(1, t * 1.5) * Math.PI) - 0.05 * t, fade = 1 - t * t;
+  const bow = 1 - 0.13 * Math.exp(-((x / 0.24) ** 2)) + 0.05 * Math.exp(-(((x - 0.5) / 0.3) ** 2));
+  return { line, fade, top: line + 0.02 + 0.66 * (1 - t ** 1.8) * bow, bottom: line - 0.02 - 0.88 * (1 - t ** 2.6) };
+}
+
 // Painted in centimetres: x -10..10, y -13..13, origin at the middle of the face.
 // The sculpt does most of the shading; this adds colour, soft creases, brows, lashes and lips.
 export function faceTexture() {
@@ -140,10 +148,10 @@ export function faceTexture() {
   };
   for (let i = 0; i < 420; i++) blob(r() * 18 - 9, r() * 24 - 12, 0.25 + r() * 1.1, 0.25 + r() * 0.9, r() > 0.5 ? '178,108,90,0.07' : '255,236,220,0.08');
   blob(0, -2.9, 1.9, 1.1, '196,116,98,0.3');
-  blob(0, -9.6, 2.2, 1.4, '214,140,120,0.16');
+  blob(0, -8.8, 2, 1.2, '214,140,120,0.14');
   blob(0, -4.3, 1.5, 0.5, '140,82,68,0.22');
-  blob(0, -7.75, 2.1, 0.55, '125,74,62,0.34');
-  blob(0, -12, 8, 2, '95,58,48,0.45');
+  blob(0, -7.35, 1.5, 0.42, '140,84,72,0.26');
+  blob(0, -11.3, 8, 1.6, '95,58,48,0.45');
   for (const s of [-1, 1]) {
     blob(s * 4.6, -2.6, 2.6, 2, '205,118,100,0.14');
     blob(s * 1.3, 0.9, 0.9, 1.5, '105,60,52,0.5');
@@ -171,13 +179,21 @@ export function faceTexture() {
     }
     g.restore();
   }
-  // Mouth: full lower lip, corners turned slightly down.
-  g.save(); g.translate(0, -0.62); g.scale(0.9, 0.9); g.filter = 'blur(4px)';
-  g.fillStyle = '#c9857e'; g.fill(new Path2D('M-2.45 -6.3 C-1.6 -5.6 -.75 -5.22 -.35 -5.24 C-.15 -5.26 -.1 -5.36 0 -5.36 C.1 -5.36 .15 -5.26 .35 -5.24 C.75 -5.22 1.6 -5.6 2.45 -6.3 C1.6 -6.2 -1.6 -6.2 -2.45 -6.3Z'));
-  g.fillStyle = '#d5968e'; g.fill(new Path2D('M-2.4 -6.3 C-1.5 -6.05 1.5 -6.05 2.4 -6.3 C1.6 -7.1 .8 -7.32 0 -7.32 C-.8 -7.32 -1.6 -7.1 -2.4 -6.3Z')); g.filter = 'none';
-  blob(0, -6.75, 1.2, 0.3, '240,196,184,0.4');
-  g.strokeStyle = 'rgba(104,54,48,.8)'; g.lineWidth = 0.1; g.stroke(new Path2D('M-2.35 -6.3 C-1.7 -6.14 -.7 -6.05 0 -6.16 C.7 -6.05 1.7 -6.14 2.35 -6.3')); g.restore();
-  for (let i = 0; i < 26; i++) { const x = (r() - 0.5) * 3.8; g.strokeStyle = 'rgba(140,74,68,.16)'; g.lineWidth = 0.03; g.beginPath(); g.moveTo(x, -6.3); g.lineTo(x * 1.06, -6.95); g.stroke(); }
+  // Mouth: full, evenly set lips with soft edges, darkest where they meet.
+  const trace = (a, b) => {
+    const p = new Path2D(), xs = Array.from({ length: 61 }, (_, i) => (i / 30 - 1) * 2.09);
+    xs.forEach((x, i) => p[i ? 'lineTo' : 'moveTo'](x, lips(Math.abs(x))[a]));
+    if (b) { xs.reverse().forEach((x) => p.lineTo(x, lips(Math.abs(x))[b])); p.closePath(); }
+    return p;
+  };
+  g.save(); g.filter = 'blur(7px)';
+  g.fillStyle = '#c4867c'; g.fill(trace('top', 'line')); g.fillStyle = '#ce9388'; g.fill(trace('line', 'bottom'));
+  g.filter = 'none'; g.clip(trace('top', 'bottom'));
+  blob(0, -5.95, 2.2, 0.34, '140,72,66,0.42');
+  for (const s of [-1, 1]) { blob(s * 0.6, -6.42, 0.6, 0.2, '244,190,182,0.4'); blob(s * 2.1, -6, 0.7, 0.5, '160,88,80,0.35'); }
+  for (let i = 0; i < 70; i++) { const x = (r() - 0.5) * 3.7; g.strokeStyle = r() > 0.4 ? 'rgba(150,76,72,.13)' : 'rgba(250,205,195,.13)'; g.lineWidth = 0.025 + r() * 0.03; g.beginPath(); g.moveTo(x, -5.4 - r() * 0.3); g.lineTo(x * 1.07, -6.75 + r() * 0.3); g.stroke(); }
+  g.restore();
+  g.save(); g.filter = 'blur(2px)'; g.strokeStyle = 'rgba(104,46,46,.75)'; g.lineWidth = 0.06; g.stroke(trace('line')); g.restore();
   for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(140,84,64,${0.08 + r() * 0.2})`; g.beginPath(); g.arc((r() - 0.5) * 11, -4.5 + r() * 5, 0.02 + r() * 0.03, 0, 7); g.fill(); }
   g.fillStyle = 'rgba(84,48,40,.8)'; g.beginPath(); g.arc(-3.9, -4.6, 0.075, 0, 7); g.fill();
   g.setTransform(1, 0, 0, 1, 0, 0); grain(g, N, N, 12);
