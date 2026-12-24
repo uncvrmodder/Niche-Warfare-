@@ -6,7 +6,7 @@ import { styledHair, accessories } from './lucy.js';
 import { JOINTS as J, GRIP, HAND_REST } from './body.js';
 import { dress, skinSet, METAL } from './outfit.js';
 import { skin } from './fabric.js';
-import { haircut, hairMaterial } from './hair.js';
+import { haircut, hairMaterial, underlay, underMaterial, headband } from './hair.js';
 import { V, X, Z, BACK, NAMES, frame, sample } from './shapes.js';
 import { LOOKS } from './looks.js';
 
@@ -423,7 +423,12 @@ export class Avatar {
     const skullGroup = new THREE.Group(), k = 1.12; skullGroup.scale.setScalar(k); skullGroup.position.set(0, 0.1 * (1 - k), -0.088 * (1 - k)); this.bones.head.add(skullGroup);
     this.headMats = [skinMat, capMat, hairMat, eyeMat];
     const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
-    put(a.head, skinMat); if (a.hair.cut) capMat.color.set(a.hair.cut.root); if (long || fit.hair === 'shag' || a.hair.cut) put(a.cap, capMat); put(a.hair.geo, hairMat).castShadow = !!a.hair.map || !!a.hair.cut; // no received shadows: hair this close to skin only makes streaks
+    put(a.head, skinMat); if (a.hair.cut) {
+      capMat.color.set(a.hair.cut.root).multiplyScalar(0.8); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial());
+      put(new THREE.SphereGeometry(0.03, 20, 6, 0, Math.PI * 2, 0, 0.75).scale(1, 0.55, 1.2).translate(0, HEAD_MID + 0.0945, 0), capMat); // closes the crown
+      if (a.hair.cut.band) put(headband(), std({ map: TX.towelTexture(a.hair.cut.band), roughness: 1 }));
+    }
+     if (long || fit.hair === 'shag' || a.hair.cut) put(a.cap, capMat); put(a.hair.geo, hairMat).castShadow = !!a.hair.map || !!a.hair.cut; // no received shadows: hair this close to skin only makes streaks
     for (const s of [1, -1]) { const m = put(a.eye, eyeMat, s * EYE.x, EYE.y + HEAD_MID, EYE.z); m.rotation.y = Math.PI; m.castShadow = false; }
     if (a.hair.shell) {
       const mat = std({ color: fit.hat ?? 0x0d0a08, roughness: 1, side: THREE.DoubleSide });

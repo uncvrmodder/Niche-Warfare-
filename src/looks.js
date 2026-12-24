@@ -29,7 +29,8 @@ const xavFace = {
   nose: { width: 1.13, lift: 0.0022, round: 0.0026 },
 };
 
-const CLOUD = { cut: 'cloud', root: '#120c0a', mid: '#3a281f', tip: '#745542' };
+const CLOUD = { cut: 'cloud', root: '#0e0908', mid: '#33231b', tip: '#6e5140', coil: '#241711' };
+const GREEN = { cut: 'cloud', root: '#2f9a18', mid: '#4fc426', tip: '#2f7d2a', coil: '#1c1712' };
 const SHAG = { cut: 'layers', root: '#1a110d', mid: '#443127', tip: '#75594a' };
 
 export const LOOKS = {

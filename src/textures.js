@@ -202,6 +202,10 @@ export function boxerTexture({ color, check = 'rgba(235,240,250,.2)' }) { // che
   g.fillStyle = check; for (let x = 23; x < 1024; x += 32) g.fillRect(x, 0, 2, 128); for (let y = 30; y < 128; y += 42) g.fillRect(0, y, 1024, 3);
   speckle(g, 1024, 128, 8); return texture(c);
 }
+export function towelTexture([middle, edge]) { // a sweatband: loops of terry with coloured edges
+  const [c, g] = canvas(256, 128), r = rng(3); g.fillStyle = middle; g.fillRect(0, 0, 256, 128); g.fillStyle = edge; g.fillRect(0, 0, 256, 36); g.fillRect(0, 92, 256, 36);
+  for (let i = 0; i < 3000; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.16)'; g.fillRect(r() * 256, r() * 128, 2, 3); } return texture(c);
+}
 export function bandTexture({ band, color }) { // elastic waistband with a woven stripe
   const [c, g] = canvas(1024, 64); g.fillStyle = band; g.fillRect(0, 0, 1024, 64); g.fillStyle = color; g.fillRect(0, 13, 1024, 5); g.fillRect(0, 46, 1024, 5);
   g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 0, 1024, 3); g.fillRect(0, 60, 1024, 4); speckle(g, 1024, 64, 8); return texture(c);
