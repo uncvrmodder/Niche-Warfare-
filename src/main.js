@@ -1,0 +1,287 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from '../vendor/environments/RoomEnvironment.js';
+import { Avatar, EYE_HEIGHT } from './avatar.js';
+import { MUZZLE } from './gun.js';
+import { concreteTexture } from './textures.js';
+
+const SPEED = 3, SNAP = Math.PI / 4, DEADZONE = 0.15, FIRE_GAP = 0.13;
+const HALF = 10, WALL_H = 4, MIRROR = { w: 2.6, h: 2.5, z: -HALF };
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.xr.enabled = true;
+document.body.prepend(renderer.domElement);
+
+// ---- Arena -------------------------------------------------------------------------------------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x15171b);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+const sun = new THREE.DirectionalLight(0xfff1dd, 2.2);
+sun.position.set(5, 9, 6); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.015;
+Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, far: 30 });
+scene.add(sun);
+
+const solid = [], crates = []; // solid: what bullets hit
+const block = (w, h, d, mat, x, y, z) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); solid.push(m); return m;
+};
+const floorTex = concreteTexture('#74777b', true); floorTex.repeat.set(20, 20);
+// The floor carries on behind the mirror, where the reflection stands.
+const floor = block(HALF * 4, 0.2, HALF * 4, new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.9 }), 0, -0.1, -HALF);
+const wallTex = concreteTexture('#8f8a94', false); wallTex.repeat.set(4, 1);
+const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.95 });
+block(0.3, WALL_H, HALF * 2, wallMat, HALF + 0.15, WALL_H / 2, 0);
+block(0.3, WALL_H, HALF * 2, wallMat, -HALF - 0.15, WALL_H / 2, 0);
+block(HALF * 2 + 0.6, WALL_H, 0.3, wallMat, 0, WALL_H / 2, HALF + 0.15);
+const sideW = HALF - MIRROR.w / 2;
+for (const s of [-1, 1]) block(sideW, WALL_H, 0.3, wallMat, s * (MIRROR.w / 2 + sideW / 2), WALL_H / 2, -HALF - 0.15);
+block(MIRROR.w, WALL_H - MIRROR.h, 0.3, wallMat, 0, (WALL_H + MIRROR.h) / 2, -HALF - 0.15);
+const glass = new THREE.Mesh(new THREE.PlaneGeometry(MIRROR.w, MIRROR.h), new THREE.MeshStandardMaterial({ color: 0x9fb4c0, transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0.5 }));
+glass.position.set(0, MIRROR.h / 2, -HALF); scene.add(glass); solid.push(glass);
+const trim = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.5 });
+for (const s of [-1, 1]) block(0.08, MIRROR.h, 0.1, trim, s * MIRROR.w / 2, MIRROR.h / 2, -HALF);
+block(MIRROR.w + 0.08, 0.08, 0.1, trim, 0, MIRROR.h, -HALF);
+
+const crateMat = new THREE.MeshStandardMaterial({ color: 0xb3a3c4, roughness: 0.85 });
+for (const [x, z, w, h] of [[-5, -3, 1.4, 1.1], [5.2, -1, 1.2, 1.7], [-3.5, 4.5, 2, 0.9], [3.6, 5.5, 1.3, 1.3], [6.8, 3, 1, 0.8]]) {
+  const m = block(w, h, w, crateMat, x, h / 2, z); m.castShadow = true; crates.push({ x, z, r: w / 2 });
+}
+
+// ---- Player ------------------------------------------------------------------------------------
+const rig = new THREE.Group(); rig.position.set(0, 0, -7); scene.add(rig);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.04, 80);
+camera.rotation.order = 'YXZ'; rig.add(camera);
+const viewCam = new THREE.PerspectiveCamera(55, 1, 0.05, 80); // menu and third person
+
+const me = new Avatar(); scene.add(me.group);
+// The mirror is a second copy of the player, flipped through the wall. It stays correct in stereo.
+const reflection = new Avatar(), flip = new THREE.Group();
+flip.scale.z = -1; flip.position.z = 2 * MIRROR.z; flip.add(reflection.group); scene.add(flip);
+
+const controllers = {};
+for (let i = 0; i < 2; i++) {
+  const ray = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i); rig.add(ray, grip);
+  ray.addEventListener('connected', ({ data }) => {
+    if (data.gamepad && data.handedness !== 'none') controllers[data.handedness] = { ray, grip, pad: data.gamepad };
+  });
+  ray.addEventListener('disconnected', () => { for (const k in controllers) if (controllers[k].ray === ray) delete controllers[k]; });
+}
+
+const keys = new Set();
+let mode = 'menu', third = false, yaw = 0, pitch = 0, snapReady = true, triggerDown = false, mouseDown = false;
+let bodyScale = 1, settle = 0, seatedLift = 0, kick = 0, cooldown = 0;
+
+function collide(p) {
+  const pad = 0.3, lim = HALF - pad;
+  for (const c of crates) {
+    const dx = p.x - c.x, dz = p.z - c.z, r = c.r + pad;
+    if (Math.abs(dx) < r && Math.abs(dz) < r) {
+      if (Math.abs(dx) > Math.abs(dz)) p.x = c.x + Math.sign(dx) * r; else p.z = c.z + Math.sign(dz) * r;
+    }
+  }
+  p.x = THREE.MathUtils.clamp(p.x, -lim, lim); p.z = THREE.MathUtils.clamp(p.z, -lim, lim);
+}
+
+function move(x, y, dt) { // stick axes; forward is wherever you are looking
+  const len = Math.hypot(x, y);
+  const eye = camera.getWorldPosition(V()), start = eye.clone();
+  if (len > DEADZONE) {
+    const f = camera.getWorldDirection(V()).setY(0).normalize(), r = V(-f.z, 0, f.x);
+    const amount = (Math.min(1, len) - DEADZONE) / (1 - DEADZONE) * SPEED * dt / len;
+    eye.addScaledVector(f, -y * amount).addScaledVector(r, x * amount);
+  }
+  collide(eye);
+  rig.position.x += eye.x - start.x; rig.position.z += eye.z - start.z;
+}
+
+function snapTurn(angle) { // pivot around the head, not the play-space centre
+  const eye = camera.getWorldPosition(V());
+  rig.position.sub(eye).applyAxisAngle(V(0, 1, 0), angle).add(eye); rig.rotation.y += angle;
+}
+
+// ---- Shooting ----------------------------------------------------------------------------------
+const flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 0), new THREE.MeshBasicMaterial({ color: 0xffdf9a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+const flashLight = new THREE.PointLight(0xffc877, 0, 6); scene.add(flash, flashLight); flash.visible = false;
+const tracerGeo = new THREE.CylinderGeometry(0.004, 0.004, 1, 6).rotateX(Math.PI / 2);
+const tracers = Array.from({ length: 12 }, () => {
+  const m = new THREE.Mesh(tracerGeo, new THREE.MeshBasicMaterial({ color: 0xffe2a6, transparent: true, depthWrite: false }));
+  m.visible = false; scene.add(m); return { m, life: 0 };
+});
+const holeMat = new THREE.MeshBasicMaterial({ color: 0x0c0c0d, polygonOffset: true, polygonOffsetFactor: -2 });
+const holes = Array.from({ length: 60 }, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.022, 10), holeMat); m.visible = false; scene.add(m); return m; });
+const sparks = Array.from({ length: 30 }, () => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.014), new THREE.MeshBasicMaterial({ color: 0xffc266 }));
+  m.visible = false; scene.add(m); return { m, v: V(), life: 0 };
+});
+let shots = 0, sparkAt = 0, audio, noise;
+const raycaster = new THREE.Raycaster();
+
+function wakeAudio() {
+  if (!audio) {
+    audio = new AudioContext(); noise = audio.createBuffer(1, audio.sampleRate * 0.3, audio.sampleRate);
+    const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 5;
+  }
+  audio.resume();
+}
+function bang() {
+  if (!audio) return;
+  const t = audio.currentTime, src = audio.createBufferSource(), low = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = noise; low.type = 'lowpass'; low.frequency.setValueAtTime(7000, t); low.frequency.exponentialRampToValueAtTime(500, t + 0.2);
+  g.gain.value = 0.5; src.connect(low).connect(g).connect(audio.destination); src.start();
+  const o = audio.createOscillator(), og = audio.createGain();
+  o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+  og.gain.setValueAtTime(0.55, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+  o.connect(og).connect(audio.destination); o.start(); o.stop(t + 0.17);
+}
+
+function shoot(aim) { // aim: optional world point the desktop crosshair is on
+  if (cooldown > 0) return;
+  cooldown = FIRE_GAP; kick = 1; shots++;
+  me.group.updateMatrixWorld(true);
+  const gun = me.gun.group, muzzle = gun.localToWorld(MUZZLE.clone());
+  // Start behind the muzzle so pressing the barrel into a wall can't shoot through it.
+  const breech = gun.localToWorld(V(0, MUZZLE.y, 0));
+  const dir = (aim ? aim.clone() : muzzle.clone()).sub(breech).normalize();
+  raycaster.set(breech, dir); raycaster.far = 60;
+  const hit = raycaster.intersectObjects(solid, false)[0], end = hit ? hit.point : breech.clone().addScaledVector(dir, 60);
+  const tr = tracers[shots % tracers.length];
+  tr.m.position.copy(muzzle).lerp(end, 0.5); tr.m.lookAt(end); tr.m.scale.set(1, 1, muzzle.distanceTo(end)); tr.life = 1; tr.m.visible = true;
+  flash.position.copy(muzzle); flash.rotation.set(Math.random() * 6, Math.random() * 6, 0); flashLight.position.copy(muzzle);
+  if (hit) {
+    const n = hit.face.normal, h = holes[shots % holes.length];
+    h.position.copy(hit.point).addScaledVector(n, 0.003); h.lookAt(hit.point.clone().add(n)); h.visible = true;
+    for (let i = 0; i < 6; i++) {
+      const s = sparks[sparkAt++ % sparks.length]; s.m.position.copy(h.position); s.life = 1; s.m.visible = true;
+      s.v.set(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).multiplyScalar(3).addScaledVector(n, 2);
+    }
+  }
+  bang();
+  controllers.right?.pad.hapticActuators?.[0]?.pulse?.(0.8, 60);
+}
+
+function updateEffects(dt) {
+  cooldown -= dt; kick = Math.max(0, kick - dt * 9);
+  flash.visible = kick > 0.55; flashLight.intensity = flash.visible ? 6 : 0;
+  for (const t of tracers) if (t.m.visible) { t.life -= dt * 11; t.m.material.opacity = Math.max(0, t.life); t.m.visible = t.life > 0; }
+  for (const s of sparks) if (s.m.visible) {
+    s.life -= dt * 2.6; s.v.y -= 9.8 * dt; s.m.position.addScaledVector(s.v, dt); s.m.scale.setScalar(Math.max(0.01, s.life)); s.m.visible = s.life > 0;
+  }
+}
+
+// ---- Per-frame ---------------------------------------------------------------------------------
+const recoil = new THREE.Quaternion(), xAxis = V(1, 0, 0);
+const withRecoil = (h) => ({ p: h.p.clone().add(V(0, 0.012 * kick, 0.03 * kick).applyQuaternion(h.q)), q: h.q.clone().multiply(recoil.setFromAxisAngle(xAxis, kick * 0.16)) });
+
+function updateVR(dt) {
+  rig.updateMatrixWorld(true); renderer.xr.updateCamera(camera); camera.updateMatrixWorld(true);
+  const { left, right } = controllers;
+  const stick = (c) => (c ? [c.pad.axes[2] ?? c.pad.axes[0] ?? 0, c.pad.axes[3] ?? c.pad.axes[1] ?? 0] : [0, 0]);
+  const tx = stick(right)[0];
+  if (Math.abs(tx) < 0.4) snapReady = true;
+  else if (snapReady && Math.abs(tx) > 0.7) { snapReady = false; snapTurn(-Math.sign(tx) * SNAP); rig.updateMatrixWorld(true); renderer.xr.updateCamera(camera); camera.updateMatrixWorld(true); }
+  move(...stick(left), dt);
+
+  // Fit the body to the player once tracking has settled; lift seated players to standing height.
+  const eyeY = camera.getWorldPosition(V()).y - seatedLift;
+  settle += dt;
+  if (settle > 1 && settle - dt <= 1) {
+    if (eyeY < 1.3) seatedLift = EYE_HEIGHT - eyeY; else bodyScale = THREE.MathUtils.clamp(eyeY / EYE_HEIGHT, 0.8, 1.2);
+  }
+  if (seatedLift && eyeY > 1.45) { seatedLift = 0; bodyScale = THREE.MathUtils.clamp(eyeY / EYE_HEIGHT, 0.8, 1.2); }
+  rig.position.y = seatedLift;
+  rig.updateMatrixWorld(true); renderer.xr.updateCamera(camera); camera.updateMatrixWorld(true);
+
+  const hand = (c) => (c && c.ray.visible ? { p: (c.grip.visible ? c.grip : c.ray).getWorldPosition(V()), q: c.ray.getWorldQuaternion(new THREE.Quaternion()) } : null);
+  const R = hand(right), L = hand(left), pull = right?.pad.buttons[0]?.value ?? 0;
+  // The shared camera sits on one eye, so average both to centre the body.
+  const eyes = renderer.xr.getCamera().cameras, mid = V();
+  for (const c of eyes) mid.add(V().setFromMatrixPosition(c.matrixWorld));
+  const eye = { p: eyes.length ? mid.divideScalar(eyes.length) : camera.getWorldPosition(mid), q: camera.getWorldQuaternion(new THREE.Quaternion()) };
+  if (pull > 0.55 && !triggerDown && R) { triggerDown = true; me.pose(dt, eye, { R, L }, bodyScale, 0, pull); shoot(); dt = 0; }
+  if (pull < 0.35) triggerDown = false;
+  pose(dt, eye, { R: R && withRecoil(R), L }, pull);
+}
+
+function updateFlat(dt) {
+  camera.position.set(0, EYE_HEIGHT, 0); camera.rotation.set(pitch, yaw, 0); rig.updateMatrixWorld(true);
+  const on = (...k) => (k.some((c) => keys.has(c)) ? 1 : 0);
+  if (mode === 'flat') move(on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp'), dt);
+  rig.updateMatrixWorld(true);
+  const eye = { p: camera.getWorldPosition(V()), q: camera.getWorldQuaternion(new THREE.Quaternion()) };
+  const at = (x, y, z) => ({ p: V(x, y, z).applyQuaternion(eye.q).add(eye.p), q: eye.q.clone() });
+  const R = at(0.15, -0.17, -0.44);
+  if (mouseDown) { mouseDown = false; if (cooldown <= 0) {
+    me.pose(dt, eye, { R }, 1);
+    raycaster.setFromCamera(new THREE.Vector2(), camera); raycaster.far = 60;
+    shoot(raycaster.intersectObjects(solid, false)[0]?.point); dt = 0;
+  } }
+  pose(dt, eye, { R: withRecoil(R), L: null }, kick);
+}
+
+function pose(dt, eye, hands, pull) {
+  me.pose(dt, eye, hands, bodyScale, kick, pull); reflection.pose(dt, eye, hands, bodyScale, kick, pull);
+}
+
+const clock = new THREE.Timer();
+renderer.setAnimationLoop((time) => {
+  clock.update(time); const dt = Math.min(clock.getDelta(), 0.05);
+  updateEffects(dt);
+  const vr = renderer.xr.isPresenting;
+  if (vr) updateVR(dt); else updateFlat(dt);
+  let view = camera;
+  if (!vr && (mode === 'menu' || third)) {
+    view = viewCam;
+    const p = camera.getWorldPosition(V());
+    if (mode === 'menu') { // slow look around the character
+      const a = Math.sin(time / 2600) * 0.7; viewCam.position.set(p.x + Math.sin(a) * 2.7, 1.45, p.z - Math.cos(a) * 2.7);
+      viewCam.lookAt(p.x, 0.98, p.z);
+    } else { viewCam.position.copy(V(0.55, 0.15, 2.3).applyQuaternion(camera.quaternion).add(p)); viewCam.position.y = Math.max(0.2, viewCam.position.y); viewCam.quaternion.copy(camera.quaternion); }
+  }
+  me.setHeadVisible(view !== camera);
+  renderer.render(scene, view);
+});
+
+function resize() {
+  if (renderer.xr.isPresenting) return;
+  renderer.setSize(innerWidth, innerHeight);
+  for (const c of [camera, viewCam]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
+}
+addEventListener('resize', resize); resize();
+
+// ---- Menu and input ----------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+function setMode(m) { mode = m; document.body.classList.toggle('playing', m !== 'menu'); document.body.classList.toggle('fp', m === 'flat' && !third); keys.clear(); }
+
+const vrOK = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
+$('vr').disabled = !vrOK;
+$('status').textContent = vrOK ? 'Headset ready.' : isSecureContext ? 'No VR headset found in this browser.' : 'VR needs an https:// address.';
+$('vr').onclick = async () => {
+  wakeAudio();
+  try {
+    const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+    settle = 0; seatedLift = 0; bodyScale = 1; yaw = pitch = 0;
+    session.addEventListener('end', () => { rig.position.y = 0; rig.rotation.y = 0; bodyScale = 1; setMode('menu'); setTimeout(resize); });
+    await renderer.xr.setSession(session); renderer.xr.setFoveation(1); setMode('vr');
+  } catch (e) { $('status').textContent = 'Could not start VR: ' + e.message; }
+};
+$('flat').onclick = () => { wakeAudio(); setMode('flat'); renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'flat') setMode('menu'); });
+addEventListener('mousemove', (e) => {
+  if (!document.pointerLockElement) return;
+  yaw -= e.movementX * 0.0022; pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0022, -1.45, 1.45);
+});
+addEventListener('mousedown', (e) => { if (mode === 'flat' && e.button === 0 && e.target === renderer.domElement) mouseDown = true; });
+addEventListener('keydown', (e) => {
+  if (mode !== 'flat') return;
+  keys.add(e.code); if (e.code === 'KeyV' && !e.repeat) { third = !third; document.body.classList.toggle('fp', !third); }
+});
+addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+
+window.__game = { me, reflection, camera, viewCam, rig, scene, renderer, get shots() { return shots; }, look(y, p) { yaw = y; pitch = p; } };
