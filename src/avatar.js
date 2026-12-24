@@ -124,9 +124,11 @@ const EYE = V(0.0315, 0.005, -0.0715), EYE_R = 0.0122;
 
 // Skull and jaw outline by height: half width, depth in front, depth behind.
 const SKULL = [
-  [-0.105, 0.004, 0.05, -0.034], [-0.1036, 0.0145, 0.0635, -0.014], [-0.0995, 0.0245, 0.073, 0.004], [-0.0905, 0.0365, 0.0795, 0.024], [-0.078, 0.0472, 0.083, 0.046],
-  [-0.062, 0.0556, 0.0852, 0.066], [-0.045, 0.0618, 0.086, 0.083], [-0.02, 0.0672, 0.087, 0.096], [0.005, 0.0715, 0.088, 0.101], [0.03, 0.0735, 0.0895, 0.101],
+  // Below the mouth the sides stay upright; the jaw's edge itself is cut by JAW_EDGE.
+  [-0.1075, 0.0575, 0.0835, 0.06], [-0.081, 0.0595, 0.0845, 0.066], [-0.064, 0.0612, 0.0855, 0.072], [-0.045, 0.063, 0.086, 0.083], [-0.02, 0.0672, 0.087, 0.096], [0.005, 0.0715, 0.088, 0.101], [0.03, 0.0735, 0.0895, 0.101],
   [0.06, 0.071, 0.083, 0.093], [0.085, 0.057, 0.064, 0.074], [0.098, 0.04, 0.044, 0.052], [0.105, 0.0225, 0.025, 0.03], [0.108, 0.002, 0.002, 0.003]];
+// Height of the jaw's lower edge by distance from the middle: flat chin, straight diagonal, then a corner.
+const JAW_EDGE = [[0, -0.1072], [0.011, -0.107], [0.0205, -0.1052], [0.033, -0.0995], [0.0445, -0.0925], [0.0532, -0.0855], [0.0575, -0.08], [0.06, -0.076]];
 // Hair hangs from its own copy of the outline, so reshaping the jaw never moves it.
 const HAIR_FORM = [
   [-0.116, 0.004, 0.044, -0.03], [-0.1145, 0.0155, 0.062, -0.012], [-0.11, 0.025, 0.0735, 0.004], [-0.1, 0.034, 0.081, 0.022], [-0.085, 0.0442, 0.0845, 0.042],
@@ -134,7 +136,7 @@ const HAIR_FORM = [
   [0.06, 0.071, 0.083, 0.093], [0.085, 0.057, 0.064, 0.074], [0.098, 0.04, 0.044, 0.052], [0.105, 0.0225, 0.025, 0.03], [0.108, 0.002, 0.002, 0.003]];
 
 function skull(az, y, out = 0, form = SKULL) { // point on the bare head; az 0 is the front, +az toward +X
-  const [w, f, b] = sample(form, y), c = Math.cos(az), sn = Math.sin(az), e = c > 0 ? 0.88 : 1;
+  const [w, f, b] = sample(form, y), c = Math.cos(az), sn = Math.sin(az), e = c > 0 ? 0.88 + 0.3 * smoothstep(-y, 0.05, 0.1) : 1;
   return V(Math.sign(sn) * Math.abs(sn) ** e * (w + out), y, c > 0 ? -(c ** e) * (f + out) : -c * (b + out));
 }
 
@@ -149,17 +151,20 @@ function face(px, py) { // sculpted relief, in metres, pushed forward from the s
   f += bump(ax, py, 0.03, 0.0225, 0.023, 0.0075) * 0.0042 + bump(px, py, 0, 0.022, 0.011, 0.01) * 0.0018;
   f += bump(ax, py, 0.038, -0.034, 0.02, 0.02) * 0.0045;
   f += bump(ax, py, 0.0265, -0.046, 0.009, 0.012) * 0.0012;
-  // Mouth: a soft mound, then two rolled lips that follow the painted outline exactly.
-  f += bump(px, py, 0, -0.0585, 0.026, 0.017) * 0.0034;
+  // Mouth: a soft mound, then two gently rolled lips that follow the painted outline exactly.
+  f += bump(px, py, 0, -0.062, 0.025, 0.017) * 0.0034;
   const m = TX.lips(ax * 100), y = py * 100;
   if (m) {
-    const up = (y - m.line) / (m.top - m.line), dn = (m.line - y) / (m.line - m.bottom), edge = Math.sqrt(m.fade);
-    if (up > 0 && up < 1) f += 0.0036 * edge * Math.sin(Math.PI * up ** 0.62) ** 0.8;
-    if (dn > 0 && dn < 1) f += 0.0046 * edge * Math.sin(Math.PI * dn ** 0.75) ** 0.8;
+    const up = (y - m.line) / (m.top - m.line), dn = (m.line - y) / (m.line - m.bottom);
+    if (up > 0 && up < 1) f += 0.0026 * Math.min(1, (m.top - m.line) / 0.5) * Math.sin(Math.PI * up ** 0.6);
+    if (dn > 0 && dn < 1) f += 0.0032 * Math.min(1, (m.line - m.bottom) / 0.8) * Math.sin(Math.PI * dn ** 0.7);
   }
-  f -= bump(ax, py, 0.0235, -0.0605, 0.0035, 0.0035) * 0.0009;
-  f -= bump(px, py, 0, -0.0485, 0.003, 0.0045) * 0.001 + bump(px, py, 0, -0.0735, 0.016, 0.0045) * 0.0026;
-  f += bump(px, py, 0, -0.0885, 0.017, 0.0095) * 0.0034;
+  f -= bump(ax, py, 0.0245, -0.0652, 0.0035, 0.0035) * 0.0011;
+  f -= bump(px, py, 0, -0.0505, 0.003, 0.0055) * 0.0011;
+  // Chin: a crease under the lip, a flat pad, and hollows either side that sharpen the jawline.
+  f -= bump(px, py, 0, -0.0785, 0.015, 0.0042) * 0.0032;
+  f += bump(px, py, 0, -0.094, 0.017, 0.0105) * 0.0034;
+  f -= bump(ax, py, 0.034, -0.08, 0.011, 0.012) * 0.0012;
   return f;
 }
 
@@ -168,14 +173,23 @@ function headGeometry(cap = false) {
   const nu = cap ? 64 : 128, nv = cap ? 50 : 150, pos = [], uv = [], idx = [], keep = [];
   for (let i = 0; i <= nv; i++) for (let j = 0; j <= nu; j++) {
     const k = i / nv, t = (j / nu) * 2 - 1, az = Math.sign(t) * Math.abs(t) ** 1.4 * Math.PI; // finer at the front
-    const y = lerp(0.108, cap ? -0.116 : -0.105, k < 0.12 ? k * k / 0.24 + k * 0.5 : k); // finer at the crown
-    const p = skull(az, y, cap ? 0.0025 : 0, cap ? HAIR_FORM : SKULL), front = smoothstep(Math.cos(az), 0.05, 0.55);
+    const y = lerp(0.108, cap ? -0.116 : -0.1075, k < 0.12 ? k * k / 0.24 + k * 0.5 : k); // finer at the crown
+    const u = cap ? 0 : clamp((k - 0.93) / 0.07, 0, 1), wall = lerp(0.108, -0.1075, k < 0.12 ? k * k / 0.24 + k * 0.5 : Math.min(1, k / 0.93)); // u: progress across the underside
+    const p = skull(az, cap ? y : wall, cap ? 0.0025 : 0, cap ? HAIR_FORM : SKULL);
+    if (!cap && wall < -0.045) {
+      let edge = sample(JAW_EDGE, Math.abs(p.x))[0];
+      if (p.z > 0) edge = lerp(edge, -0.055, smoothstep(p.z, 0, 0.05)); // rises toward the ear
+      p.y = -0.045 + (wall + 0.045) * ((edge + 0.045) / -0.0625);
+      const round = smoothstep(-wall, 0.099, 0.1075) ** 2 * 0.0025; p.x *= 1 - round / 0.055; p.z += p.z < 0 ? round : 0;
+    }
+    const front = smoothstep(Math.cos(az), 0.05, 0.55);
     if (!cap && p.z < 0) {
       p.z -= face(p.x, p.y) * front;
       // Eyelids wrap over the eyeball.
       const dx = Math.abs(p.x) - EYE.x, dy = p.y - EYE.y, q = (EYE_R + 0.0011) ** 2 - dx * dx - dy * dy;
       if (q > 0) { const lid = EYE.z - Math.sqrt(q), k2 = clamp(0.5 + (p.z - lid) / 0.005, 0, 1); p.z = lerp(p.z, lid, k2) - 0.00125 * k2 * (1 - k2) * 4; }
     }
+    if (u > 0) { const q = u ** 1.2; p.set(p.x * (1 - q), lerp(p.y, -0.094, q) + 0.002 * Math.sin(u * Math.PI) * -0.3, lerp(p.z, -0.015, q)); }
     pos.push(p.x, p.y + HEAD_MID, p.z); uv.push(p.x / 0.2 + 0.5, p.y / 0.26 + 0.5);
     const a = Math.abs(az); keep.push(p.y > (a < 1.25 ? lerp(0.08, 0.03, smoothstep(a, 0.1, 1.25)) : lerp(0.03, -0.07, smoothstep(a, 1.25, 1.9))));
   }
@@ -331,7 +345,7 @@ function assets() {
   add(loft(vertical([[0.897, 0.169, 0.119], [0.94, 0.167, 0.116]], 0.897, 0.94, () => ['hips', 1]), 2, 48, [1, 1], [false, false], 2.25), leather);
   add(loft(vertical([[0.77, 0.08, 0.055], [0.8, 0.142, 0.098], [0.85, 0.166, 0.118], [0.95, 0.162, 0.112]], 0.77, 0.95, () => ['hips', 1]), 12, 40, [2, 0.22], [true, true], 2.25), denim);
   add(loft(vertical([[1.44, 0.054, 0.056, 0.018], [1.52, 0.05, 0.053, 0.018], [1.6, 0.051, 0.055, 0.016]], 1.44, 1.6,
-    (y) => { const q = smoothstep(y, 1.47, 1.57); return y < 1.46 ? ['chest', 1] : ['neck', 1 - q, 'head', q]; }), 12, 28), skin);
+    (y) => { const q = smoothstep(y, 1.47, 1.57); return y < 1.46 ? ['chest', 1] : ['neck', 1 - q, 'head', q]; }), 12, 28), new THREE.MeshStandardMaterial({ map: TX.neckTexture(), roughness: 0.6 }));
   for (const [k, s] of [['R', 1], ['L', -1]]) {
     const armMat = new THREE.MeshStandardMaterial({ map: k === 'R' ? TX.armTexture() : null, color: k === 'R' ? 0xffffff : 0xdcb9a4, roughness: 0.6 });
     const arm = [[0, 0.046, 0.05], [0.1, 0.044, 0.049], [0.2, 0.039, 0.043], [0.28, 0.036, 0.037], [0.34, 0.036, 0.039], [0.44, 0.029, 0.031], [0.52, 0.022, 0.027], [0.55, 0.02, 0.026]];
