@@ -46,4 +46,50 @@ export const LOOKS = {
       { name: 'Polka hoodie', hair: 'beanie', hat: 0x121315, top: { color: '#111114', art: 'dots', sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', tint: 0x7c7f8c }, hood: true, shoes: 0xe9e6df },
     ],
   },
+  vesper: {
+    name: 'Vesper', skin: 0x88513a, ears: true, shades: true,
+    face: {
+      skull: nettFace.skull.map(([y,w,f,b]) => [y, w * (y < -0.045 ? 0.96 : 1.02), f, b]),
+      jaw: nettFace.jaw.map(([x,y]) => [x * 0.96, y + 0.002]),
+      reach: xavFace.reach, profile: nettFace.profile,
+      lips: xavFace.lips.map(([x,a,b,c]) => [x * 0.96, a + 0.11, b, c - 0.09]),
+      nose: { width: 1.21, lift: 0.001, round: 0.002 },
+    },
+    iris: ['#663419', '#442313', '#1f100e'],
+    paint: { base: '#8e563d', neck: '#88513a', under: '158,82,56,0.88', shine: '235,170,128,0.42', lipTop: '#633733', lipLow: '#ac6558', lipEnd: '117,67,52,0.8', lipEndLow: '151,88,67,0.7', brow: [31,19,18], browWidth: 1.1 },
+    fits: [
+      { name: 'Night shift', hair: 'twists', top: { color: '#22232a', art: 'racer', sleeves: true }, pants: { kind: 'jeans', tint: 0x777680 }, belt: true, shoes: 0x18181e, chain: 'tags' },
+      { name: 'Sundial', hair: 'twists', top: { color: '#ede4d1', art: 'sun', crew: true }, pants: { kind: 'jeans', tint: 0xadb7d5 }, sweater: '#512540', shoes: 0xeee8d7, chain: 'gold' },
+      { name: 'Oxblood', hair: 'beanie', hat: 0x19181d, top: { color: '#861b32', art: 'gothic', sleeves: true }, pants: { kind: 'jeans', tint: 0x585363 }, hood: true, shoes: 'boots', chain: 'tags' },
+    ],
+  },
+  lucy: {
+    name: 'Lucy Bedroque', skin: 0x704837, ears: true, facialHair: true, piercings: true,
+    face: {
+      skull: [
+        [-0.108,0.059,0.082,0.059], [-0.08,0.063,0.084,0.069], [-0.06,0.065,0.086,0.079],
+        [-0.04,0.066,0.087,0.086], [-0.022,0.07,0.088,0.096], [0,0.071,0.088,0.101],
+        [0.03,0.073,0.091,0.102], [0.06,0.071,0.085,0.096], [0.085,0.057,0.065,0.077],
+        [0.098,0.04,0.045,0.052], [0.105,0.022,0.025,0.03], [0.108,0.002,0.002,0.003]
+      ],
+      jaw: [[0,-0.103],[0.012,-0.102],[0.023,-0.099],[0.033,-0.094],[0.043,-0.087],[0.054,-0.077],[0.062,-0.061],[0.066,-0.053]],
+      profile: [[-0.104,0.078],[-0.095,0.088],[-0.089,0.09],[-0.08,0.089],[-0.073,0.096],
+        [-0.068,0.099],[-0.064,0.097],[-0.059,0.1],[-0.053,0.098],[-0.047,0.095],[-0.043,0.101],
+        [-0.039,0.107],[-0.035,0.108],[-0.03,0.105],[-0.021,0.099],[-0.012,0.095],
+        [0,0.092],[0.011,0.095],[0.021,0.096],[0.03,0.093],[0.05,0.089]],
+      reach: [[-0.104,0.023],[-0.08,0.021],[-0.068,0.026],[-0.055,0.021],[-0.047,0.012],[-0.036,0.011],[-0.018,0.009],[0,0.008],[0.02,0.023],[0.05,0.03]],
+      lips: [[0,-5.49,-6.35,-7.62],[0.28,-5.43,-6.33,-7.6],[0.59,-5.37,-6.29,-7.57],
+        [0.95,-5.49,-6.25,-7.38],[1.38,-5.66,-6.26,-7.17],[1.8,-5.97,-6.34,-6.81],
+        [2.15,-6.23,-6.42,-6.58],[2.42,-6.51,-6.51,-6.51]],
+      nose: { width: 1.24, lift: 0.001, round: 0.003 },
+    },
+    iris: ['#452514','#321b13','#150f0d'],
+    paint: { base:'#714837', neck:'#704837', under:'70,36,29,0.95', shine:'222,176,144,0.38', lipTop:'#4b2824', lipLow:'#a76d63', lipEnd:'79,39,31,0.9', lipEndLow:'96,52,43,0.9', brow:[21,13,15], browWidth:1.23 },
+    fits: [
+      { name:'Cross zip', hair:'locs', top:{ color:'#211e21', art:'zip', sleeves:true, bulk:0.009, roughness:0.41 }, pants:{ kind:'jeans', tint:0x49444b }, shoes:0x19171a },
+      { name:'Cassette', hair:'crop', top:{ color:'#faf9f5', art:'tape', crew:true }, pants:{ kind:'jeans', tint:0x888493 }, shoes:0xf2f0e9, chain:'fine', cuffs:true },
+      { name:'Platinum', hair:'platinum', top:{ color:'#161924', art:'piping', sleeves:true }, pants:{ kind:'jeans', tint:0x68677a }, shoes:0x15151b, chain:'silver', aviators:true, lipStud:true },
+      { name:'Pearl', hair:'crop', top:{ color:'#efe7dc', crew:true }, drape:true, pants:{ kind:'jeans', tint:0xb3ad9e }, shoes:0xe1d9cc, chain:'pearls' },
+    ],
+  },
 };

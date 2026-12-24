@@ -1,16 +1,21 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/environments/RoomEnvironment.js';
-import { Avatar, EYE_HEIGHT } from './avatar.js';
+import { Online, acquire, release } from './online.js';
+import { HALF, CRATES, FIRE_GAP } from './arena.js';
+import { EYE_HEIGHT } from './avatar.js';
 import { LOOKS } from './looks.js';
 import { LASER, MUZZLE } from './gun.js';
 import { brickTexture, crateTexture, floorTexture } from './textures.js';
 
-const SPEED = 3, SNAP = Math.PI / 4, DEADZONE = 0.15, FIRE_GAP = 0.13;
-const HALF = 10, WALL_H = 4, MIRROR = { w: 2.6, h: 2.5, z: -HALF };
+const SPEED = 3, SNAP = Math.PI / 4, DEADZONE = 0.15;
+const WALL_H = 4, MIRROR = { w: 2.6, h: 2.5, z: -HALF };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const gl = renderer.getContext();
+const info = gl.getExtension('WEBGL_debug_renderer_info');
+const software = info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+renderer.setPixelRatio(Math.min(devicePixelRatio, software ? 1 : 2));
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.xr.enabled = true;
@@ -19,17 +24,26 @@ document.body.prepend(renderer.domElement);
 // ---- Arena -------------------------------------------------------------------------------------
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x07090a);
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.32;
+// Software WebGL can stall for minutes filtering the room environment.
+if (software) {
+  scene.add(new THREE.HemisphereLight(0xfff6ec, 0xb0b5cb, 0.76));
+} else {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.32;
+  pmrem.dispose();
+}
 scene.fog = new THREE.Fog(0x07090a, 9, 34);
 // One hard work light from high beside the mirror, plus a dim cool fill from behind.
 const sun = new THREE.DirectionalLight(0xffeed2, 2.1);
 sun.position.set(2.5, 8.5, -9); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.015;
+sun.shadow.mapSize.setScalar(software ? 512 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.015;
 Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, far: 30 });
 const rim = new THREE.DirectionalLight(0x7f9fc4, 0.9); rim.position.set(-6, 5, 7); scene.add(rim);
 scene.add(sun);
+const portraitFill = new THREE.DirectionalLight(0xf1f5ff, 0.72);
+portraitFill.position.set(-3,2,-5);
+scene.add(portraitFill);
 
 const solid = [], crates = []; // solid: what bullets hit
 const block = (w, h, d, mat, x, y, z) => {
@@ -65,7 +79,7 @@ for (const [x, z, turn] of [[-5, 9.95, 0], [4, 9.95, 0], [-9.95, 0, 1], [9.95, 3
 }
 
 const crateMat = new THREE.MeshStandardMaterial({ map: crateTexture(), roughness: 0.9 });
-for (const [x, z, w, h] of [[-5, -3, 1.4, 1.1], [5.2, -1, 1.2, 1.7], [-3.5, 4.5, 1.6, 1.5], [3.6, 5.5, 1.3, 1.3], [6.8, 3, 1, 0.8]]) {
+for (const [x, z, w, h] of CRATES) {
   const m = block(w, h, w, crateMat, x, h / 2, z); m.castShadow = true; crates.push({ x, z, r: w / 2 });
 }
 
@@ -75,17 +89,18 @@ const camera = new THREE.PerspectiveCamera(70, 1, 0.04, 80);
 camera.rotation.order = 'YXZ'; rig.add(camera);
 const viewCam = new THREE.PerspectiveCamera(55, 1, 0.05, 80); // menu and third person
 
-let who = 'nettspend', fitAt = 0;
-let me = new Avatar(who, fitAt); scene.add(me.group);
+let who = 'nettspend', fitAt = 0, portrait = false;
+let me = acquire(who, fitAt); scene.add(me.group);
 // The mirror is a second copy of the player, flipped through the wall. It stays correct in stereo.
-let reflection = new Avatar(who, fitAt); const flip = new THREE.Group();
+let reflection = acquire(who, fitAt); const flip = new THREE.Group();
 flip.scale.z = -1; flip.position.z = 2 * MIRROR.z; flip.add(reflection.group); scene.add(flip);
 
 // Swap the player and the mirror copy for another character or outfit.
 function wear(id, fit = 0) {
+  if (who === id && fit === fitAt) return;
   who = id; fitAt = fit;
-  const next = new Avatar(id, fit), twin = new Avatar(id, fit);
-  scene.remove(me.group); scene.add(next.group); flip.remove(reflection.group); flip.add(twin.group);
+  const next = acquire(id, fit), twin = acquire(id, fit);
+  release(me); release(reflection); scene.add(next.group); flip.add(twin.group);
   me = next; reflection = twin; showChoice();
 }
 const nextWho = () => { const ids = Object.keys(LOOKS); wear(ids[(ids.indexOf(who) + 1) % ids.length]); };
@@ -170,7 +185,7 @@ function updateLaser() {
   }
 }
 
-let shots = 0, sparkAt = 0, audio, noise;
+let fired = false, traceAt = 0, shots = 0, sparkAt = 0, audio, noise;
 const raycaster = new THREE.Raycaster();
 
 function wakeAudio() {
@@ -191,6 +206,11 @@ function bang() {
   o.connect(og).connect(audio.destination); o.start(); o.stop(t + 0.17);
 }
 
+function trace(muzzle, end) {
+  const tr = tracers[traceAt++ % tracers.length];
+  tr.m.position.copy(muzzle).lerp(end, 0.5); tr.m.lookAt(end); tr.m.scale.set(1, 1, muzzle.distanceTo(end)); tr.life = 1; tr.m.visible = true;
+}
+
 function shoot(aim) { // aim: optional world point the desktop crosshair is on
   if (cooldown > 0) return;
   cooldown = FIRE_GAP; kick = 1; shots++;
@@ -201,8 +221,8 @@ function shoot(aim) { // aim: optional world point the desktop crosshair is on
   const dir = (aim ? aim.clone() : muzzle.clone()).sub(breech).normalize();
   raycaster.set(breech, dir); raycaster.far = 60;
   const hit = raycaster.intersectObjects(solid, false)[0], end = hit ? hit.point : breech.clone().addScaledVector(dir, 60);
-  const tr = tracers[shots % tracers.length];
-  tr.m.position.copy(muzzle).lerp(end, 0.5); tr.m.lookAt(end); tr.m.scale.set(1, 1, muzzle.distanceTo(end)); tr.life = 1; tr.m.visible = true;
+  trace(muzzle, end);
+  fired = true;
   flash.position.copy(muzzle); flash.rotation.set(Math.random() * 6, Math.random() * 6, 0); flashLight.position.copy(muzzle);
   if (hit) {
     const n = hit.face.normal, h = holes[shots % holes.length];
@@ -257,7 +277,7 @@ function updateVR(dt) {
   const eye = { p: eyes.length ? mid.divideScalar(eyes.length) : camera.getWorldPosition(mid), q: camera.getWorldQuaternion(new THREE.Quaternion()) };
   if (pull > 0.55 && !triggerDown && R) { triggerDown = true; me.pose(dt, eye, { R, L }, bodyScale, 0, pull); shoot(); dt = 0; }
   if (pull < 0.35) triggerDown = false;
-  pose(dt, eye, { R: R && withRecoil(R), L }, pull);
+  pose(dt, eye, { R: R && withRecoil(R), L }, pull, { R, L });
 }
 
 function updateFlat(dt) {
@@ -267,20 +287,32 @@ function updateFlat(dt) {
   rig.updateMatrixWorld(true);
   const eye = { p: camera.getWorldPosition(V()), q: camera.getWorldQuaternion(new THREE.Quaternion()) };
   const at = (x, y, z) => ({ p: V(x, y, z).applyQuaternion(eye.q).add(eye.p), q: eye.q.clone() });
-  const R = at(0.15, -0.17, -0.44);
+  const R = mode === 'menu' ? null : at(0.15, -0.17, -0.44);
   if (mouseDown) { mouseDown = false; if (cooldown <= 0) {
     me.pose(dt, eye, { R }, 1);
     raycaster.setFromCamera(new THREE.Vector2(), camera); raycaster.far = 60;
     shoot(raycaster.intersectObjects(solid, false)[0]?.point); dt = 0;
   } }
-  pose(dt, eye, { R: withRecoil(R), L: null }, kick);
+  pose(dt, eye, { R: R && withRecoil(R), L: null }, kick);
 }
 
 
-function pose(dt, eye, hands, pull) {
+function pose(dt, eye, hands, pull, tracked = hands) {
   me.pose(dt, eye, hands, bodyScale, kick, pull); reflection.pose(dt, eye, hands, bodyScale, kick, pull);
-  updateLaser();
+  online.update(dt, eye, fired ? tracked : hands, bodyScale, who, fitAt, fired);
+  fired = false;
+  if (mode !== 'menu') updateLaser();
 }
+
+const online = new Online(scene, camera, (x, z, spawn) => {
+  const eye = camera.getWorldPosition(V());
+  rig.position.x += x - eye.x;
+  rig.position.z += z - eye.z;
+  if (spawn && mode === 'flat') {
+    yaw = Math.atan2(x,z);
+    pitch = 0;
+  }
+}, trace);
 
 const clock = new THREE.Timer();
 renderer.setAnimationLoop((time) => {
@@ -292,10 +324,18 @@ renderer.setAnimationLoop((time) => {
   if (!vr && (mode === 'menu' || third)) {
     view = viewCam;
     const p = camera.getWorldPosition(V());
-    if (mode === 'menu') { // slow look around the character
-      const a = Math.sin(time / 2600) * 0.6; viewCam.position.set(p.x + Math.sin(a) * 2.6, 1.4, p.z - Math.cos(a) * 2.6);
-      viewCam.lookAt(p.x, 0.98, p.z);
-    } else { viewCam.position.copy(V(0.55, 0.15, 2.3).applyQuaternion(camera.quaternion).add(p)); viewCam.position.y = Math.max(0.2, viewCam.position.y); viewCam.quaternion.copy(camera.quaternion); }
+    if (mode === 'menu') { // Keep the preview clear of the wardrobe controls.
+      const narrow = innerWidth <= 720;
+      viewCam.setViewOffset(innerWidth, innerHeight, narrow ? 0 : -190, narrow ? innerHeight * 0.25 : 0, innerWidth, innerHeight);
+      viewCam.zoom = (narrow ? 0.58 : 1.08) * (portrait ? 3.9 : 1);
+      viewCam.updateProjectionMatrix();
+      const a = Math.sin(time / 2600) * (portrait ? 0.32 : 0.6);
+      viewCam.position.set(p.x + Math.sin(a) * 2.6, portrait ? 1.64 : 1.4, p.z - Math.cos(a) * 2.6);
+      viewCam.lookAt(p.x, portrait ? 1.545 : 0.98, p.z);
+    } else {
+      viewCam.zoom = 1;
+      viewCam.clearViewOffset();
+      viewCam.position.copy(V(0.55, 0.15, 2.3).applyQuaternion(camera.quaternion).add(p)); viewCam.position.y = Math.max(0.2, viewCam.position.y); viewCam.quaternion.copy(camera.quaternion); }
   }
   me.setHeadVisible(view !== camera);
   renderer.render(scene, view);
@@ -310,8 +350,30 @@ addEventListener('resize', resize); resize();
 
 // ---- Menu and input ----------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
-function setMode(m) { mode = m; document.body.classList.toggle('playing', m !== 'menu'); document.body.classList.toggle('fp', m === 'flat' && !third); keys.clear(); }
+$('portrait').onclick = () => {
+  portrait = !portrait;
+  $('portrait').setAttribute('aria-pressed', portrait);
+  $('portrait').textContent = portrait ? 'Full body' : 'Close-up';
+};
+const room = $('room');
+$('online').onchange = () => { room.disabled = !$('online').checked; };
+room.oninput = () => { room.value = room.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+function setMode(m) {
+  mode = m;
+  portraitFill.visible = m === 'menu';
+  for (const {beam,dot} of lasers) beam.visible = dot.visible = m !== 'menu';
+  document.body.classList.toggle('playing', m !== 'menu');
+  document.body.classList.toggle('fp', m === 'flat' && !third);
+  keys.clear();
+  mouseDown = triggerDown = false;
+  if (m === 'menu') {
+    online.leave();
+    rig.position.set(0,0,-7);
+    yaw = pitch = 0;
+  } else if ($('online').checked) online.join(room.value || 'PUBLIC', m === 'vr');
+}
 
+setMode('menu');
 const vrOK = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
 $('vr').disabled = !vrOK;
 $('status').textContent = vrOK ? 'Headset ready.' : self !== top ? 'VR is not available inside this embedded page.' : isSecureContext ? 'No VR headset found in this browser.' : 'VR needs an https:// address.';
@@ -333,6 +395,7 @@ addEventListener('mousemove', (e) => {
 addEventListener('mousedown', (e) => { if (mode === 'flat' && e.button === 0 && e.target === renderer.domElement) mouseDown = true; });
 addEventListener('keydown', (e) => {
   if (mode !== 'flat') return;
+  if (e.code === 'Escape') { document.exitPointerLock?.(); setMode('menu'); return; }
   if (!e.repeat && e.code === 'KeyC') nextWho(); if (!e.repeat && e.code === 'KeyF') nextFit();
   keys.add(e.code); if (e.code === 'KeyV' && !e.repeat) { third = !third; document.body.classList.toggle('fp', !third); }
 });

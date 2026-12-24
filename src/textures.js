@@ -13,7 +13,7 @@ export function rng(seed) {
 function canvas(w, h = w) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  return [c, c.getContext('2d')];
+  return [c, c.getContext('2d', { willReadFrequently: true })];
 }
 
 function texture(c, { repeat = true, color = true } = {}) {
@@ -47,10 +47,71 @@ function smudge(g, w, h, count, size, dark, light, seed) {
 export function topTexture({ color, art }) {
   const [c, g] = canvas(2048, 1024);
   g.fillStyle = color; g.fillRect(0, 0, 2048, 1024);
-  smudge(g, 2048, 1024, 90, 150, art === 'chest' ? 'rgba(70,50,30,.13)' : 'rgba(0,0,0,.4)', art === 'chest' ? 'rgba(255,250,235,.16)' : 'rgba(95,95,100,.13)', 5);
+  const pale = art === 'tape' || color === '#efe7dc';
+  if (pale) smudge(g,2048,1024,90,150,'rgba(64,43,40,.1)','rgba(255,250,235,.13)',5);
+  else smudge(g, 2048, 1024, 90, 150, art === 'chest' ? 'rgba(70,50,30,.13)' : 'rgba(0,0,0,.4)', art === 'chest' ? 'rgba(255,250,235,.16)' : 'rgba(95,95,100,.13)', 5);
   if (art === 'dots') dots(g, 2048, 1024, 128, 1024 / 9, 15, 13);
   g.save(); g.translate(1536, 330); g.scale(-1, 1); g.textAlign = 'center';
-  if (art === 'crisis') {
+  if (art === 'zip') {
+    g.fillStyle = '#0f0e12'; g.fillRect(-14,-330,28,1024); g.fillRect(-355,-16,710,30);
+    g.fillStyle = '#b8b6b4'; g.fillRect(-350,-6,700,9);
+    for (let x=-350;x<=350;x+=6) g.fillRect(x,-9,3,15);
+    for (let y=-330;y<694;y+=7) g.fillRect(-7,y,14,5);
+    g.fillStyle = '#eeeae7'; g.fillRect(-9,-13,18,62);
+    g.fillStyle = '#514e4a'; g.fillRect(-5,29,10,10);
+  } else if (art === 'piping') {
+    g.fillStyle='#694436';
+    g.beginPath(); g.moveTo(-196,-330); g.lineTo(196,-330); g.lineTo(0,54); g.fill();
+    for (const s of [-1,1]) {
+      g.save(); g.scale(s,1);
+      g.lineWidth=7; g.strokeStyle='#efebdc';
+      g.beginPath(); g.moveTo(240,-330); g.lineTo(125,-183); g.lineTo(193,-112); g.lineTo(24,260); g.lineTo(24,694); g.stroke();
+      g.strokeRect(183,-34,239,196); g.strokeRect(183,-34,239,61);
+      g.fillStyle='#b9b9b4';
+      for (const [x,y] of [[298,0],[38,363],[38,513]]) { g.beginPath(); g.arc(x,y,11,0,Math.PI*2); g.fill(); }
+      g.restore();
+    }
+  } else if (art === 'tape') {
+    const random=rng(432);
+    g.save(); g.rotate(-0.052);
+    g.fillStyle='#292631'; g.fillRect(-245,-162,490,374);
+    g.strokeStyle='#d5cfc4'; g.lineWidth=5; g.strokeRect(-188,-84,376,233);
+    g.fillStyle='#e5e0d3'; g.fillRect(-158,-52,316,117);
+    for (const x of [-100,100]) {
+      g.fillStyle='#1c1b22'; g.beginPath(); g.arc(x,8,42,0,Math.PI*2); g.fill();
+      g.strokeStyle='#d6ced3'; g.beginPath(); g.arc(x,8,17,0,Math.PI*2); g.stroke();
+    }
+    g.fillRect(-53,1,106,16);
+    g.font='bold 26px monospace'; g.fillText('LUCY BEDROQUE   /   SIDE A',0,259);
+    for (let y=277;y<534;y+=14) for (let x=-240;x<215;x+=32) g.fillRect(x,y,8+random()*25,3+random()*5);
+    for (let i=0;i<4800;i++) {
+      g.fillStyle=random()>0.5?'#fff9ed53':'#1f19282d';
+      g.fillRect(random()*492-246,random()*690-164,random()*7,random()*10);
+    }
+    g.restore();
+  } else if (art === 'racer') {
+    // Piped yoke, diagonal zip pockets and metal teeth along the placket.
+    for (const s of [-1, 1]) {
+      g.save(); g.scale(s, 1);
+      g.fillStyle = '#ad2639'; g.beginPath(); g.moveTo(12,-140); g.lineTo(430,-225); g.lineTo(430,-125); g.lineTo(12,-65); g.fill();
+      g.strokeStyle = '#e6e2d6'; g.lineWidth = 11; g.beginPath(); g.moveTo(12,-51); g.lineTo(430,-110); g.stroke();
+      g.strokeStyle = '#151519'; g.lineWidth = 30; g.beginPath(); g.moveTo(155,445); g.lineTo(295,265); g.stroke();
+      g.lineWidth = 5; g.strokeStyle = '#929594'; g.stroke();
+      g.fillStyle = '#d2cabc'; g.font = 'italic 900 58px sans-serif'; if (s === 1) g.fillText('07',166,35);
+      g.restore();
+    }
+    g.fillStyle = '#0b0a0f'; g.fillRect(-14,-330,28,1024);
+    g.fillStyle = '#bbb9ad'; for (let y=-330;y<694;y+=10) g.fillRect(-6,y,12,5);
+  } else if (art === 'sun' || art === 'gothic') {
+    g.fillStyle = art === 'sun' ? '#511d36' : '#e6cfac';
+    g.translate(0,70);
+    for (let i=0;i<24;i++) {
+      g.rotate(Math.PI/12); g.beginPath(); g.moveTo(-10,60);
+      g.lineTo(0,i%6===0 ? 240 : i%2 ? 112 : 158); g.lineTo(10,60); g.fill();
+    }
+    g.font = 'italic bold 80px Georgia, serif'; g.fillText('V',0,27);
+    g.font = 'bold 36px Georgia, serif'; g.fillText('V E S P E R',0,300);
+  } else if (art === 'crisis') {
     g.fillStyle = '#e9e8e4'; g.font = '900 98px "Helvetica Neue", Helvetica, Arial, Roboto, sans-serif'; g.letterSpacing = '-5px';
     g.fillText('early life crisis.', 0, 0, 640);
   } else if (art === 'chest') { // small slanted chest print
@@ -68,10 +129,17 @@ function dots(g, w, h, sx, sy, rx, ry) { // staggered rows that tile
   for (let j = w > 1000 ? 1 : 0; j * sy < h - 1; j++) for (let i = 0; i * sx < w - 1; i++) { g.beginPath(); g.ellipse((i + (j % 2 ? 0.75 : 0.25)) * sx, (j + 0.5) * sy, rx, ry, 0, 0, 7); g.fill(); }
 }
 export function clothTexture({ color, art }) { // matching sleeves
-  const [c, g] = canvas(512), pale = art === 'chest';
+  const [c, g] = canvas(512), pale = art === 'chest' || art === 'tape' || color === '#efe7dc';
   g.fillStyle = color; g.fillRect(0, 0, 512, 512);
   smudge(g, 512, 512, 40, 90, pale ? 'rgba(70,50,30,.13)' : 'rgba(0,0,0,.4)', pale ? 'rgba(255,250,235,.16)' : 'rgba(95,95,100,.13)', 6);
   if (art === 'dots') dots(g, 512, 512, 512 / 6, 512 / 10, 10, 6.5);
+  if (art === 'piping') {
+    g.fillStyle='#efebdc'; g.fillRect(122,0,9,512); g.fillRect(0,438,512,6);
+  }
+  if (art === 'racer') {
+    g.fillStyle = '#ad2639'; g.fillRect(0,82,512,58);
+    g.fillStyle = '#e6e2d6'; g.fillRect(0,148,512,8);
+  }
   grain(g, 512, 512, 16);
   return texture(c);
 }
@@ -202,6 +270,11 @@ export function faceTexture(look) {
     blob(s * 1.88 * wide, -3.6 + up, 0.2, 0.6, '150,88,74,0.35');
     blob(s * 6.8, -6.5, 1.6, 4, '130,82,68,0.14', s * -0.25);
     g.save(); g.scale(s, 1); // one eye, x growing outward
+    if (look.piercings) {
+      // Keep the inner and outer corners inside the eyeball.
+      g.translate(0.68,0.18);
+      g.scale(0.79,1.04);
+    }
     const top = 'M1.75 .22 C2.2 .56 3.0 .74 3.65 .66 C4.15 .58 4.5 .36 4.66 .1', lid = new Path2D(top + ' C4.1 -.1 3.5 -.16 2.95 -.12 C2.4 -.07 2.0 .06 1.75 .22Z');
     g.strokeStyle = 'rgba(160,88,80,.7)'; g.lineWidth = 0.13; g.stroke(lid);
     g.save(); g.translate(0, 0.05); g.strokeStyle = '#23130f'; g.lineWidth = 0.19; g.stroke(new Path2D(top)); g.restore();
@@ -211,10 +284,14 @@ export function faceTexture(look) {
     }
     g.strokeStyle = 'rgba(110,62,54,.6)'; g.lineWidth = 0.1; g.stroke(new Path2D('M1.95 .62 C2.6 .98 3.7 1.08 4.75 .5')); // lid fold
     g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fill(lid); g.globalCompositeOperation = 'source-over';
+    if (look.piercings) {
+      g.scale(1/0.79,1/1.04);
+      g.translate(-0.68,-0.18);
+    }
     blob(3.3, 1.98, 2.3, 0.5, '110,76,56,0.55');
     for (let i = 0; i < 420; i++) { // soft, low, nearly straight brow
       const t = r(), thick = 0.72 * P.browWidth * Math.sin(Math.min(1, t * 1.5 + 0.35) * 1.57) * (1 - t * 0.72), x = 1.35 + t * 3.9;
-      const y = 1.62 + Math.sin(t * 2.5) * 0.26 - t * 0.08 + (r() - 0.5) * thick;
+      const y = 1.62 + Math.sin(t * 2.5) * (look.piercings ? 0.58 : 0.26) - t * 0.08 + (r() - 0.5) * thick;
       g.strokeStyle = `rgba(${P.brow[0] + r() * 34},${P.brow[1] + r() * 24},${P.brow[2] + r() * 20},.4)`; g.lineWidth = 0.025 + r() * 0.025;
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.2 + t * 0.12, y + 0.17 - t * 0.25); g.stroke();
     }
