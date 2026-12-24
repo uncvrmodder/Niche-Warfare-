@@ -11,6 +11,19 @@ export const HAND_REST = Object.fromEntries(Object.entries(META.hand).map(([k, m
 
 // Elbows and knees get a helper bone turned half as far as the lower limb, so a sleeve bends round the joint instead of collapsing into it.
 export const HINGES = [['armR', 'foreR'], ['armL', 'foreL'], ['legR', 'shinR'], ['legL', 'shinL']];
+// The forearm turns with the hand near the wrist and stays with the elbow at the other end, as real ones do.
+export const TWISTS = [['foreR', 'handR'], ['foreL', 'handL']], TWIST = Object.fromEntries(TWISTS.map(([a], i) => [a, NAMES.length + HINGES.length + i]));
+const turned = new WeakSet();
+export function untwist(geo) {
+  const p = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight; if (turned.has(sw)) return geo; turned.add(sw);
+  const v = V(), axes = TWISTS.map(([a, b]) => { const o = JOINTS[a], d = JOINTS[b].clone().sub(o), l = d.length(); return { from: IDX[a], to: TWIST[a], o, d: d.divideScalar(l), l }; });
+  for (let i = 0; i < p.count; i++) for (const { from, to, o, d, l } of axes) {
+    let at = -1, free = -1; for (let k = 0; k < 4; k++) { if (sw.getComponent(i, k) < 0.002) free = k; else if (si.getComponent(i, k) === from) at = k; } if (at < 0) continue;
+    const q = v.fromBufferAttribute(p, i).sub(o).dot(d) / l, t = Math.min(1, Math.max(0, (q - 0.12) / 0.8)), w = sw.getComponent(i, at), m = w * t * t * (3 - 2 * t); if (m < 0.004) continue;
+    if (w - m < 0.004) { si.setComponent(i, at, to); continue; } if (free < 0) continue; si.setComponent(i, free, to); sw.setComponent(i, free, m); sw.setComponent(i, at, w - m);
+  }
+  return geo;
+}
 function soften(si, sw, n) {
   for (let i = 0; i < n; i++) HINGES.forEach(([a, b], h) => {
     let ia = -1, ib = -1, free = -1; for (let k = 0; k < 4; k++) { const q = i * 4 + k; if (!sw[q]) free = q; else if (si[q] === IDX[a]) ia = q; else if (si[q] === IDX[b]) ib = q; } if (ia < 0 || ib < 0) return;
