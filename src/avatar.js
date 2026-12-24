@@ -420,6 +420,39 @@ function curlGeometry(hat) {
   for (const [n, a] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
   g.setIndex(idx); return g;
 }
+// A single indexed mesh of tapered twists with copper-dipped ends.
+function twists() {
+  const rand = TX.rng(81), pos = [], colors = [], index = [];
+  for (let j = 0; j < 84; j++) {
+    const a = j * 2.39996, c = Math.cos(a), s = Math.sin(a), layer = rand();
+    const front = Math.max(0,c);
+    const end = 0.025 - rand()*0.08 + front**6 * 0.17;
+    const curve = new THREE.CatmullRomCurve3([
+      V(s*0.018,0.19,-c*0.02),
+      V(s*0.066,0.223-layer*0.02,-c*0.078),
+      V(s*0.099,0.167+layer*0.02,-c*0.118),
+      V(s*(0.09+layer*0.024),end,-c*0.119+rand()*0.014)
+    ]);
+    const tube = new THREE.TubeGeometry(curve, 26, 0.009, 7, false);
+    const base = pos.length/3, tip = rand()<0.23 ? '#b76436' : '#382321';
+    for (let i=0;i<tube.attributes.position.count;i++) {
+      const t = Math.floor(i/8)/26, u = i%8;
+      const n = V().fromBufferAttribute(tube.attributes.normal,i);
+      const p = V().fromBufferAttribute(tube.attributes.position,i);
+      p.addScaledVector(n,0.0011*Math.sin(t*54+u*1.8)-0.008*t**9);
+      pos.push(...p.toArray());
+      const col = new THREE.Color('#171118').lerp(new THREE.Color(tip),smoothstep(t,0.68,1));
+      colors.push(...col.toArray());
+    }
+    for (const i of tube.index.array) index.push(base+i);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+  geo.setIndex(index); geo.computeVertexNormals();
+  return geo;
+}
+
 function afroShell() { // the dark volume under the curls; below the hairline it tucks inside the head
   const g = new THREE.SphereGeometry(1, 72, 48), p = g.attributes.position, d = V();
   for (let i = 0; i < p.count; i++) {
@@ -475,7 +508,7 @@ function headAssets(id) {
   };
 }
 const hairCache = {};
-const hair = (kind) => (hairCache[kind] ??= kind === 'long' ? { geo: hairGeometry(), map: TX.hairTexture() } : { geo: curlGeometry(kind === 'beanie'), shell: kind === 'beanie' ? beanieGeometry() : afroShell() });
+const hair = (kind) => (hairCache[kind] ??= kind === 'twists' ? { geo: twists(), shell: afroShell() } : kind === 'long' ? { geo: hairGeometry(), map: TX.hairTexture() } : { geo: curlGeometry(kind === 'beanie'), shell: kind === 'beanie' ? beanieGeometry() : afroShell() });
 
 function assets(id, fitIndex) {
   const key = id + fitIndex; if (bodies[key]) return bodies[key];
@@ -525,6 +558,7 @@ function assets(id, fitIndex) {
   if (fit.sweater) { const m = std({ map: TX.clothTexture({ color: fit.sweater, art: 'chest' }), roughness: 0.95 }); for (const g of sweaterGeometries()) add(g, m); }
   if (fit.hood) { const { hood, cord } = hoodGeometries(); add(hood, cloth); for (const g of cord) add(g, std({ color: 0x101114, roughness: 0.9 })); }
   const chain = fit.chain === 'gold' ? [[chainGeometry(), gold]] : fit.chain === 'silver' ? [[necklaceGeometry(0.045, 0.0022), metal], [necklaceGeometry(0.105, 0.0014), metal]] : [];
+  if (fit.chain === 'tags') chain.push([necklaceGeometry(0.145, 0.0025), metal]);
   return bodies[key] = { ...H, body, chain, leather, metal, gold, plate, hair: hair(fit.hair), look, fit };
 }
 
@@ -555,8 +589,32 @@ export class Avatar {
     if (a.hair.shell) put(a.hair.shell, fit.hair === 'beanie' ? std({ color: fit.hat, roughness: 1, side: THREE.DoubleSide }) : std({ color: 0x0d0a08, roughness: 1, side: THREE.DoubleSide }));
     if (look.ears) { const ear = std({ color: look.skin, roughness: 0.6, side: THREE.DoubleSide }), stud = a.metal.clone();
       for (const s of [1, -1]) { const e = put(earGeometry(s), ear, s * 0.0655, HEAD_MID - 0.018, 0.006); e.rotation.x = -0.12; put(new THREE.SphereGeometry(0.0024, 12, 8), stud, s * 0.0745, HEAD_MID - 0.043, 0.005); } }
+    if (look.shades) {
+      const frame = a.metal.clone(), lens = std({ color: 0x321725, metalness: 0.46, roughness: 0.14 });
+      put(new THREE.BoxGeometry(0.025,0.003,0.004),frame,0,0.105,-0.104);
+      for (const s of [-1,1]) {
+        const rim = put(new THREE.TorusGeometry(0.029,0.0022,8,48),frame,s*0.036,0.1,-0.1);
+        rim.scale.y = 0.62; rim.rotation.y = s*0.19;
+        const glass = put(new THREE.SphereGeometry(1,28,16),lens,s*0.036,0.1,-0.1);
+        glass.scale.set(0.029,0.018,0.004); glass.rotation.y = s*0.19;
+        put(new THREE.BoxGeometry(0.004,0.005,0.106),frame,s*0.07,0.103,-0.043).rotation.y = s*0.11;
+      }
+    }
     if (look.lipStud) put(new THREE.SphereGeometry(0.0011, 12, 8), a.metal.clone(), ...studPosition(a.head).toArray());
     for (const [geo, mat] of a.chain) { const m = new THREE.Mesh(geo, mat); m.position.copy(J.chest).negate(); this.bones.chest.add(m); }
+    if (fit.chain === 'tags') {
+      const tag = new THREE.Shape();
+      tag.moveTo(-0.014,-0.016); tag.lineTo(-0.014,0.016);
+      tag.absarc(0,0.016,0.014,Math.PI,0,true);
+      tag.lineTo(0.014,-0.016); tag.absarc(0,-0.016,0.014,0,Math.PI,true);
+      const geo = new THREE.ExtrudeGeometry(tag,{ depth:0.002, bevelThickness:0.001, bevelSize:0.001, bevelSegments:2 });
+      for (const s of [-1,1]) {
+        const pendant = new THREE.Mesh(geo,s===1 ? a.metal : a.plate);
+        pendant.position.copy(onTorso(s*0.009,1.319,1,0.011+s*0.003)).sub(J.chest);
+        pendant.rotation.z = s*0.35;
+        this.bones.chest.add(pendant);
+      }
+    }
     if (fit.chain === 'silver') { // cross pendant
       const p = onTorso(0, 1.375, 1, 0.007).sub(J.chest); for (const [w, h] of [[0.005, 0.042], [0.03, 0.005]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.004), a.metal); m.position.copy(p); if (w > h) m.position.y += 0.006; this.bones.chest.add(m); }
     }

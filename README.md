@@ -1,29 +1,40 @@
 # Niche Warfare
 
-A WebXR shooter prototype: two player characters with their own outfits, one pistol, stick movement.
+A desktop and WebXR warehouse shooter with solo practice and four-player free-for-all rooms.
 
-| | VR | Desktop |
+## Play
+
+Run `npm ci` and `npm start` with Node.js 22 or newer. Open http://localhost:10000.
+For WebXR on a headset, use an HTTPS address.
+
+- Leave **Online** checked for multiplayer. Leave **Room** blank for PUBLIC, or enter the same code as your friends (1–8 letters or digits). Anyone with the code can join.
+- Each player starts with 100 HP. Four hits earn a KO. Respawning grants a 1.8 second shield that drops when you fire. Scores last until you leave.
+- Uncheck **Online** for solo practice. If the connection drops or the room is full, return to the menu and join again.
+- Choose a character and fit before joining, or switch while playing. Vesper has three outfits with different accessories, fabrics and prints.
+
+| Action | VR | Desktop |
 |---|---|---|
 | Move | Left stick | WASD |
 | Turn | Right stick (45° snaps) | Mouse |
 | Shoot | Right trigger | Click |
 | Third person | – | V |
-| Change character | Left X | C, or the menu |
-| Change outfit | Left Y | F, or the menu |
+| Change character | Left X | C |
+| Change outfit | Left Y | F |
+| Leave room | End VR session | Esc |
 
-## Run it
+## Render
 
-There is no build step. Serve the folder and open it:
+Use a **Node Web Service** with the repository root, build command `npm ci` and start command `npm start`.
+HTTP and WebSocket connections share Render's assigned port. Use one instance. Rooms and scores live in memory and reset on restart or deploy.
 
-    python3 -m http.server 8000
+## Development
 
-VR needs `https://` (or `localhost`), so put the folder on any static host to play on a headset.
+Run `npm test` for local multiplayer tests.
 
-## Code
-
-- `src/avatar.js` – the character model and how it follows the head and hands
-- `src/looks.js` – the characters: traced face measurements, colours and outfits
-- `src/gun.js` – the pistol and laser sight mount
-- `src/textures.js` – clothing, face, hair and arena textures, painted in code
-- `src/main.js` – arena, movement, shooting, VR and desktop input
-- `vendor/` – Three.js r188 (MIT)
+- `server.cjs` serves the game and attaches the WebSocket server.
+- `multiplayer.js` handles room membership, pose validation, shot checks and scoring.
+- `src/arena.js` shares crate dimensions and arena settings with the server.
+- `src/online.js` sends poses, smooths remote movement and updates the HUD.
+- `src/avatar.js`, `src/looks.js` and `src/textures.js` build the characters and wardrobe.
+- `src/gun.js` and `src/main.js` handle the pistol, arena, movement and input.
+- `vendor/` contains Three.js r188 (MIT).

@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = __dirname;
 const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.wasm':'application/wasm'};
-http.createServer((req,res)=>{
+const server = http.createServer((req,res)=>{
   let url;
   try { url = decodeURIComponent(new URL(req.url,'http://localhost').pathname); } catch { res.writeHead(400).end(); return; }
   if (url === '/') url = '/index.html';
@@ -16,4 +16,9 @@ http.createServer((req,res)=>{
     if(req.method==='HEAD'){res.end();return;}
     fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res);
   });
-}).listen(Number(process.env.PORT || 10000),'0.0.0.0',()=>console.log('Static server ready'));
+});
+
+import('./multiplayer.js').then(({ attach }) => {
+  attach(server);
+  server.listen(Number(process.env.PORT || 10000), '0.0.0.0', () => console.log('Arena ready'));
+});

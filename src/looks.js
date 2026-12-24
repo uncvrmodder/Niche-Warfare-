@@ -46,4 +46,21 @@ export const LOOKS = {
       { name: 'Polka hoodie', hair: 'beanie', hat: 0x121315, top: { color: '#111114', art: 'dots', sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', tint: 0x7c7f8c }, hood: true, shoes: 0xe9e6df },
     ],
   },
+  vesper: {
+    name: 'Vesper', skin: 0x88513a, ears: true, shades: true,
+    face: {
+      skull: nettFace.skull.map(([y,w,f,b]) => [y, w * (y < -0.045 ? 0.96 : 1.02), f, b]),
+      jaw: nettFace.jaw.map(([x,y]) => [x * 0.96, y + 0.002]),
+      reach: xavFace.reach, profile: nettFace.profile,
+      lips: xavFace.lips.map(([x,a,b,c]) => [x * 0.96, a + 0.11, b, c - 0.09]),
+      nose: { width: 1.21, lift: 0.001, round: 0.002 },
+    },
+    iris: ['#663419', '#442313', '#1f100e'],
+    paint: { base: '#8e563d', neck: '#88513a', under: '158,82,56,0.88', shine: '235,170,128,0.42', lipTop: '#633733', lipLow: '#ac6558', lipEnd: '117,67,52,0.8', lipEndLow: '151,88,67,0.7', brow: [31,19,18], browWidth: 1.1 },
+    fits: [
+      { name: 'Night shift', hair: 'twists', top: { color: '#22232a', art: 'racer', sleeves: true }, pants: { kind: 'jeans', tint: 0x777680 }, belt: true, shoes: 0x18181e, chain: 'tags' },
+      { name: 'Sundial', hair: 'twists', top: { color: '#ede4d1', art: 'sun', crew: true }, pants: { kind: 'jeans', tint: 0xadb7d5 }, sweater: '#512540', shoes: 0xeee8d7, chain: 'gold' },
+      { name: 'Oxblood', hair: 'beanie', hat: 0x19181d, top: { color: '#861b32', art: 'gothic', sleeves: true }, pants: { kind: 'jeans', tint: 0x585363 }, hood: true, shoes: 'boots', chain: 'tags' },
+    ],
+  },
 };

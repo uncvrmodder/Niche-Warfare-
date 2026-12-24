@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "start": "node server.cjs"
-  }
+    "start": "node server.cjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "type": "module"
 }

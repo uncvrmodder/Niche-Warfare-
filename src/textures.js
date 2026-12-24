@@ -13,7 +13,7 @@ export function rng(seed) {
 function canvas(w, h = w) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  return [c, c.getContext('2d')];
+  return [c, c.getContext('2d', { willReadFrequently: true })];
 }
 
 function texture(c, { repeat = true, color = true } = {}) {
@@ -50,7 +50,29 @@ export function topTexture({ color, art }) {
   smudge(g, 2048, 1024, 90, 150, art === 'chest' ? 'rgba(70,50,30,.13)' : 'rgba(0,0,0,.4)', art === 'chest' ? 'rgba(255,250,235,.16)' : 'rgba(95,95,100,.13)', 5);
   if (art === 'dots') dots(g, 2048, 1024, 128, 1024 / 9, 15, 13);
   g.save(); g.translate(1536, 330); g.scale(-1, 1); g.textAlign = 'center';
-  if (art === 'crisis') {
+  if (art === 'racer') {
+    // Piped yoke, diagonal zip pockets and metal teeth along the placket.
+    for (const s of [-1, 1]) {
+      g.save(); g.scale(s, 1);
+      g.fillStyle = '#ad2639'; g.beginPath(); g.moveTo(12,-140); g.lineTo(430,-225); g.lineTo(430,-125); g.lineTo(12,-65); g.fill();
+      g.strokeStyle = '#e6e2d6'; g.lineWidth = 11; g.beginPath(); g.moveTo(12,-51); g.lineTo(430,-110); g.stroke();
+      g.strokeStyle = '#151519'; g.lineWidth = 30; g.beginPath(); g.moveTo(155,445); g.lineTo(295,265); g.stroke();
+      g.lineWidth = 5; g.strokeStyle = '#929594'; g.stroke();
+      g.fillStyle = '#d2cabc'; g.font = 'italic 900 58px sans-serif'; if (s === 1) g.fillText('07',166,35);
+      g.restore();
+    }
+    g.fillStyle = '#0b0a0f'; g.fillRect(-14,-330,28,1024);
+    g.fillStyle = '#bbb9ad'; for (let y=-330;y<694;y+=10) g.fillRect(-6,y,12,5);
+  } else if (art === 'sun' || art === 'gothic') {
+    g.fillStyle = art === 'sun' ? '#511d36' : '#e6cfac';
+    g.translate(0,70);
+    for (let i=0;i<24;i++) {
+      g.rotate(Math.PI/12); g.beginPath(); g.moveTo(-10,60);
+      g.lineTo(0,i%6===0 ? 240 : i%2 ? 112 : 158); g.lineTo(10,60); g.fill();
+    }
+    g.font = 'italic bold 80px Georgia, serif'; g.fillText('V',0,27);
+    g.font = 'bold 36px Georgia, serif'; g.fillText('V E S P E R',0,300);
+  } else if (art === 'crisis') {
     g.fillStyle = '#e9e8e4'; g.font = '900 98px "Helvetica Neue", Helvetica, Arial, Roboto, sans-serif'; g.letterSpacing = '-5px';
     g.fillText('early life crisis.', 0, 0, 640);
   } else if (art === 'chest') { // small slanted chest print
@@ -72,6 +94,10 @@ export function clothTexture({ color, art }) { // matching sleeves
   g.fillStyle = color; g.fillRect(0, 0, 512, 512);
   smudge(g, 512, 512, 40, 90, pale ? 'rgba(70,50,30,.13)' : 'rgba(0,0,0,.4)', pale ? 'rgba(255,250,235,.16)' : 'rgba(95,95,100,.13)', 6);
   if (art === 'dots') dots(g, 512, 512, 512 / 6, 512 / 10, 10, 6.5);
+  if (art === 'racer') {
+    g.fillStyle = '#ad2639'; g.fillRect(0,82,512,58);
+    g.fillStyle = '#e6e2d6'; g.fillRect(0,148,512,8);
+  }
   grain(g, 512, 512, 16);
   return texture(c);
 }
