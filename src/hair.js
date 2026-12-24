@@ -143,8 +143,8 @@ const cuts = {
       lock(p, V(p.x * 3, -0.75, -0.7), 0.022 + r() * 0.022 + Math.abs(az) * 0.012, () => w, 2, (t) => B.clone().lerp(D, smoothstep(t, 0, 0.45)).multiplyScalar(shade), [u - 0.036, u + 0.036], 0.42, 0.06);
     }
   },
-  // Loose curls: separate locks that each wind their own way, full at the crown and sides, broken over the forehead, longer at the back.
-  curls(cards, { root, mid, tip, ring = 0.0078, pitch = 0.054, brow = 0.012, sides = -0.104, back = -0.158, lift = 1.3 }) {
+  // Tighter curls: separate locks that each wind their own way, full at the crown and sides, broken over the forehead, longer at the back.
+  loops(cards, { root, mid, tip, ring = 0.0078, pitch = 0.054, brow = 0.012, sides = -0.104, back = -0.158, lift = 1.3 }) {
     const r = rng(53), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip), up = V();
     // Each lock is steered like a pencil line: it swings from side to side on its way down and rolls up into a loop at the end.
     const lock = (a, from, len, out, { sweep = 0, wide = 0.0085, swing = 1.05, roll = 4.6, column = null, tone = 1, flip = 0, fall = 0.55, sheets = 2 }) => {
@@ -167,6 +167,29 @@ const cuts = {
     }
     for (let i = 0; i < 22; i++) { const a = (i / 22 - 0.5) * 1.5 + (r() - 0.5) * 0.08; lock(a, growth(a) - 0.03 - r() * 0.02, 0.055 + r() * 0.036, 0.010 + r() * 0.006, { sweep: Math.sign(a) * (r() * 0.2), wide: 0.0045 + r() * 0.002, swing: 1.1, roll: 4.4, column: r() > 0.4 ? 0 : 2, tone: 1.05, sheets: 1 }); } // broken curls over the forehead
     for (let i = 0; i < 20; i++) { const a = (r() > 0.5 ? 1 : -1) * (1 + r() * 2.14), m = Math.abs(a); lock(a, growth(a) * (0.15 + r() * 0.6), 0.075 + r() * 0.05, 0.022 + r() * 0.012, { sweep: (r() - 0.5) * 0.7, wide: 0.007, swing: 1.2, column: 3, tone: 1.1, flip: 0.012 * r(), sheets: 1 }); if (m > 3.14) break; } // flyaways
+  },
+  // Loose curls: separate locks that each wind their own way, full at the crown and sides, broken over the forehead, longer at the back.
+  curls(cards, { root, mid, tip, ring = 0.0098, pitch = 0.068, brow = 0.016, sides = -0.084, back = -0.132, lift = 1 }) {
+    const r = rng(53), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip), up = V();
+    const lock = (a, from, len, out, { sweep = 0, wide = 0.0085, R = ring, column = null, tone = 1, flip = 0, fall = 0.55, sheets = 2, stop = 9 }) => {
+      const turns = (len / pitch) * (0.85 + r() * 0.35), dir = r() > 0.5 ? 1 : -1, ph = r() * 6.28, steps = Math.max(9, Math.round(turns * 11)), shade = (0.74 + r() * 0.46) * tone, col = column ?? [0, 1, 0, 2][Math.floor(r() * 4)];
+      for (let q = 0; q < sheets; q++) { const off = q ? 0.9 : 0, path = [], twist = [];
+        for (let i = 0; i <= steps; i++) { const t = i / steps, w = ph + dir * t * turns * 6.283 + off, k = R * smoothstep(t, 0.02, 0.4) * (1 + 0.35 * t), down = Math.min(from + len * t * (1 - 0.1 * t), stop) + k * 0.5 * Math.sin(w * 1 + 1.2), az = a + sweep * t ** 0.9 + (Math.cos(w) * k * 0.95) / 0.088, o = 0.002 + out * smoothstep(t, 0, 0.3) * (1 - fall * t * t) + k * (1 + Math.sin(w)) * 0.8 + flip * t ** 3;
+          path.push(scalp(az, down, o)); twist.push(w); }
+        const round = (p) => scalp(Math.atan2(p.x, -(p.z - 0.01)), 0.13).sub(HEAD.c).setY((p.y - TOP) * 0.9).normalize();
+        cards.add(path, (p, t) => { const n = round(p), w = twist[Math.min(steps, Math.round(t * steps))], side = up.set(-n.z, 0, n.x).normalize(); return n.clone().multiplyScalar(0.8 + 0.36 * Math.sin(w)).addScaledVector(side, 0.55 * Math.cos(w)).normalize(); }, (t) => wide * (0.7 + 0.3 * smoothstep(t, 0, 0.25)) * (1 - 0.62 * t * t), col, (t) => A.clone().lerp(B, clamp(0.25 + t * 0.95, 0, 1)).lerp(C, 0.75 * smoothstep(t, 0.45, 1)).multiplyScalar(shade * (0.86 + 0.2 * Math.sin((twist[Math.min(steps, Math.round(t * steps))] ?? 0)))), 0.3);
+      }
+    };
+    const end = (a) => { const m = Math.abs(a); return MID + lerp(lerp(brow, sides, smoothstep(m, 0.5, 1.0)), back, smoothstep(m, 1.5, 2.4)); };
+    // close to the head: short dark locks that hide the scalp
+    for (let i = 0; i < 150; i++) { const a = ((i + r()) / 150) * 6.283 - 3.1416, g0 = growth(a), from = Math.sqrt(r()) * g0 * (i % 3 ? 0.96 : 0.3), m = Math.abs(a), face = 1 - smoothstep(m, 0.45, 0.9), room = alongTo(end(a)) - from; lock(a, from, Math.min(0.075, Math.max(0.03, room * 0.8)), 0.003 + r() * 0.004, { wide: 0.013, R: 0.004, tone: 0.55, sweep: Math.sign(a) * 0.22 * face, sheets: 1, stop: alongTo(end(a)) }); }
+    // the locks you see, from the hairline up to the crown
+    for (let i = 0; i < 200; i++) {
+      const a = ((i * 0.61803) % 1) * 6.283 - 3.1416 + (r() - 0.5) * 0.12, m = Math.abs(a), g0 = growth(a), h = (i + 0.5) / 200, from = g0 * (1 - h * 0.97), face = 1 - smoothstep(m, 0.45, 0.95), rear = smoothstep(m, 1.4, 2.2), low = alongTo(end(a) + (r() - 0.42) * lerp(0.05, 0.034, face)), len = Math.min(low - from, lerp(0.14, 0.1, face) * (0.8 + r() * 0.45)); if (len < 0.028) continue;
+      lock(a, from, len, (0.005 + 0.017 * h * (0.7 + r() * 0.5) + 0.004 * (1 - face)) * lift, { sweep: (a > -0.12 ? 1 : -1) * (0.12 + r() * 0.34) * face + (r() - 0.5) * 0.34 * (1 - face), wide: lerp(0.0112, 0.0078, face) + r() * 0.004, R: ring * lerp(0.8 + r() * 0.5, 0.62 + r() * 0.35, face) * (1 - 0.38 * Math.exp(-(((m - 1.05) / 0.35) ** 2))), flip: (0.004 + r() * 0.016) * (1 - face * 0.7), tone: 0.85 + 0.25 * h });
+    }
+    for (let i = 0; i < 22; i++) { const a = (i / 22 - 0.5) * 1.5 + (r() - 0.5) * 0.08; lock(a, growth(a) - 0.03 - r() * 0.02, 0.055 + r() * 0.036, 0.010 + r() * 0.006, { sweep: Math.sign(a) * (r() * 0.2), wide: 0.0042 + r() * 0.002, R: 0.0065 + r() * 0.003, column: r() > 0.4 ? 0 : 2, tone: 1.05, sheets: 1 }); } // broken curls over the forehead
+    for (let i = 0; i < 20; i++) { const a = (r() > 0.5 ? 1 : -1) * (1 + r() * 2.14), m = Math.abs(a); lock(a, growth(a) * (0.15 + r() * 0.6), 0.075 + r() * 0.05, 0.022 + r() * 0.012, { sweep: (r() - 0.5) * 0.7, wide: 0.007, R: 0.01 + r() * 0.004, column: 3, tone: 1.1, flip: 0.012 * r(), sheets: 1, stop: alongTo(end(a) - 0.012) }); if (m > 3.14) break; } // flyaways
   },
   // A grown-out shag: layers combed from the crown, a long broken fringe and pieces that frame the face.
   layers(cards, { root, mid, tip, sides = -0.066, back = -0.098, brow = -0.004, hat = false, wave = 0.07, volume = 1, curl = 0, turns = 14 }) {
