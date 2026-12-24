@@ -5,7 +5,7 @@ import { MUZZLE } from './gun.js';
 import { gunFor } from './weapons.js';
 import { castWorld } from './physics.js';
 import { Ragdoll, jointsOf } from './ragdoll.js';
-import { lit } from './world.js';
+import { lit, shared } from './world.js';
 import { lighten } from './light.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
@@ -19,6 +19,12 @@ export function acquire(who, fit, mirror = false) { // the mirror's copies are d
 export function release(a) { a.holder.removeFromParent(); if (a.loose) { a.loose.removeFromParent(); a.loose = null; } if (!spare.has(a.key)) spare.set(a.key, []); spare.get(a.key).push(a); }
 // Characters stand on y = 0 in their own space; the holder lifts them to whatever floor they are on.
 export function poseOn(a, f, dt, eye, hands, scale, kick = 0, pull = 0) { a.holder.position.y = f; const low = (h) => h && { p: h.p.clone().setY(h.p.y - f), q: h.q }; a.pose(dt, low(eye), { R: low(hands.R), L: low(hands.L) }, scale, kick, pull); }
+// Darkens the ground right under everyone's feet and under the fallen, which the lamp shadow alone leaves too light.
+export function ground(standing, fallen, from) {
+  const spots = []; for (const a of standing) if (a?.holder.visible && a.holder.parent) for (const n of ['footR', 'footL']) { const m = a.bones[n].matrixWorld; spots.push([V().setFromMatrixPosition(m).add(V(-m.elements[8], 0, -m.elements[10]).multiplyScalar(0.075)).add(V(0, -0.07, 0)), 0.19]); }
+  for (const a of fallen) if (a.holder.visible) for (const [n, r] of [['chest', 0.34], ['hips', 0.32], ['kneeR', 0.17], ['kneeL', 0.17]]) if (a.bones[n]) spots.push([V().setFromMatrixPosition(a.bones[n].matrixWorld).add(V(0, -0.1, 0)), r]);
+  spots.sort((a, b) => a[0].distanceToSquared(from) - b[0].distanceToSquared(from)); shared.uTouchN.value = Math.min(16, spots.length); spots.slice(0, 16).forEach(([p, r], i) => shared.uTouch.value[i].set(p.x, p.y, p.z, r));
+}
 // `stub` marks a character whose long gun has no model of its own yet, so effects still leave the barrel you can see.
 export const muzzleOf = (a, who) => { a.holder.updateMatrixWorld(true); return a.gun.group.localToWorld(a.stub ? MUZZLE.clone() : V(...gunFor(who).muzzle)); };
 export const surfaceUnder = (x, y, z) => castWorld({ x, y: y + 0.4, z }, { x: 0, y: -1, z: 0 }, 1.2)?.surf ?? 'concrete';

@@ -12,6 +12,7 @@ const HAZE = [0.020, 0.024, 0.027];
 // Light shared by everything: two muzzle flashes, the light volume and the reflections.
 export const shared = {
   uVol: { value: null }, uVolDir: { value: null }, uFlashP: { value: [V(), V()] }, uFlashC: { value: [V(), V()] }, uEnv: { value: null }, uEnvOn: { value: 0 }, uTime: { value: 0 }, uLift: { value: 1 },
+  uTouch: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uTouchN: { value: 0 }, // where feet and fallen bodies meet the ground
   uStage: { value: 0 }, uKey: { value: V(0, 3.4, 0) }, uKeyC: { value: V(1, 0.93, 0.82) }, // the front screen: the depot goes dark except for one lamp over the character
 };
 const n = VOLUME.n, vol0 = [VOLUME.x0, VOLUME.y0, VOLUME.z0], size = n.map((k, i) => k * VOLUME.step[i]), f3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(',')})`;
@@ -54,6 +55,7 @@ void main() {
 const fragment = /* glsl */`
 varying vec3 vP, vN, vTint; varying vec2 vUv; varying float vDepth;
 uniform sampler2D map, bumps; uniform vec3 uEye; uniform float uRough, uMetal, uClip;
+uniform vec4 uTouch[16]; uniform int uTouchN;
 uniform samplerCube uEnv; uniform float uEnvOn;
 #ifdef FLAT
 varying vec2 vL; uniform sampler2D uLight, uLightDir;
@@ -87,6 +89,7 @@ void main() {
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
   float sh = mix(.34, 1., getShadowMask()); E *= sh; L *= sh;
   #endif
+  float ao = 1.; if (ng.y > .4) for (int i = 0; i < 16; i++) { if (i >= uTouchN) break; vec3 d = vP - uTouch[i].xyz; float r = uTouch[i].w; ao *= 1. - .84 * exp(-dot(d.xz, d.xz) / (r * r)) * smoothstep(.45, .06, abs(d.y)); } E *= ao; L *= ao; float peak = max(E.r, max(E.g, E.b)); if (peak > 1.5) E *= (1.5 + (peak - 1.5) / (1. + (peak - 1.5) / 1.6)) / peak;
   vec3 fl = flashLight(vP, nrm); E += fl;
   vec3 F0 = mix(vec3(.04), col, uMetal), H = normalize(view + l); float r2 = max(rough * rough, .004), nh = max(dot(nrm, H), 0.), k = nh * nh * (r2 * r2 - 1.) + 1., nv = max(dot(nrm, view), .02), nl = max(dot(nrm, l), 0.);
   float fr = pow(1. - nv, 5.); vec3 F = F0 + (max(vec3(1. - rough), F0) - F0) * fr;
@@ -125,10 +128,12 @@ function patch(m) {
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         if (vDepotM < .5) sh = receiveShadow ? ${SHADOW || '1.'} : 1.;
         #endif
-        irradiance += E * mix(mix(.95, .55, len), .17, uStage) * mix(.8, 1., sh);
-        vec3 l = D / max(len, .001); if (vDepotM > .5) l.z = -l.z; directLight.direction = normalize((viewMatrix * vec4(l, 0.)).xyz); directLight.color = E * len * 1.9 * mix(.25, 1., sh); directLight.visible = true;
+        float peak = max(E.r, max(E.g, E.b)); E *= peak > 1.1 ? (1.1 + (peak - 1.1) / (1. + (peak - 1.1) / 1.1)) / peak : 1.; // bright spots keep some colour in skin and pale cloth
+        float up = dn.y * .5 + .5, under = mix(.6, 1., sh), edge = pow(1. - clamp(dot(geometryNormal, geometryViewDir), 0., 1.), 3.); irradiance += E * edge * .55 * (1. - uStage); irradiance += E * mix(mix(.32, .84, up * up) * mix(1., .7, len) * under, .24, uStage);
+        vec3 l = D / max(len, .001); if (vDepotM > .5) l.z = -l.z; directLight.direction = normalize((viewMatrix * vec4(l, 0.)).xyz); directLight.color = E * len * mix(2.7 * mix(.12, 1., sh), 1.9 * mix(.25, 1., sh), uStage); directLight.visible = true;
         RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-        for (int i = 0; i < 2; i++) { vec3 d = uFlashP[i] - dp; float r = dot(d, d) + .02; if (vDepotM > .5) d.z = -d.z; directLight.direction = normalize((viewMatrix * vec4(d, 0.)).xyz); directLight.color = min(uFlashC[i] / (r + 1.1), vec3(1.5)) * smoothstep(110., 10., r); RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }
+        for (int i = 0; i < 2; i++) { vec3 d = uFlashP[i] - dp; float r = dot(d, d) + .02; if (vDepotM > .5) d.z = -d.z; directLight.direction = normalize((viewMatrix * vec4(d, 0.)).xyz); directLight.color = min(uFlashC[i] / (r + 1.1), vec3(1.5 + 4. * uStage)) * smoothstep(110., 10., r); RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }
+        if (uStage > .0) { float rim = pow(1. - clamp(dot(geometryNormal, geometryViewDir), 0., 1.), 2.4) * smoothstep(-.25, .7, dn.y + dn.z * .5); reflectedLight.directSpecular += uStage * rim * vec3(.5, .66, .82) * (.05 + .5 * material.diffuseColor); }
         #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
         radiance += getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * clamp(dot(E, vec3(.6)), .22, 1.7);
         #endif

@@ -7,11 +7,11 @@ import { gunFor, pellets, castBody } from './weapons.js';
 import { LOOKS } from './looks.js';
 import { SKILLS } from './bots.js';
 import { Net } from './net.js';
-import { People, acquire, release, poseOn, muzzleOf, surfaceUnder } from './people.js';
+import { People, acquire, release, poseOn, muzzleOf, surfaceUnder, ground } from './people.js';
 import { Sfx } from './sfx.js';
 import { Vfx } from './vfx.js';
 import { UI, loadFonts } from './ui.js';
-import { STAGE, atEase, lightStage, Photos } from './stage.js';
+import { STAGE, atEase, lightStage, haze, Photos } from './stage.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), { clamp, lerp } = THREE.MathUtils, $ = (id) => document.getElementById(id);
 const X = V(1, 0, 0), UP = V(0, 1, 0), DEAD = 0.15;
@@ -191,13 +191,13 @@ function updateVR(dt) {
 function turn(a) { const e = camera.getWorldPosition(V()); rig.position.sub(e).applyAxisAngle(UP, a).add(e); rig.rotation.y += a; rig.updateMatrixWorld(true); renderer.xr.updateCamera(camera); camera.updateMatrixWorld(true); }
 
 function poseMe(dt, eye, R, L, trigger) { poseOn(me, body.y, dt, eye, { R, L }, scale, 0, trigger); }
-let shown = 0;
+let grip = null;
 function aimAt(o, f) { let far = castWorld(o, f, 60)?.t ?? 60; for (const p of people.all.values()) if (p.a && p.now) far = castBody(o, f, p.now, far)?.t ?? far; return far; }
 function finish(dt, eye, R, L, trigger) {
   const now = performance.now(); if (mode !== 'menu' && !dead && id && life && (fired || now >= nextSend)) { const p = pose(eye, R, L); if (!fired) net.send(p); nextSend = now + 45; } fired = null; if (dead) return;
   if (mode === 'menu') { atEase(me, set.who, STAGE, dt, clockT, viewCam.position); return; }
   const g = gun(), big = g.support ? 0.6 : 1, jolt = (h) => h && { p: h.p.clone().add(V(0, 0.012 * kick * big, 0.034 * kick).applyQuaternion(R.q)), q: h.q.clone().multiply(Q().setFromAxisAngle(X, kick * 0.15 * big)) }, held = { R: jolt(R), L: g.support && L && !(renderer.xr.isPresenting && !updateVR.two) ? jolt(L) : L };
-  poseOn(me, body.y, dt, eye, held, scale, kick, trigger); if (renderer.xr.isPresenting && R && !panelView && !results && !(reloading > 0)) { const o = muzzleOf(me, set.who), f = V(0, 0, -1).applyQuaternion(R.q), w = aimAt(o, f), at = o.clone().addScaledVector(f, w - 0.02); laser.position.copy(at); laser.quaternion.copy(eye.q); laser.scale.setScalar(clamp(0.0034 * at.distanceTo(eye.p), 0.004, 0.06)); laser.visible = w > 0.5; }
+  grip = held.R; poseOn(me, body.y, dt, eye, held, scale, kick, trigger); if (renderer.xr.isPresenting && R && !panelView && !results && !(reloading > 0)) { const o = muzzleOf(me, set.who), f = V(0, 0, -1).applyQuaternion(R.q), w = aimAt(o, f), at = o.clone().addScaledVector(f, w - 0.02); laser.position.copy(at); laser.quaternion.copy(eye.q); laser.scale.setScalar(clamp(0.0034 * at.distanceTo(eye.p), 0.004, 0.06)); laser.visible = w > 0.5; }
   if (world.flip.visible && twin) poseOn(twin, body.y, dt, eye, held, scale, kick, trigger);
 }
 
@@ -255,10 +255,10 @@ for (let i = 0; i < 2; i++) { const ray = renderer.xr.getController(i), grip = r
 
 // Screens inside the headset: a board you point at, a strip low in view, and a marker where the bullet landed.
 const plate = (w, h, W, H, o = {}) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, ...o })); m.renderOrder = 100; m.visible = false; return { m, c, g: c.getContext('2d'), t }; };
-const board = plate(1.75, 1.094, 1920, 1200), strip = plate(0.86, 0.215, 1024, 256), veil = plate(2.6, 2.6, 256, 256), cross = plate(1, 1, 128, 128), spot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd43b2a, depthTest: false, toneMapped: false })), beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 1, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe7e0cd, transparent: true, opacity: 0.5, depthTest: false, toneMapped: false }));
+const board = plate(1.75, 1.094, 1920, 1200), strip = plate(0.8, 0.125, 1024, 160), news = plate(0.72, 0.18, 1024, 256), tag = plate(0.1, 0.05, 256, 128), veil = plate(2.6, 2.6, 256, 256), cross = plate(1, 1, 128, 128), spot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd43b2a, depthTest: false, toneMapped: false })), beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 1, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe7e0cd, transparent: true, opacity: 0.5, depthTest: false, toneMapped: false }));
 const laser = new THREE.Mesh(new THREE.CircleGeometry(1, 16), new THREE.MeshBasicMaterial({ color: 0xff3a26, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); laser.visible = false; // in a headset a small red dot shows where the barrel points
-scene.add(board.m, cross.m, spot, beam, laser); spot.renderOrder = 102; beam.renderOrder = 101; spot.visible = beam.visible = false; strip.m.position.set(0, -0.36, -1); strip.m.rotation.x = -0.3; veil.m.position.set(0, 0, -0.9); veil.m.renderOrder = 98; camera.add(strip.m, veil.m);
-let stripKey = '';
+scene.add(board.m, cross.m, spot, beam, laser); spot.renderOrder = 102; beam.renderOrder = 101; spot.visible = beam.visible = false; strip.m.position.set(-0.04, -0.47, -1); strip.m.rotation.x = -0.4; news.m.position.set(0, 0.27, -1.1); news.m.rotation.x = 0.2; veil.m.position.set(0, 0, -0.9); veil.m.renderOrder = 98; camera.add(strip.m, news.m, veil.m); scene.add(tag.m);
+const drawn = new Map(); function redraw(p, w, h, key, fn) { if (drawn.get(p) === key) return; drawn.set(p, key); ui.g = p.g; ui.w = w; ui.h = h; fn(); p.t.needsUpdate = true; }
 function openPanel(kind) { const fresh = !panelView; panelView = kind; controls = false; if (fresh) { const e = camera.getWorldPosition(V()), f = camera.getWorldDirection(V()).setY(0).normalize(); board.m.position.copy(e).addScaledVector(f, 1.55).add(V(0, -0.05, 0)); board.m.rotation.set(0, Math.atan2(-f.x, -f.z), 0); } }
 function closePanel() { panelView = null; ui.hot = null; controls = false; edit = null; updateVR.held = true; }
 function vrPanelIfOpen() { if (panelView) { const k = panelView; panelView = null; openPanel(k); } }
@@ -270,7 +270,12 @@ function pointer(h, trig) {
 function vrScreens() {
   const vr = renderer.xr.isPresenting, open = vr && (panelView || results || updateVR.board); board.m.visible = !!open; if (!vr || !panelView) beam.visible = spot.visible = false;
   if (open) { if (!panelView && !vrScreens.was) { const k = panelView; panelView = null; openPanel('x'); panelView = k; } const g = board.g; g.setTransform(1.5, 0, 0, 1.5, 0, 0); g.clearRect(0, 0, 1280, 800); g.fillStyle = 'rgba(6,7,8,.97)'; g.fillRect(0, 0, 1280, 800); ui.begin(g, 1280, 800); ui.t = clockT; if (panelView === 'menu') ui.menu({ ...menuState(true), busy: 'Back to the match' }); else if (panelView === 'pause') ui.pause(pauseState(true)); else if (results) ui.results({ ...finalState(), next: Math.ceil((match?.left ?? 0) / 1000) }); else ui.board({ rows: rows() }, 230, 90, 820, 1.4); board.t.needsUpdate = true; } vrScreens.was = open;
-  strip.m.visible = vr && !panelView && !results; if (strip.m.visible) { const s = hudState(), key = [s.hp, s.ammo, Math.round(s.reload * 8), s.clock, s.score, s.lead, dead && Math.ceil(dead.wait - dead.t), banner && banner.t < 1.7 && banner.title, notice].join(); if (key !== stripKey) { stripKey = key; ui.g = strip.g; ui.w = 1024; ui.h = 256; ui.strip(s); strip.t.needsUpdate = true; } }
+  const seen = vr && !panelView && !results; strip.m.visible = seen && !dead; news.m.visible = false; tag.m.visible = seen && !dead && !!grip;
+  if (seen) { // health and time rest near the lower edge, news sits above the fight, and the ammo count rides beside the gun
+    const h = hudState(), b = banner && banner.t < 1.7 ? banner : null; news.m.visible = !!(dead || b || notice);
+    if (strip.m.visible) redraw(strip, 1024, 160, [h.hp, h.shield, h.clock, h.score, h.lead].join(), () => ui.strip(h)); if (news.m.visible) redraw(news, 1024, 256, [dead && Math.ceil(dead.wait - dead.t), b?.title, b?.sub, notice].join(), () => ui.news(h));
+    if (tag.m.visible) { redraw(tag, 256, 128, [h.ammo, h.mag, Math.round(h.reload * 16)].join(), () => ui.tag(h)); tag.m.position.set(-0.1, gun().support ? 0.1 : 0.075, gun().support ? -0.06 : 0).applyQuaternion(grip.q).add(grip.p); tag.m.quaternion.copy(camera.getWorldQuaternion(Q())); }
+  }
   const hurt = vr && (hurts.length || hp < 45 || dead); if (hurt || veil.m.visible) { veil.m.visible = !!hurt; const g = veil.g; g.clearRect(0, 0, 256, 256); const a = dead ? 0.75 : clamp((45 - hp) / 45, 0, 1) * 0.6, r = g.createRadialGradient(128, 128, dead ? 10 : 58, 128, 128, 128); r.addColorStop(0, dead ? 'rgba(8,9,9,.45)' : 'rgba(120,10,4,0)'); r.addColorStop(1, dead ? 'rgba(8,9,9,.92)' : `rgba(120,10,4,${a})`); g.fillStyle = r; g.fillRect(0, 0, 256, 256); const f = camera.getWorldDirection(V()), look = Math.atan2(f.x, f.z); for (const h of hurts) { g.save(); g.translate(128, 128); g.rotate(look - h.a); g.strokeStyle = `rgba(222,48,32,${1 - h.t / 0.9})`; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 44, -Math.PI / 2 - 0.4, -Math.PI / 2 + 0.4); g.stroke(); g.restore(); } veil.t.needsUpdate = true; }
   cross.m.visible = vr && !!marker; if (cross.m.visible) { cross.g.clearRect(0, 0, 128, 128); ui.g = cross.g; ui.marker(64, 64, marker, 1); cross.t.needsUpdate = true; const e = camera.getWorldPosition(V()), d = e.distanceTo(marker.at); cross.m.position.copy(marker.at); cross.m.quaternion.copy(camera.getWorldQuaternion(Q())); cross.m.scale.setScalar(0.11 * d); }
 }
@@ -298,8 +303,8 @@ function frame(time) {
     else if (third) { view = viewCam; viewCam.clearViewOffset(); viewCam.zoom = 1; viewCam.fov = camera.fov; const o = V(0.5, 0.12, 2.1).applyQuaternion(camera.quaternion), L = o.length(), w = castWorld(eye, o.clone().divideScalar(L), L + 0.2); viewCam.position.copy(eye).addScaledVector(o.divideScalar(L), Math.min(L, (w?.t ?? 99) - 0.2)); viewCam.quaternion.copy(camera.quaternion); viewCam.updateProjectionMatrix(); }
     else if (shake > 0.01) { camera.rotation.z = Math.sin(clockT * 47) * shake * 0.006; camera.rotation.x += Math.sin(clockT * 61) * shake * 0.004; camera.updateMatrixWorld(true); }
   }
-  me?.face(view !== camera); view.updateMatrixWorld(); const from = view.getWorldPosition(V()); world.update(clockT, from, staged() ? STAGE : { x: body.x, y: body.y, z: body.z }); if (staged() && !vr) { lightStage(1); frame.lit = true; } else if (frame.lit) { frame.lit = false; lightStage(0); shared.uFlashC.value.forEach((v) => v.set(0, 0, 0)); }
-  sfx.update(dt, from, view.getWorldDirection(V()), V(0, 1, 0).applyQuaternion(view.getWorldQuaternion(Q())), !!dead); if (vr || board.m.visible || strip.m.visible) vrScreens(); if (!vr) { board.m.visible = strip.m.visible = veil.m.visible = cross.m.visible = false; drawScreen(); }
+  me?.face(view !== camera); view.updateMatrixWorld(); const from = view.getWorldPosition(V()); ground([me, model, ...[...people.all.values()].map((p) => p.a)], people.bodies.map((b) => b.a), from); world.update(clockT, from, staged() ? STAGE : { x: body.x, y: body.y, z: body.z }); if (staged() && !vr) { lightStage(1); haze(scene, true); frame.lit = true; } else if (frame.lit) { frame.lit = false; lightStage(0); haze(scene, false); shared.uFlashC.value.forEach((v) => v.set(0, 0, 0)); }
+  sfx.update(dt, from, view.getWorldDirection(V()), V(0, 1, 0).applyQuaternion(view.getWorldQuaternion(Q())), !!dead); if (vr || board.m.visible || strip.m.visible) vrScreens(); if (!vr) { board.m.visible = strip.m.visible = news.m.visible = tag.m.visible = veil.m.visible = cross.m.visible = false; drawScreen(); }
   renderer.render(scene, view);
 }
 function menuCamera() { // thigh-up portrait framing that drifts a little and settles back after each change

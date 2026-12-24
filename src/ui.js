@@ -25,9 +25,9 @@ export class UI {
   fade(x, y, w, h, stops, across = true) { const a = across ? this.g.createLinearGradient(x, 0, x + w, 0) : this.g.createLinearGradient(0, y, 0, y + h); stops.forEach(([p, v]) => a.addColorStop(p, `rgba(5,6,7,${v})`)); this.rect(x, y, w, h, a); }
   spot(id, x, y, w, h, o = {}) { this.spots.push({ id, x, y, w, h, ...o }); return this.hot === id; }
   // A word you can press. Picked words are bright with a short warm line under them.
-  word(id, t, x, y, size, { on, align = 'left', off, track, pad = size * 0.9 } = {}) {
+  word(id, t, x, y, size, { on, align = 'left', off, track, pad = size * 0.9, shadow } = {}) {
     const w = this.wide(t, size, 'cap', track), x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x, hot = !off && this.spot(id, x0 - pad * 0.6, y - size - pad * 0.7, w + pad * 1.2, size + pad * 1.5);
-    this.text(t, x0, y, size, off ? FAINT : on || hot ? PAPER : DIM, { track }); if (on) this.rect(x0, y + size * 0.52, Math.min(w, size * 1.7), Math.max(2, size * 0.13), AMBER); else if (hot) this.rect(x0, y + size * 0.52, w, 1, PAPER); return w;
+    this.text(t, x0, y, size, off ? FAINT : on || hot ? PAPER : shadow ? SOFT : DIM, { track, shadow }); if (on) this.rect(x0, y + size * 0.52, Math.min(w, size * 1.7), Math.max(2, size * 0.13), AMBER); else if (hot) this.rect(x0, y + size * 0.52, w, 1, PAPER); return w;
   }
   button(id, t, x, y, w, h, { main, size = h * 0.34, off } = {}) { const hot = !off && this.spot(id, x, y, w, h); if (main) this.rect(x, y, w, h, hot ? '#fff' : PAPER); else { this.rect(x, y, w, h, hot ? 'rgba(236,231,218,.14)' : 'rgba(5,6,7,.62)'); this.frame(x, y, w, h, hot ? PAPER : LINE, Math.max(1, h * 0.02)); } this.text(t, x + w / 2, y + h / 2 + size * 0.36, size, off ? FAINT : main ? INK : PAPER, { align: 'center', max: w - h * 0.4 }); }
   sign(id, x, y, s, plus) { const hot = this.spot(id, x - s * 0.35, y - s * 0.35, s * 1.7, s * 1.7), l = Math.max(1.5, s * 0.08), c = hot ? AMBER : PAPER; this.rect(x + s * 0.2, y + s / 2 - l / 2, s * 0.6, l, c); if (plus) this.rect(x + s / 2 - l / 2, y + s * 0.2, l, s * 0.6, c); }
@@ -58,11 +58,11 @@ export class UI {
     y = this.outfits(s, R, by - 28 * u, w * 0.46, u, q); y -= 24 * u * q; this.meters(s, R, y, u, q); y -= 40 * u * q; this.who(s, R, y, w * 0.5, 104 * u, u, q, 'right'); this.extras(s, u); if (!s.panel) this.blink(s);
   }
   menuTall(s) {
-    const { w, h } = this, u = clamp(w / 390, 0.7, 2.4), m = 18 * u, W = w - m * 2; this.fade(0, h * 0.3, w, h * 0.34, [[0, 0], [1, 0.9]], false); this.rect(0, h * 0.64 - 1, w, h * 0.36 + 1, 'rgba(5,6,7,.9)'); this.fade(0, 0, w, 90 * u, [[0, 0.8], [1, 0]], false); this.grain();
+    const { w, h } = this, u = clamp(w / 390, 0.7, 2.4), m = 18 * u, W = w - m * 2; const F = s.names.length > 5 ? (s.mode === 'online' ? 0.2 : 0.26) : 0.3; this.fade(0, h * F, w, h * 0.3, [[0, 0], [0.6, 0.72], [1, 0.9]], false); this.rect(0, h * (F + 0.3) - 1, w, h * (0.7 - F) + 1, 'rgba(5,6,7,.9)'); this.fade(0, 0, w, 90 * u, [[0, 0.8], [1, 0]], false); this.grain();
     const ty = 38 * u, lo = this.text('NICHE', m, ty, 25 * u, PAPER, { f: 'logo', track: 0.02 }); this.text('WARFARE', m + lo + 7 * u, ty, 25 * u, AMBER, { f: 'logo', track: 0.02 }); this.word('controls', 'CONTROLS', w - m, ty - 3 * u, 13 * u, { align: 'right' });
     let y = h - 18 * u; const vr = s.vrOK ? 118 * u : 0; this.button('play', UP(s.busy ?? 'Play'), m, y - 52 * u, W - (vr ? vr + 8 * u : 0) - 100 * u, 52 * u, { main: 1, size: 18 * u }); this.button('random', 'RANDOM', w - m - 92 * u - (vr ? vr + 8 * u : 0), y - 52 * u, 92 * u, 52 * u, { size: 13 * u }); if (vr) this.button('vr', 'ENTER VR', w - m - vr, y - 52 * u, vr, 52 * u, { size: 13 * u }); y -= 78 * u;
     y = s.mode === 'online' ? this.friends(s, m, y, W, u) : this.solo(s, m, y, W, u); y -= 30 * u; const a = this.word('mode-solo', 'SOLO', m, y, 14 * u, { on: s.mode === 'solo' }); this.word('mode-online', 'WITH FRIENDS', m + a + 30 * u, y, 14 * u, { on: s.mode === 'online' }); y -= 34 * u;
-    y = this.cast(s, m, y, W, h * 0.27, u, 5, 1) - 20 * u; y = this.outfits(s, m, y, W, u, 1, 'left') - 20 * u; this.who(s, m, y, W, 64 * u, u, 1, 'left'); this.extras(s, u); this.blink(s);
+    y = this.cast(s, m, y, W, h * 0.27, u, 5, 1, s.names.length > 5) - 20 * u; y = this.outfits(s, m, y, W, u, 1, 'left') - 20 * u; this.who(s, m, y, W, 64 * u, u, 1, 'left'); this.extras(s, u); this.blink(s);
   }
   grain() { const g = this.g, f = film(); g.globalAlpha = 0.55; g.save(); const o = Math.floor(this.t * 14); g.translate(-(o * 71 % 192), -(o * 113 % 192)); g.fillStyle = g.createPattern(f, 'repeat'); g.fillRect(0, 0, this.w + 192, this.h + 192); g.restore(); g.globalAlpha = 1; }
   blink(s) { const t = s.since ?? 9; if (t < 0.42) { const a = t < 0.05 ? 0.6 : 0.6 * (1 - (t - 0.05) / 0.37) ** 2.4; this.rect(0, 0, this.w, this.h, `rgba(255,252,244,${a.toFixed(3)})`); } } // a camera flash between characters
@@ -73,15 +73,15 @@ export class UI {
   meters(s, R, y, u, q) { let x = R; for (const [k, v] of [...s.gun.bars].reverse()) { const bw = 62 * u * (q > 1 ? 1.15 : 1), sz = 11.5 * u * q; this.rect(x - bw, y - sz * 0.42, bw, 1.5, 'rgba(236,231,218,.25)'); this.rect(x - bw, y - sz * 0.42 - 1, bw * v, 3, PAPER); x -= bw + 8 * u; x -= this.text(UP(k), x, y, sz, DIM, { align: 'right', shadow: 0.7 }) + 20 * u; } }
   outfits(s, x, y, max, u, q, align = 'right') { // the names of the outfits, wrapped onto as many lines as they need
     const sz = 13 * u * q, gap = 24 * u, rows = [[]]; let n = 0; s.fits.forEach((f, i) => { const w = this.wide(UP(f), sz); if (n + w > max && rows.at(-1).length) { rows.push([]); n = 0; } rows.at(-1).push([i, UP(f), w]); n += w + gap; });
-    const lh = sz * 2.35; rows.reverse().forEach((r, k) => { const tw = r.reduce((a, b) => a + b[2] + gap, -gap); let X = align === 'right' ? x - tw : x; for (const [i, t, w] of r) { this.word('fit-' + i, t, X, y - k * lh, sz, { on: i === s.fit, pad: sz * 0.8 }); X += w + gap; } }); return y - (rows.length - 1) * lh - sz;
+    const lh = sz * 2.35; rows.reverse().forEach((r, k) => { const tw = r.reduce((a, b) => a + b[2] + gap, -gap); let X = align === 'right' ? x - tw : x; for (const [i, t, w] of r) { this.word('fit-' + i, t, X, y - k * lh, sz, { on: i === s.fit, pad: sz * 0.8, shadow: 0.8 }); X += w + gap; } }); return y - (rows.length - 1) * lh - sz;
   }
   // The cast as a sheet of small photographs. Returns the top edge.
-  cast(s, x, bottom, w, room, u, cols, q) {
-    const n = s.names.length, gap = 7 * u; let c = cols; while (((w - (c - 1) * gap) / c) * 1.26 * Math.ceil(n / c) + gap * Math.ceil(n / c) > room && c < 10) c++; const tw = (w - (c - 1) * gap) / c, th = tw * 1.26, rows = Math.ceil(n / c), top = bottom - rows * th - (rows - 1) * gap, g = this.g;
+  cast(s, x, bottom, w, room, u, cols, q, low = false) { // low: shorter tiles that show the face only
+    const A = low ? 0.78 : 1.26, n = s.names.length, gap = 7 * u; let c = cols; while (((w - (c - 1) * gap) / c) * A * Math.ceil(n / c) + gap * Math.ceil(n / c) > room && c < 10) c++; const tw = (w - (c - 1) * gap) / c, th = tw * A, rows = Math.ceil(n / c), top = bottom - rows * th - (rows - 1) * gap, g = this.g;
     s.names.forEach((name, i) => {
       const X = x + (i % c) * (tw + gap), Y = top + Math.floor(i / c) * (th + gap), on = i === s.who, hot = this.spot('who-' + i, X, Y, tw, th), p = s.pic(i, on ? s.fit : 0); this.rect(X, Y, tw, th, '#0c0e0f');
-      if (p) { const k = p.width * 0.62, kh = k * th / tw; g.globalAlpha = on ? 1 : hot ? 0.95 : 0.62; g.drawImage(p, (p.width - k) / 2, p.height * 0.03, k, kh, X, Y, tw, th); g.globalAlpha = 1; } else this.text(UP(name[0]), X + tw / 2, Y + th * 0.6, tw * 0.5, 'rgba(236,231,218,.2)', { f: 'thin', align: 'center' });
-      this.fade(X, Y + th * 0.6, tw, th * 0.4, [[0, 0], [1, 0.92]], false); this.text(UP(name), X + tw / 2, Y + th - 7 * u, Math.min(11 * u * q, tw * 0.15), on || hot ? PAPER : DIM, { align: 'center', max: tw - 8 * u, track: 0.06 });
+      if (p) { const k = p.width * (low ? 0.5 : 0.62), kh = k * th / tw; g.globalAlpha = on ? 1 : hot ? 0.95 : 0.62; g.drawImage(p, (p.width - k) / 2, p.height * (low ? 0.05 : 0.03), k, kh, X, Y, tw, th); g.globalAlpha = 1; } else this.text(UP(name[0]), X + tw / 2, Y + th * 0.6, tw * 0.5, 'rgba(236,231,218,.2)', { f: 'thin', align: 'center' });
+      this.fade(X, Y + th * 0.6, tw, th * 0.4, [[0, 0], [1, 0.92]], false); this.text(UP(name), X + tw / 2, Y + th - (low ? 5 : 7) * u, Math.min(11 * u * q, tw * 0.15), on || hot ? PAPER : DIM, { align: 'center', max: tw - 8 * u, track: 0.06 });
       if (on) { this.frame(X - 3 * u, Y - 3 * u, tw + 6 * u, th + 6 * u, PAPER, Math.max(1.5, 1.6 * u)); this.rect(X - 3 * u, Y - 3 * u, tw * 0.3, 4 * u, AMBER); } else if (hot) this.frame(X, Y, tw, th, DIM, 1);
     }); return top;
   }
@@ -135,7 +135,7 @@ export class UI {
       const d = Math.max(2, 2 * u); this.rect(cx - d / 2, cy - d / 2, d, d, s.ads > 0.5 ? AMBER : PAPER);
     }
     this.marker(cx, cy, s.marker, u);
-    const pool = (x, y, rx, ry, k) => { g.save(); g.translate(x, y); g.scale(rx, ry); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(5,6,7,${k})`); r.addColorStop(0.5, `rgba(5,6,7,${k * 0.55})`); r.addColorStop(1, 'rgba(5,6,7,0)'); this.rect(-1, -1, 2, 2, r); g.restore(); }; // soft shade so thin type reads over bright floors
+    const pool = (...a) => this.pool(...a); // soft shade so thin type reads over bright floors
     pool(0, h, 380 * u, 190 * u, 0.78); pool(w, s.touch ? h - 240 * u : h, 300 * u, 200 * u, 0.78); pool(cx, 0, 330 * u, 105 * u, 0.62); if (s.feed.length) pool(w, m * (tall ? 3.4 : 0.62), 420 * u, (50 + s.feed.length * 24) * u, 0.55);
     // Health, bottom left: a thin number and a hairline
     const hy = h - m, low = s.hp < 35, bw = 132 * u, nw = this.text(String(s.hp), m, hy, 46 * u, low ? RED : PAPER, { f: 'thin', shadow: true }), hx = m + Math.max(nw, 56 * u) + 14 * u; this.rect(hx, hy - 4 * u, bw, 3 * u, 'rgba(0,0,0,.5)'); this.rect(hx, hy - 4 * u, bw, 1.5 * u, 'rgba(236,231,218,.28)'); this.rect(hx, hy - 4.5 * u, bw * s.hp / 100, 3 * u, low ? RED : PAPER); if (s.shield) this.text('SHIELD', hx, hy - 14 * u, 11 * u, AMBER, { shadow: true });
@@ -160,15 +160,19 @@ export class UI {
     const { w, h, g } = this, ring = (x, y, r, t, on) => { g.fillStyle = on ? 'rgba(227,162,60,.4)' : 'rgba(5,6,7,.3)'; g.strokeStyle = 'rgba(236,231,218,.42)'; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); g.stroke(); if (t) this.text(UP(t), x, y + r * 0.13, Math.max(10, r * 0.3), PAPER, { align: 'center' }); }; const B = s.touch.buttons = { fire: [w - 92 * u, h - 104 * u, 58 * u, 'Fire'], aim: [w - 214 * u, h - 78 * u, 38 * u, 'Aim'], reload: [w - 210 * u, h - 176 * u, 36 * u, 'Load'], jump: [w - 60 * u, h - 214 * u, 36 * u, 'Jump'], pause: [44 * u, 44 * u, 26 * u, ''] };
     for (const k in B) ring(...B[k], s.touch.on?.[k]); const [px, py] = B.pause; this.rect(px - 6 * u, py - 8 * u, 3 * u, 16 * u, PAPER); this.rect(px + 3 * u, py - 8 * u, 3 * u, 16 * u, PAPER); const st = s.touch.stick; if (st) { ring(st.x, st.y, 62 * u); ring(st.x + st.dx * 50 * u, st.y + st.dy * 50 * u, 26 * u, '', true); } else ring(118 * u, h - 170 * u, 62 * u, 'Move');
   }
-  // What floats low in view in a headset: no plate behind it, big enough to read at a glance
+  // In a headset there are three small signs: health and time near the lower edge, news above the fight, ammo beside the gun
+  pool(x, y, rx, ry, k) { const { g } = this; g.save(); g.translate(x, y); g.scale(rx, ry); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(5,6,7,${k})`); r.addColorStop(0.55, `rgba(5,6,7,${k * 0.6})`); r.addColorStop(1, 'rgba(5,6,7,0)'); this.rect(-1, -1, 2, 2, r); g.restore(); }
   strip(s) {
-    const { w, h, g } = this, u = w / 1024; g.clearRect(0, 0, w, h);
-    const pool = (x, y, rx, ry, k) => { g.save(); g.translate(x, y); g.scale(rx, ry); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(5,6,7,${k})`); r.addColorStop(0.55, `rgba(5,6,7,${k * 0.6})`); r.addColorStop(1, 'rgba(5,6,7,0)'); this.rect(-1, -1, 2, 2, r); g.restore(); };
-    if (s.dead) pool(w / 2, 100 * u, w / 2, 100 * u, 0.7); else { pool(130 * u, 196 * u, 130 * u, 60 * u, 0.75); pool(w - 130 * u, 196 * u, 130 * u, 60 * u, 0.75); pool(w / 2, 206 * u, 200 * u, 50 * u, 0.65); if ((s.banner && s.banner.t < 1.6) || s.notice) pool(w / 2, 62 * u, 300 * u, 62 * u, 0.7); }
-    if (s.dead) { this.text(UP(s.dead.by ? s.dead.by + ' got you' : 'You are down'), w / 2, 100 * u, 92 * u, PAPER, { align: 'center', shadow: true, max: w - 20 }); this.text('BACK IN ' + Math.max(1, Math.ceil(s.dead.wait - s.dead.t)), w / 2, 160 * u, 36 * u, DIM, { align: 'center', shadow: true }); return; }
-    if (s.banner && s.banner.t < 1.6) { this.text(UP(s.banner.title), w / 2, 64 * u, 70 * u, PAPER, { align: 'center', shadow: true, track: 0.05 }); if (s.banner.sub) this.text(UP(s.banner.sub), w / 2, 106 * u, 30 * u, AMBER, { align: 'center', shadow: true }); } else if (s.notice) this.text(UP(s.notice), w / 2, 84 * u, 34 * u, AMBER, { align: 'center', shadow: true });
-    const y = 226 * u, low = s.hp < 35, nw = this.text(String(s.hp), 20 * u, y, 98 * u, low ? RED : PAPER, { shadow: true, track: 0.02 }); this.rect(20 * u, y + 14 * u, 220 * u, 4 * u, LINE); this.rect(20 * u, y + 13 * u, 220 * u * s.hp / 100, 6 * u, low ? RED : PAPER); if (s.shield) this.text('SHIELD', 34 * u + nw, y, 26 * u, AMBER, { shadow: true });
-    this.text(s.clock, w / 2, y, 58 * u, s.hurry ? RED : PAPER, { align: 'center', shadow: true, track: 0.04 }); this.text(String(s.score), w / 2 - 104 * u, y, 58 * u, AMBER, { align: 'right', shadow: true }); this.text(String(s.lead), w / 2 + 104 * u, y, 58 * u, PAPER, { shadow: true, track: 0.02 });
-    const aw = this.text(String(s.mag), w - 20 * u, y, 42 * u, SOFT, { align: 'right', shadow: true }); this.text(s.reload > 0 ? 'RELOADING' : String(s.ammo), w - 38 * u - aw, y, (s.reload > 0 ? 28 : 98) * u, s.reload > 0 ? DIM : s.ammo <= s.mag * 0.25 ? RED : PAPER, { align: 'right', shadow: true });
+    const { w, h, g } = this, y = 112, low = s.hp < 35; g.clearRect(0, 0, w, h); this.pool(170, 84, 170, 76, 0.8); this.pool(w * 0.64, 92, 300, 62, 0.75);
+    const nw = this.text(String(s.hp), 24, y, 92, low ? RED : PAPER, { shadow: true, track: 0.02 }); this.rect(24, y + 14, 250, 4, LINE); this.rect(24, y + 13, 250 * s.hp / 100, 6, low ? RED : PAPER); if (s.shield) this.text('SHIELD', 38 + nw, y, 26, AMBER, { shadow: true });
+    this.text(s.clock, w * 0.64, y, 56, s.hurry ? RED : PAPER, { align: 'center', shadow: true, track: 0.04 }); this.text(String(s.score), w * 0.64 - 112, y, 56, AMBER, { align: 'right', shadow: true, track: 0.02 }); this.text(String(s.lead), w * 0.64 + 112, y, 56, PAPER, { shadow: true, track: 0.02 });
+  }
+  news(s) {
+    const { w, h, g } = this; g.clearRect(0, 0, w, h); this.pool(w / 2, 120, w * 0.46, 116, 0.72); const [a, b] = s.dead ? [s.dead.by ? s.dead.by + ' got you' : 'You are down', 'Back in ' + Math.max(1, Math.ceil(s.dead.wait - s.dead.t))] : s.banner && s.banner.t < 1.7 ? [s.banner.title, s.banner.sub] : [s.notice, ''];
+    this.text(UP(a), w / 2, 136, s.dead || s.banner ? 84 : 48, PAPER, { align: 'center', shadow: true, track: 0.05, max: w - 60 }); if (b) this.text(UP(b), w / 2, 192, 36, AMBER, { align: 'center', shadow: true });
+  }
+  tag(s) {
+    const { w, h, g } = this; g.clearRect(0, 0, w, h); this.pool(w / 2, h / 2, w / 2, h / 2, 0.8); if (s.reload > 0) { this.rect(48, 62, 160, 5, LINE); this.rect(48, 62, 160 * s.reload, 5, AMBER); return; }
+    const c = s.ammo <= s.mag * 0.25 ? RED : PAPER, m = this.text(String(s.mag), w - 34, 90, 38, SOFT, { align: 'right', shadow: true, track: 0.02 }); this.text(String(s.ammo), w - 48 - m, 90, 78, c, { align: 'right', shadow: true, track: 0.02 });
   }
 }
