@@ -136,6 +136,17 @@ const HAIR_FORM = [
   [-0.065, 0.0538, 0.0855, 0.064], [-0.045, 0.0608, 0.086, 0.083], [-0.02, 0.0672, 0.087, 0.096], [0.005, 0.0715, 0.088, 0.101], [0.03, 0.0735, 0.0895, 0.101],
   [0.06, 0.071, 0.083, 0.093], [0.085, 0.057, 0.064, 0.074], [0.098, 0.04, 0.044, 0.052], [0.105, 0.0225, 0.025, 0.03], [0.108, 0.002, 0.002, 0.003]];
 
+// Side view down the middle of the face, traced from the profile references: [height, distance in front of the head's axis].
+const PROFILE = [[0.05, 0.0888], [0.03, 0.0922], [0.018, 0.095], [0.012, 0.095], [0.005, 0.0925], [-0.0016, 0.091], [-0.007, 0.0918], [-0.012, 0.0943], [-0.0205, 0.0984], [-0.027, 0.1022], [-0.032, 0.1054],
+  [-0.036, 0.107], [-0.0395, 0.1063], [-0.0423, 0.1034], [-0.0445, 0.099], [-0.0465, 0.0946], [-0.049, 0.0933], [-0.053, 0.0937], [-0.0565, 0.0949], [-0.06, 0.0955], [-0.063, 0.0942], [-0.065, 0.0922], [-0.067, 0.0926], [-0.07, 0.0932],
+  [-0.073, 0.0919], [-0.076, 0.088], [-0.08, 0.0854], [-0.085, 0.085], [-0.091, 0.0857], [-0.096, 0.0848], [-0.1, 0.0815], [-0.1036, 0.077]].reverse();
+// How far to each side the traced profile reaches: narrow along the nose, wide over the brow, lips and chin.
+const PROFILE_REACH = [[-0.104, 0.024], [-0.092, 0.019], [-0.078, 0.02], [-0.066, 0.024], [-0.06, 0.022], [-0.054, 0.0155], [-0.049, 0.0105], [-0.044, 0.0088], [-0.036, 0.0086], [-0.025, 0.008], [-0.01, 0.0075], [0.005, 0.008], [0.018, 0.02], [0.04, 0.03]];
+function profileShift(px, py) {
+  const now = sample(SKULL, py)[1] + face(0, py), want = sample(PROFILE, py)[0];
+  return (want - now) * (1 - smoothstep(py, 0.025, 0.05)) * Math.exp(-((px / sample(PROFILE_REACH, py)[0]) ** 2));
+}
+
 function skull(az, y, out = 0, form = SKULL) { // point on the bare head; az 0 is the front, +az toward +X
   const [w, f, b] = sample(form, y), c = Math.cos(az), sn = Math.sin(az), e = c > 0 ? 0.88 + 0.3 * smoothstep(-y, 0.05, 0.1) : 1;
   return V(Math.sign(sn) * Math.abs(sn) ** e * (w + out), y, c > 0 ? -(c ** e) * (f + out) : -c * (b + out));
@@ -145,9 +156,10 @@ function face(px, py) { // sculpted relief, in metres, pushed forward from the s
   const ax = Math.abs(px), S = smoothstep;
   let f = 0;
   const tip = S(-py, -0.012, 0.028), base = 0.0408 + 0.0036 * bump(px, 0, 0, 0, 0.0058, 1) + 0.0012 * bump(ax, 0, 0.0165, 0, 0.004, 1), under = 1 - S(-py, base - 0.0025, base + 0.0045); // lower edge: septum lowest, nostrils arched, wings between
-  f += bump(px, 0, 0, 0, 0.0062 + 0.004 * tip, 1) * (0.003 + 0.0078 * tip) * S(-py, -0.024, -0.002) * under;
-  f += bump(px, py, 0, -0.0355, 0.0092, 0.0088) * 0.0058 * under;
-  f += bump(ax, py, 0.0132, -0.0365, 0.0055, 0.0068) * 0.0062 * under;
+  f += bump(px, 0, 0, 0, 0.0078 + 0.0036 * tip, 1) * (0.003 + 0.0078 * tip) * S(-py, -0.024, -0.002) * under;
+  f += bump(px, py, 0, -0.0345, 0.0098, 0.0085) * 0.0048 * under;
+  f += bump(ax, py, 0.0134, -0.0365, 0.0055, 0.0068) * 0.0072 * under;
+  f -= bump(ax, py, 0.0198, -0.0365, 0.0024, 0.0075) * 0.0016; // groove behind each wing
   f -= bump(ax, py, 0.031, 0.008, 0.017, 0.0105) * 0.0065 + bump(ax, py, 0.0145, 0.008, 0.0055, 0.008) * 0.0035;
   f += bump(ax, py, 0.03, 0.0225, 0.023, 0.0075) * 0.0042 + bump(px, py, 0, 0.022, 0.011, 0.01) * 0.0018;
   f += bump(ax, py, 0.038, -0.034, 0.02, 0.02) * 0.0045;
@@ -185,12 +197,12 @@ function headGeometry(cap = false) {
     }
     const front = smoothstep(Math.cos(az), 0.05, 0.55);
     if (!cap && p.z < 0) {
-      p.z -= face(p.x, p.y) * front;
+      p.z -= (face(p.x, p.y) + profileShift(p.x, p.y)) * front;
       // Eyelids wrap over the eyeball.
       const dx = Math.abs(p.x) - EYE.x, dy = p.y - EYE.y, q = (EYE_R + 0.0011) ** 2 - dx * dx - dy * dy;
       if (q > 0) { const lid = EYE.z - Math.sqrt(q), k2 = clamp(0.5 + (p.z - lid) / 0.005, 0, 1); p.z = lerp(p.z, lid, k2) - 0.00125 * k2 * (1 - k2) * 4; }
     }
-    if (u > 0) { const q = u ** 1.2; p.set(p.x * (1 - q), lerp(p.y, -0.082, q) + 0.002 * Math.sin(u * Math.PI) * -0.3, lerp(p.z, -0.015, q)); }
+    if (u > 0) { const q = u ** 1.2; p.set(p.x * (1 - q), lerp(p.y, -0.097, q) + 0.002 * Math.sin(u * Math.PI) * -0.3, lerp(p.z, -0.024, q)); }
     pos.push(p.x, p.y + HEAD_MID, p.z); uv.push(p.x / 0.2 + 0.5, p.y / 0.26 + 0.5);
     const a = Math.abs(az); keep.push(p.y > (a < 1.25 ? lerp(0.08, 0.03, smoothstep(a, 0.1, 1.25)) : lerp(0.03, -0.07, smoothstep(a, 1.25, 1.9))));
   }
@@ -280,7 +292,7 @@ function hairGeometry() {
 }
 
 // ---- Hands and accessories --------------------------------------------------------------------
-function handGroup(s, mat, gripping) {
+function handGroup(s, mat, gripping, ink) {
   const g = new THREE.Group();
   const add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
   const bone = (a, b, r) => {
@@ -298,6 +310,9 @@ function handGroup(s, mat, gripping) {
     if (gripping && i === 0) chain(r, V(o, y + 0.004, -0.082), V(o, y + 0.006, -0.118), V(s * 0.012, y + 0.003, -0.132), V(-s * 0.002, y, -0.128));
     else if (gripping) chain(r, V(o, y, -0.078), V(s * 0.019, y, -0.109), V(-s * 0.012, y, -0.114), V(-s * 0.021, y, -0.088));
     else { const k = 1 - Math.abs(i - 1) * 0.08; chain(r, V(o, y, -0.085), V(s * 0.017, y, -0.085 - 0.036 * k), V(s * 0.003, y - 0.002, -0.085 - 0.06 * k), V(-s * 0.013, y - 0.003, -0.085 - 0.068 * k)); }
+  }
+  if (ink) { // tattoo on the back of the hand, a hair above the skin
+    const m = add(palm.geometry, o, -0.004, -0.048); m.material = ink; m.castShadow = false; m.scale.copy(palm.scale).multiplyScalar(1.012);
   }
   if (gripping) chain(0.0108, V(s * 0.012, 0.018, -0.03), V(-s * 0.012, 0.036, -0.056), V(-s * 0.02, 0.036, -0.094));
   else chain(0.0108, V(s * 0.012, 0.018, -0.03), V(-s * 0.01, 0.042, -0.055), V(-s * 0.014, 0.05, -0.085));
@@ -354,7 +369,7 @@ function assets() {
   add(loft(vertical([[1.44, 0.054, 0.056, 0.018], [1.52, 0.05, 0.053, 0.018], [1.6, 0.051, 0.055, 0.016]], 1.44, 1.6,
     (y) => { const q = smoothstep(y, 1.47, 1.57); return y < 1.46 ? ['chest', 1] : ['neck', 1 - q, 'head', q]; }), 12, 28), new THREE.MeshStandardMaterial({ map: TX.neckTexture(), roughness: 0.6 }));
   for (const [k, s] of [['R', 1], ['L', -1]]) {
-    const armMat = new THREE.MeshStandardMaterial({ map: k === 'R' ? TX.armTexture() : null, color: k === 'R' ? 0xffffff : 0xdcb9a4, roughness: 0.6 });
+    const armMat = new THREE.MeshStandardMaterial({ map: TX.armTexture(k), roughness: 0.6 });
     const arm = [[0, 0.046, 0.05], [0.1, 0.044, 0.049], [0.2, 0.039, 0.043], [0.28, 0.036, 0.037], [0.34, 0.036, 0.039], [0.44, 0.029, 0.031], [0.52, 0.022, 0.027], [0.55, 0.02, 0.026]];
     add(loft(armRing(k, s, arm, 0.04, 0.55), 36, 24, [1, -1]), armMat);
     const sleeve = [[-0.05, 0.012, 0.02], [-0.025, 0.038, 0.047], [0.01, 0.052, 0.061], [0.06, 0.059, 0.064], [0.13, 0.062, 0.067], [0.225, 0.065, 0.071]];
@@ -367,7 +382,8 @@ function assets() {
     add(loft(vertical(leg, 0.045, 0.86, w, stack), 70, 32, [1, 1], [true, true]), denim);
     for (const g of bootGeometries(k, s)) add(g, boot);
   }
-  shared = { body, skin, head: headGeometry(), cap: headGeometry(true), hair: hairGeometry(), eye: eyeGeometry(), iris: TX.eyeTexture(), face: TX.faceTexture(), strands: TX.hairTexture(), chain: chainGeometry(), leather, metal, plate, gold };
+  const ink = new THREE.MeshStandardMaterial({ map: TX.handInkTexture(), transparent: true, depthWrite: false, roughness: 0.6 });
+  shared = { body, skin, ink, head: headGeometry(), cap: headGeometry(true), hair: hairGeometry(), eye: eyeGeometry(), iris: TX.eyeTexture(), face: TX.faceTexture(), strands: TX.hairTexture(), chain: chainGeometry(), leather, metal, plate, gold };
   return shared;
 }
 
@@ -403,7 +419,7 @@ export class Avatar {
     const buckle = beltBuckle(a.leather, a.plate); buckle.position.set(0, 0.918 - J.hips.y, -0.119); this.bones.hips.add(buckle);
 
     this.hands = {};
-    for (const [k, s] of [['R', 1], ['L', -1]]) { this.hands[k] = handGroup(s, a.skin, k === 'R'); this.group.add(this.hands[k]); }
+    for (const [k, s] of [['R', 1], ['L', -1]]) { this.hands[k] = handGroup(s, a.skin, k === 'R', k === 'R' ? a.ink : null); this.group.add(this.hands[k]); }
     this.gun = createGun(); this.gun.group.position.set(0, 0, -0.088); this.hands.R.add(this.gun.group);
 
     this.yaw = null; this.phase = 0; this.stride = 0; this.velocity = V(); this.last = V();

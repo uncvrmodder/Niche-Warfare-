@@ -109,21 +109,28 @@ export function hairTexture() {
   const t = texture(c, { repeat: false }); t.flipY = false; return t;
 }
 
-export function armTexture() { // u runs around the arm, v from shoulder to wrist
+export function armTexture(side) { // u runs around the arm, v from shoulder to wrist
   const [c, g] = canvas(512, 1024), r = rng(21);
   g.fillStyle = '#dcb9a4'; g.fillRect(0, 0, 512, 1024);
   smudge(g, 512, 1024, 60, 90, 'rgba(150,90,75,.13)', 'rgba(255,235,220,.12)', 14);
-  g.strokeStyle = 'rgba(38,48,54,.82)'; g.lineCap = 'round';
-  const branch = (x, y, a, len, w) => {
-    if (len < 7) return;
-    const X = x + Math.cos(a) * len, Y = y + Math.sin(a) * len;
-    g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke();
-    branch(X, Y, a + 0.2 + r() * 0.5, len * 0.78, w * 0.75);
-    branch(X, Y, a - 0.2 - r() * 0.5, len * 0.78, w * 0.75);
-  };
-  branch(256, 790, -Math.PI / 2, 46, 9);
+  g.strokeStyle = 'rgba(38,48,54,.8)'; g.lineCap = 'round';
+  if (side === 'R') {
+    // A tree beside the elbow: dense crown above, roots trailing down the forearm.
+    const branch = (x, y, a, len, w) => {
+      if (len < 6) return;
+      const X = x + Math.cos(a) * len, Y = y + Math.sin(a) * len;
+      g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke();
+      for (const s of [-1, 1]) branch(X, Y, a + s * (0.2 + r() * 0.5), len * 0.77, w * 0.76);
+    };
+    g.save(); g.filter = 'blur(6px)'; g.fillStyle = 'rgba(38,48,54,.4)'; g.beginPath(); g.ellipse(200, 432, 40, 40, 0, 0, 7); g.fill(); g.restore();
+    branch(200, 512, -Math.PI / 2, 30, 8); branch(192, 500, -1.9, 22, 5); branch(208, 500, -1.2, 22, 5);
+    for (const a of [1.2, 1.57, 1.95]) branch(200, 508, a, 27, 5);
+    // small lettering across the outside of the wrist
+    g.lineWidth = 3.2;
+    for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(142 + i * 12, 950); for (let k = 0; k < 4; k++) g.lineTo(142 + i * 12 + r() * 9, 932 + r() * 20); g.stroke(); }
+  } else { g.lineWidth = 4; g.beginPath(); g.moveTo(130, 968); g.quadraticCurveTo(256, 980, 385, 962); g.stroke(); } // thin line across the wrist
   grain(g, 512, 1024, 14);
-  return texture(c, { repeat: false });
+  return texture(c); // v runs negative down the arm, so this one has to wrap
 }
 
 // Lip outline in centimetres, traced from the reference: [distance from the middle, top edge, line between the lips, bottom edge].
@@ -163,7 +170,7 @@ export function faceTexture() {
     blob(s * 1.3, 0.9, 0.9, 1.5, '105,60,52,0.5');
     blob(s * 3.15, 0.75, 2.4, 1.35, '96,54,48,0.62');
     blob(s * 3.0, -0.75, 1.9, 0.5, '150,94,88,0.28', s * 0.1);
-    blob(s * 0.98, -4.2, 0.46, 0.17, '64,26,20,1', s * -0.2);
+    blob(s * 0.95, -4.18, 0.42, 0.14, '64,26,20,1', s * -0.2);
     blob(s * 1.88, -3.6, 0.2, 0.6, '150,88,74,0.35');
     blob(s * 6.8, -6.5, 1.6, 4, '130,82,68,0.14', s * -0.25);
     g.save(); g.scale(s, 1); // one eye, x growing outward
@@ -211,14 +218,54 @@ export function faceTexture() {
   const t = texture(c, { repeat: false }); t.anisotropy = 8; return t;
 }
 
-// The shadow the jaw throws on the neck: a U that hangs lowest under the chin (u = 0.75 is the front).
+// Neck skin: black line-work over soft grey shading, then the jaw's shadow, a U that hangs lowest under the chin.
+// u = 0.75 is the front. Drawn at 1024 x 512.
 export function neckTexture() {
-  const [c, g] = canvas(512, 256);
-  g.fillStyle = '#dcb9a4'; g.fillRect(0, 0, 512, 256);
-  g.filter = 'blur(5px)'; g.fillStyle = 'rgba(70,38,30,.72)';
-  g.beginPath(); g.moveTo(-20, -20); g.lineTo(-20, 60);
-  g.bezierCurveTo(200, 60, 250, 66, 290, 84); g.bezierCurveTo(330, 104, 345, 141, 384, 141); g.bezierCurveTo(423, 141, 438, 104, 478, 84); g.lineTo(532, 60); g.lineTo(532, -20); g.fill();
-  g.filter = 'none'; grain(g, 512, 256, 10);
+  const [c, g] = canvas(1024, 512), r = rng(8), INK = 'rgba(24,24,30,.86)';
+  g.fillStyle = '#dcb9a4'; g.fillRect(0, 0, 1024, 512);
+  const line = (d, w = 3.2) => { g.lineWidth = w; g.stroke(new Path2D(d)); };
+  const smoke = (x, y, rx, ry, a) => { g.save(); g.filter = 'blur(7px)'; g.fillStyle = `rgba(44,46,54,${a})`; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(x + (r() - 0.5) * rx, y + (r() - 0.5) * ry, rx * (0.25 + r() * 0.3), ry * (0.25 + r() * 0.3), r() * 3, 0, 7); g.fill(); } g.restore(); };
+  g.lineCap = g.lineJoin = 'round';
+  const curl = (x, y, q, turns, dir, w) => { g.lineWidth = w; g.beginPath(); for (let i = 0; i <= 40; i++) { const t = i / 40, a = dir * t * turns * 6.28 + x, R = q * (1 - t * 0.9); g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * R, y + Math.sin(a) * R); } g.stroke(); };
+  const creature = (n) => { // a spiked, wobbling body packed with curls, hatching and scribble
+    smoke(0, 6, 52, 40, 0.5); smoke(-14, 14, 26, 20, 0.45);
+    g.lineWidth = 3.4; g.beginPath();
+    for (let i = 0; i <= n; i++) { const a = (i / n) * 6.283, q = (i % n) % 2 ? 26 + r() * 8 : 38 + r() * 16; g[i ? 'quadraticCurveTo' : 'moveTo'](...(i ? [Math.cos(a - 0.18) * 30, Math.sin(a - 0.18) * 26] : []), Math.cos(a) * q, Math.sin(a) * q * 0.85); }
+    g.stroke();
+    curl(-10, -4, 15, 1.6, 1, 2.8); curl(13, 6, 11, 1.4, -1, 2.6); curl(2, 17, 8, 1.2, 1, 2.4);
+    for (let i = 0; i < 12; i++) { const x = -24 + i * 4; g.lineWidth = 1.7; g.beginPath(); g.moveTo(x, 12 + r() * 6); g.lineTo(x + 5, 22 + r() * 8); g.stroke(); }
+    g.lineWidth = 2.6; g.beginPath(); g.moveTo(8, -14); for (let i = 0; i < 16; i++) g.lineTo(8 + (r() - 0.5) * 22, -14 + (r() - 0.5) * 14); g.stroke();
+  };
+  const wing = () => {
+    smoke(0, 8, 60, 26, 0.45);
+    line('M-48 14 C-30 -28 10 -40 48 -30 C36 -24 34 -16 40 -10 C28 -10 22 -2 26 6 C14 4 8 12 10 20 C-4 14 -10 22 -10 30 C-22 20 -36 24 -48 14Z'); line('M-38 12 C-20 -10 6 -24 34 -26', 2); line('M-26 16 C-12 2 6 -8 24 -10', 2); line('M-14 20 C-6 10 2 4 12 4', 2);
+  };
+  const snake = () => {
+    smoke(4, 0, 46, 46, 0.5);
+    line('M-30 36 C-52 10 -34 -18 -6 -14 C18 -10 18 18 -2 18 C-18 18 -18 0 -4 0', 4); line('M-20 42 C-2 50 34 38 34 4 C34 -26 8 -40 -10 -40 C-24 -40 -30 -48 -22 -54 C-12 -60 2 -54 4 -46', 4); line('M4 -46 L14 -50 M4 -46 L13 -42', 2);
+    for (let i = 0; i < 22; i++) { const a = -1.5 + i * 0.13; line(`M${Math.cos(a) * 32 + 2} ${Math.sin(a) * 38 + 2} l${-Math.cos(a) * 9} ${-Math.sin(a) * 7}`, 1.8); }
+  };
+  const thorns = () => { smoke(0, 0, 36, 36, 0.6); let d = ''; for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283, q = i % 2 ? 9 : i % 4 ? 22 : 38; d += `${i ? 'L' : 'M'}${Math.cos(a) * q} ${Math.sin(a) * q} `; } line(d + 'Z', 2.8); g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); };
+  g.strokeStyle = g.fillStyle = INK;
+  for (let i = 0; i < 26; i++) smoke(70 + r() * 884, 130 + r() * 140, 34, 20, 0.2 + r() * 0.18); // loose shading between the pieces
+  // [piece, x, y, size, turn]; x 768 is the throat.
+  for (const [m, x, y, k, a] of [[creature, 588, 166, 0.82, -0.2], [snake, 660, 214, 0.72, 0.3], [wing, 600, 240, 0.62, 0.2], [thorns, 706, 252, 0.42, 0.2], [wing, 736, 240, 0.5, -0.3], [creature, 790, 250, 0.5, 0.4], [snake, 838, 222, 0.55, -0.3], [thorns, 846, 176, 0.34, 0], [wing, 872, 250, -0.6, 0.2], [creature, 938, 160, 0.85, 0.1], [snake, 930, 234, 0.6, 0.8], [thorns, 984, 226, 0.5, 0], [thorns, 548, 226, 0.55, 0.3], [snake, 506, 170, 0.85, 0.4], [wing, 448, 232, 0.8, 0], [creature, 420, 150, 0.85, 0.2], [snake, 340, 200, 0.9, -0.3], [creature, 250, 170, 0.9, 1], [wing, 170, 220, 0.8, 0.3], [snake, 90, 170, 0.85, 0], [creature, 40, 235, 0.55, 0.5], [thorns, 300, 250, 0.5, 0], [thorns, 130, 140, 0.5, 0]]) {
+    g.save(); g.translate(x, y); g.rotate(a); g.scale(k, Math.abs(k)); g.fillStyle = INK; m(15); g.restore();
+  }
+  g.filter = 'blur(10px)'; g.fillStyle = 'rgba(70,38,30,.5)';
+  g.beginPath(); g.moveTo(-40, -40); g.lineTo(-40, 120);
+  g.bezierCurveTo(400, 120, 500, 128, 580, 160); g.bezierCurveTo(660, 196, 690, 262, 768, 262); g.bezierCurveTo(846, 262, 876, 196, 956, 160); g.quadraticCurveTo(990, 132, 1024, 120); g.lineTo(1064, 120); g.lineTo(1064, -40); g.fill();
+  g.filter = 'none'; grain(g, 1024, 512, 10);
+  const t = texture(c, { repeat: false }); t.anisotropy = 8; return t;
+}
+
+// A hand-drawn star in a circle on the back of the right hand, on a clear ground. Laid out for the palm's sphere mapping; units are centimetres.
+export function handInkTexture() {
+  const [c, g] = canvas(1024, 1024);
+  g.clearRect(0, 0, 1024, 1024); g.translate(512, 490); g.scale(31.3, 79.5); g.lineCap = g.lineJoin = 'round'; g.rotate(0.15);
+  g.strokeStyle = 'rgba(34,48,52,.85)'; g.lineWidth = 0.17;
+  g.beginPath(); g.ellipse(0, 0, 1.45, 1.38, 0.3, 0, 7); g.stroke();
+  g.beginPath(); for (let i = 0; i <= 5; i++) { const a = -1.6 + ((i * 2) % 5) * 1.2566; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 1.4, Math.sin(a) * 1.34); } g.stroke();
   return texture(c, { repeat: false });
 }
 
