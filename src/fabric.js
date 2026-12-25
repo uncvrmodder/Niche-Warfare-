@@ -43,7 +43,7 @@ export function cloth(options, { kind = 'jersey', repeat = [50, 30], depth = 0.5
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(normal + tbn * vec3((weft.xy * 2. - 1.) * weaveSet.z + vec2(sin(ribAt) * ribbed, 0.), 0.));\n#endif')
       .replace('#include <opaque_fragment>', 'outgoingLight += (reflectedLight.indirectDiffuse * 1.6 + reflectedLight.directDiffuse * .5) * weaveSet.w * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.) * smoothstep(-.12, .06, dot(normal, normalize(vViewPosition)));\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'cloth';
+  m.customProgramCacheKey = () => 'cloth'; m.userData.kind = kind;
   return m;
 }
 
@@ -61,5 +61,5 @@ export function skin(options, { strength = 1, pores = [44, 60], tone = 0.72 } = 
       .replace('#include <lights_physical_pars_fragment>', `uniform vec3 bleed;\n${THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * diffuseBRDF', 'reflectedLight.directDiffuse += saturate((dot(geometryNormal, directLight.direction) + bleed) / ((1. + bleed) * (1. + bleed))) * directLight.color * diffuseBRDF')}`);
   };
   m.customProgramCacheKey = () => 'skin';
-  return m;
+  m.userData.kind = 'skin'; return m;
 }

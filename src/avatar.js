@@ -436,8 +436,8 @@ export class Avatar {
       t.updateMatrix = function () { q.copy(A.quaternion).invert().multiply(B.quaternion); const s = q.x * d.x + q.y * d.y + q.z * d.z; q.set(d.x * s, d.y * s, d.z * s, q.w).normalize(); this.position.copy(A.position); this.quaternion.copy(A.quaternion).multiply(q); this.matrix.compose(this.position, this.quaternion, this.scale); }; return t;
     });
     this.group.updateMatrixWorld(true); const skeleton = new THREE.Skeleton([...NAMES.map((n) => this.bones[n]), ...hinges, ...twists]);
-    for (const [geo, mat] of a.body) {
-      const m = new THREE.SkinnedMesh(untwist(geo), mat);
+    for (const [geo, mat, name] of a.body) {
+      const m = new THREE.SkinnedMesh(untwist(geo), mat); m.name = name;
       m.castShadow = !geo.userData.light; m.receiveShadow = true; m.frustumCulled = false;
       this.group.add(m); m.bind(skeleton); if (geo.morphAttributes.position) { if (this.palms) this.palms.L = m; else this.palms = { R: m }; } // the right hand comes first
     }
@@ -450,7 +450,7 @@ export class Avatar {
     // Slightly larger than life, scaled about the eyes so the view still lines up.
     const skullGroup = new THREE.Group(), k = 1.12; skullGroup.scale.setScalar(k); skullGroup.position.set(0, 0.1 * (1 - k), -0.088 * (1 - k)); this.bones.head.add(skullGroup);
     this.headMats = [skinMat, capMat, hairMat, eyeMat];
-    const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
+    const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.name = geo === a.head ? 'head' : geo === a.eye ? 'eye' : mat === hairMat || mat === capMat ? 'hair' : 'headDetail'; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
     put(a.head, skinMat); if (a.hair.cut) {
       capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = ['skullet', 'dreads', 'locs', 'crop', 'round'].includes(a.hair.cut.cut) ? (a.shaved ??= shaved(a.head, a.hair.cut.root, ['dreads', 'locs'].includes(a.hair.cut.cut), a.hair.cut.cut === 'crop', a.hair.cut.line, a.hair.cut.cut === 'round')) : a.hair.cut.cut === 'buzz' ? null : underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial(a.hair.cut.cut)).castShadow = !a.shaved;
       if (a.hair.cut.cut === 'buzz') { a.shaved = true; a.clipped ??= clipped(a.head, a.hair.cut, look.skin); put(...a.clipped).castShadow = false; if (!fit.hat) put(a.bristles ??= bristles(a.head, a.hair.cut), a.bristleMat ??= bristleMaterial()).castShadow = false; }
@@ -511,7 +511,7 @@ export class Avatar {
       if (m.geometry === a.eye) { warp(form, m.position); m.scale.setScalar(1 + (form.eyes ?? 0)); continue; } // eyeballs stay round
       m.updateMatrix(); m.geometry = reshape(m.geometry, form, id, m.matrix); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
     }
-    for (const [geo, mat] of a.chain) { const m = new THREE.Mesh(geo, mat); m.position.copy(J.chest).negate(); this.bones.chest.add(m); }
+    for (const [geo, mat, name] of a.chain) { const m = new THREE.Mesh(geo, mat); m.name = name; m.position.copy(J.chest).negate(); this.bones.chest.add(m); }
     this.hands = {};
     for (const k of ['R', 'L']) { this.hands[k] = new THREE.Group(); this.group.add(this.hands[k]); }
     this.gun = createGun(look.gun); this.grip = hold(look.gun); this.takeGun(); this.finger = 0; this.under = 0; this.squeeze = 0;
