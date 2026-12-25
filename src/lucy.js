@@ -104,7 +104,7 @@ export function accessories(put, fit, surface) {
   for (const y of [0.013,0.021]) put(bead,silver,...surface(-0.045,y).toArray());
   for (const s of [-1,1]) put(ring(0.0068,0.001),silver,s*0.074,0.047,0.005).rotation.y = s*0.35;
   if (!fit.aviators) return;
-  const glass = new THREE.MeshStandardMaterial({ color:0x261e2c, roughness:0.18, metalness:0.4, emissive:0x10101b });
+  const glass = new THREE.MeshStandardMaterial({ color:0x2a2830, roughness:0.28, metalness:1, emissive:0x050508 });
   for (const s of [-1,1]) {
     const outline = new THREE.Shape();
     outline.moveTo(-0.026,0.02);
