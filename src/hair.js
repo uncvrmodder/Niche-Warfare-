@@ -75,7 +75,7 @@ class Cards {
   }
   geometry() {
     const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', this.pos, 3], ['normal', this.nor, 3], ['color', this.col, 3], ['uv', this.uv, 2], ['strand', this.dir, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
-    g.setIndex(this.idx); return g;
+    g.setIndex(this.idx); if (this.lite) g.userData.lite = this.lite; return g;
   }
 }
 
@@ -202,6 +202,8 @@ class Ropes extends Cards {
         if (i < n && k < sides) { const u = base + i * (sides + 1) + k, v = u + sides + 1; this.idx.push(u, v, u + 1, v, v + 1, u + 1); }
       }
     }
+    // The same lock with three sides and few rings, on the same points: what the light copy of a character uses.
+    const hop = Math.max(1, Math.round(0.034 / (L / n))), K = [0, Math.round(sides / 3), Math.round((2 * sides) / 3), sides]; this.lite ??= []; for (let i = 0; i < n;) { let j = Math.min(n, i + hop); if (n - j < hop / 2) j = n; for (let k = 0; k < 3; k++) { const u = base + i * (sides + 1), v = base + j * (sides + 1); this.lite.push(u + K[k], v + K[k], u + K[k + 1], v + K[k], v + K[k + 1], u + K[k + 1]); } i = j; }
     if (r() < stray) this.fuzz(P.filter((_, i) => i % 2 === 0 || i === n), radius, tone, off, reps, shade); // a few locks shed loose hairs
   }
   fuzz(path, radius, tone, off, reps, shade) {
