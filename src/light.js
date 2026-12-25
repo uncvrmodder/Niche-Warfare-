@@ -9,15 +9,22 @@ function pixels(tex) { // small readable copy of a texture
   try { if (ArrayBuffer.isView(im.data)) r = { d: im.data, w: im.width, h: im.height, flip: !tex.flipY, srgb: tex.colorSpace === THREE.SRGBColorSpace }; else { const w = Math.min(256, im.width), h = Math.min(256, im.height), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h); r = { d: g.getImageData(0, 0, w, h).data, w, h, flip: !tex.flipY, srgb: tex.colorSpace === THREE.SRGBColorSpace }; } } catch { r = null; } pix.set(im, r); return r;
 }
 // The sheet: four large tiles, sixteen small ones, and a white corner for parts without a picture.
-const SHEET = [1024, 512], TILES = [...[0, 1, 2, 3].map((i) => [(i % 2) * 256, (i >> 1) * 256, 256]), ...Array.from({ length: 16 }, (_, i) => [512 + (i % 4) * 128, (i >> 2) * 128, 128])];
+const SHEET = [2048, 1024], TILES = [...[0, 1, 2, 3].map((i) => [(i % 2) * 512, (i >> 1) * 512, 512]), ...Array.from({ length: 16 }, (_, i) => [1024 + (i % 4) * 256, (i >> 2) * 256, 256])];
 class Sheet {
-  constructor() { this.c = document.createElement('canvas'); [this.c.width, this.c.height] = SHEET; this.g = this.c.getContext('2d'); this.g.fillStyle = '#fff'; this.g.fillRect(0, 0, ...SHEET); this.free = [TILES.slice(0, 4), TILES.slice(4, 19)]; this.done = new Map(); this.white = [(TILES[19][0] + 64) / SHEET[0], 1 - (TILES[19][1] + 64) / SHEET[1]]; }
-  place(map, big) { // where a picture sits on the sheet, or null when it cannot go there
+  constructor() { this.c = document.createElement('canvas'); [this.c.width, this.c.height] = SHEET; this.g = this.c.getContext('2d'); this.g.fillStyle = '#fff'; this.g.fillRect(0, 0, ...SHEET); this.free = [TILES.slice(0, 4), TILES.slice(4, 19)]; this.done = new Map(); this.white = [(TILES[19][0] + 128) / SHEET[0], 1 - (TILES[19][1] + 128) / SHEET[1]]; }
+  place(map, big, folds) { // where a picture sits on the sheet, or null when it cannot go there
     const im = map?.image; if (!im?.width || ArrayBuffer.isView(im.data) || map.colorSpace !== THREE.SRGBColorSpace) return null; if (this.done.has(im)) return this.done.get(im);
-    const t = (big ? this.free[0].shift() : null) ?? this.free[1].shift() ?? null; let at = null; if (t) try { const [x, y, s] = t; this.g.save(); if (!map.flipY) { this.g.translate(0, 2 * y + s); this.g.scale(1, -1); } this.g.drawImage(im, x, y, s, s); this.g.restore(); at = (u, v) => [(x + 1.5 + Math.min(1, Math.max(0, u)) * (s - 3)) / SHEET[0], 1 - (y + 1.5 + (1 - Math.min(1, Math.max(0, v))) * (s - 3)) / SHEET[1]]; } catch { at = null; }
+    const t = (big ? this.free[0].shift() : null) ?? this.free[1].shift() ?? null; let at = null; if (t) try { const [x, y, s] = t; this.g.save(); if (!map.flipY) { this.g.translate(0, 2 * y + s); this.g.scale(1, -1); } this.g.drawImage(im, x, y, s, s); this.g.restore(); if (folds?.image?.width && !ArrayBuffer.isView(folds.image.data)) this.shade(folds.image, x, y, s); at = (u, v) => [(x + 1.5 + Math.min(1, Math.max(0, u)) * (s - 3)) / SHEET[0], 1 - (y + 1.5 + (1 - Math.min(1, Math.max(0, v))) * (s - 3)) / SHEET[1]]; } catch { at = null; }
     this.done.set(im, at); return at;
   }
 }
+// Folds painted into the picture: darker down in the creases, lighter on the side that faces up. Blue holds the depth, green the slope.
+Sheet.prototype.shade = function (im, x, y, s) {
+  const c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d'); g.drawImage(im, 0, 0, s, s); const d = g.getImageData(0, 0, s, s), glow = new Uint8Array(s * s);
+  for (let i = 0; i < d.data.length; i += 4) { const deep = d.data[i + 2] / 127.5 - 1, up = d.data[i + 1] / 127.5 - 1, k = Math.max(0, Math.min(1, 0.82 * (1 + deep * (deep < 0 ? 0.62 : 0.2)) * (1 + 0.5 * up))); glow[i >> 2] = Math.max(0, Math.min(30, 26 * (0.55 * deep + up))); d.data[i] = d.data[i + 1] = d.data[i + 2] = 255 * k; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); this.g.save(); this.g.globalCompositeOperation = 'multiply'; this.g.drawImage(c, x, y, s, s);
+  for (let i = 0; i < d.data.length; i += 4) { const v = glow[i >> 2]; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; } g.putImageData(d, 0, 0); this.g.globalCompositeOperation = 'lighter'; this.g.drawImage(c, x, y, s, s); this.g.restore(); // so black cloth shows its folds too
+};
 const lin = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 
 const covered = (map) => { const m = pixels(map); if (!m) return false; let on = 0, k = 3; for (; k < m.d.length; k += 28) if (m.d[k] > 128) on++; return on / (m.d.length / 28) > 0.85; }; // skin with a cut edge, as opposed to cards of hair
@@ -25,7 +32,7 @@ const covered = (map) => { const m = pixels(map); if (!m) return false; let on =
 function weld(geo, matrix, mat, bone, target, cell, out, sheet) {
   const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, C = geo.attributes.color, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, ix = geo.index?.array, count = ix ? ix.length : P.count, n = P.count; if (!count) return;
   let flat = true; const uv = U && mat.map ? new Float32Array(n * 2) : null; if (uv) { mat.map.updateMatrix(); const t = new THREE.Vector2(); for (let i = 0; i < n; i++) { t.fromBufferAttribute(U, i).applyMatrix3(mat.map.matrix).toArray(uv, i * 2); if (t.x < -0.05 || t.x > 1.05 || t.y < -0.05 || t.y > 1.05) flat = false; } }
-  const solid = !mat.alphaTest || covered(mat.map), spot = solid && flat && uv ? sheet?.place(mat.map, count > 12000) : null, map = spot ? null : pixels(mat.map), hair = !!(map && !solid) || (!mat.map && count > 45000 && !SI), nm = new THREE.Matrix3().getNormalMatrix(matrix), p = V(), q = V(), X = new Float32Array(n * 3), Y = new Float32Array(n * 3), col = new Float32Array(n * 4), base = mat.color ?? new THREE.Color(1, 1, 1), glow = mat.isMeshBasicMaterial ? 1.5 : 1;
+  const solid = !mat.alphaTest || covered(mat.map), spot = solid && flat && uv ? sheet?.place(mat.map, count > 12000, ['jersey', 'knit', 'fleece', 'leather', 'nylon', 'denim'].includes(mat.userData.kind) && mat.normalScale.x > 0.5 ? mat.normalMap : null) : null, map = spot ? null : pixels(mat.map), hair = !!(map && !solid) || (!mat.map && count > 45000 && !SI), nm = new THREE.Matrix3().getNormalMatrix(matrix), p = V(), q = V(), X = new Float32Array(n * 3), Y = new Float32Array(n * 3), col = new Float32Array(n * 4), base = mat.color ?? new THREE.Color(1, 1, 1), glow = mat.isMeshBasicMaterial ? 1.5 : 1;
   let tone = null; if (hair && map) { let R = 0, G = 0, B = 0, w = 0; const f = map.srgb ? (c) => lin[c] : (c) => c / 255; for (let k = 0; k < map.d.length; k += 16) if (map.d[k + 3] > 128) { R += f(map.d[k]); G += f(map.d[k + 1]); B += f(map.d[k + 2]); w++; } if (w) tone = [R / w, G / w, B / w]; } // cards of hair take their average colour
   for (let i = 0; i < n; i++) {
     p.fromBufferAttribute(P, i).applyMatrix4(matrix).toArray(X, i * 3); (N ? q.fromBufferAttribute(N, i) : q.set(0, 1, 0)).applyMatrix3(nm).normalize().toArray(Y, i * 3); let r = base.r, g = base.g, b = base.b, a = 1;
@@ -56,6 +63,12 @@ function weld(geo, matrix, mat, bone, target, cell, out, sheet) {
 const bag = () => ({ pos: [], nor: [], col: [], uv: [], si: [], sw: [], idx: [] });
 function pack(b, skinned) { const g = new THREE.BufferGeometry(), F = THREE.Float32BufferAttribute; g.setAttribute('position', new F(b.pos, 3)); g.setAttribute('normal', new F(b.nor, 3)); g.setAttribute('color', new F(b.col, 3)); g.setAttribute('uv', new F(b.uv, 2)); if (skinned) { g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(b.si, 4)); g.setAttribute('skinWeight', new F(b.sw, 4)); } g.setIndex(b.idx); g.computeBoundingSphere(); return g; }
 
+// Some geometry brings its own short list of triangles (`userData.lite`): locks of hair, the front of an eye. Keep just the points it uses.
+function brief(geo) {
+  const I = geo.userData.lite, at = new Map(), list = [], g = new THREE.BufferGeometry(); g.setIndex(I.map((i) => { let k = at.get(i); if (k === undefined) { at.set(i, k = list.length); list.push(i); } return k; }));
+  for (const n of ['position', 'normal', 'uv', 'color']) { const A = geo.attributes[n]; if (!A) continue; const s = A.itemSize, out = new Float32Array(list.length * s); list.forEach((i, k) => { for (let j = 0; j < s; j++) out[k * s + j] = A.getComponent(i, j); }); g.setAttribute(n, new THREE.BufferAttribute(out, s)); }
+  return g;
+}
 export function lighten(a, key) { // gives an avatar a.detail(true | false)
   let waiting = false; a.group.traverse((o) => { if (o.isMesh && o.material.map && !o.material.map.image?.width) waiting = true; });
   const names = Object.keys(a.bones), skinnedOne = []; a.group.traverse((o) => { if (o.isSkinnedMesh) skinnedOne.push(o); }); const skeleton = skinnedOne[0].skeleton, inGun = new Set(); a.gun.group.traverse((o) => { if (o.isMesh) inGun.add(o); });
@@ -65,11 +78,11 @@ export function lighten(a, key) { // gives an avatar a.detail(true | false)
     a.group.updateMatrixWorld(true); const body = bag(), gun = bag(), sheet = new Sheet(), root = a.group.matrixWorld.clone().invert(), m = new THREE.Matrix4(), rest = skeleton.boneInverses.map((x) => x.clone().invert());
     const owner = (o) => { for (let x = o; x; x = x.parent) { const i = names.findIndex((n) => a.bones[n] === x); if (i >= 0) return skeleton.bones.indexOf(x); for (const s of ['R', 'L']) if (a.hands[s] === x) return skeleton.bones.indexOf(a.bones['hand' + s]); } return 0; };
     a.group.traverse((o) => {
-      if (!o.isMesh || o.userData.lightCopy) return; const mat = Array.isArray(o.material) ? o.material[0] : o.material; if (inGun.has(o)) { m.copy(a.gun.group.matrixWorld).invert().multiply(o.matrixWorld); weld(o.geometry, m, mat, 0, 160, 0.006, gun); return; }
-      if (o.isSkinnedMesh) { weld(o.geometry, new THREE.Matrix4(), mat, 0, 1500, 0.014, body, sheet); return; }
-      const i = owner(o); m.copy(rest[i]).multiply(new THREE.Matrix4().copy(skeleton.bones[i].matrixWorld).invert()).multiply(o.matrixWorld); const tris = (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; weld(o.geometry, m, mat, i, tris > 20000 ? 1700 : tris > 3000 ? 900 : 120, tris > 3000 ? 0.008 : 0.005, body, sheet);
+      if (!o.isMesh || o.userData.lightCopy) return; const mat = Array.isArray(o.material) ? o.material[0] : o.material; if (inGun.has(o)) { m.copy(a.gun.group.matrixWorld).invert().multiply(o.matrixWorld); weld(o.geometry, m, mat, 0, 420, 0.004, gun); return; }
+      if (o.isSkinnedMesh) { weld(o.geometry, new THREE.Matrix4(), mat, 0, 2200, 0.011, body, sheet); return; }
+      const i = owner(o); m.copy(rest[i]).multiply(new THREE.Matrix4().copy(skeleton.bones[i].matrixWorld).invert()).multiply(o.matrixWorld); if (o.geometry.userData.lite) { weld(brief(o.geometry), m, mat, i, 1e6, 0.004, body, sheet); return; } const tris = (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; weld(o.geometry, m, mat, i, tris > 20000 ? 3000 : tris > 3000 ? 900 : 120, tris > 3000 ? 0.0065 : 0.005, body, sheet);
     });
-    const map = new THREE.CanvasTexture(sheet.c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; return { body: pack(body, true), gun: pack(gun, false), map };
+    const map = new THREE.CanvasTexture(sheet.c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.generateMipmaps = true; return { body: pack(body, true), gun: pack(gun, false), map };
   };
   if (!g) { const m = make(); cache.set(key, g = { ...m, mat: new THREE.MeshLambertMaterial({ map: m.map, vertexColors: true, side: THREE.DoubleSide }), metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.35 }), ghost: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) }); }
   const body = new THREE.SkinnedMesh(g.body, g.mat), gun = new THREE.Mesh(g.gun, g.metal), full = []; body.userData.lightCopy = gun.userData.lightCopy = true; body.frustumCulled = false; body.receiveShadow = true;
