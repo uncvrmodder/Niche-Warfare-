@@ -10,7 +10,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // Light shared by everything: two muzzle flashes, the light volume and the reflections.
 export const shared = {
-  uVol: { value: null }, uVolDir: { value: null }, uFlashP: { value: [V(), V()] }, uFlashC: { value: [V(), V()] }, uEnv: { value: null }, uEnvOn: { value: 0 }, uTime: { value: 0 }, uLift: { value: 1 },
+  uVol: { value: null }, uVolDir: { value: null }, uFlashP: { value: [V(), V()] }, uFlashC: { value: [V(), V()] }, uEnv: { value: null }, uEnvOn: { value: 0 }, uTime: { value: 0 }, uLift: { value: 1 }, uNear: { value: 0 },
   uTouch: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uTouchN: { value: 0 }, // where feet and fallen bodies meet the ground
   uVol0: { value: V() }, uVolS: { value: V(1, 1, 1) }, uVolN: { value: V(1, 1, 1) }, uHaze: { value: V() }, uGlassZ: { value: 0 }, // set by the map
   uWoundM: { value: Array.from({ length: 12 }, () => new THREE.Matrix4()) }, uWoundI: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uWoundN: { value: 0 }, // bullet marks on bodies, see blood.js
@@ -138,10 +138,10 @@ function patch(m) {
   const kind = key?.() ?? '', clean = m.userData.clean || kind === 'hair' || kind === 'rope'; // guns and hair take no marks
   m.customProgramCacheKey = () => (key ? key() : '') + (clean ? 'depot-clean' : 'depot');
   m.onBeforeCompile = function (s, r) {
-    before?.call(this, s, r); for (const k of ['uVol', 'uVolDir', 'uVol0', 'uVolS', 'uVolN', 'uGlassZ', 'uFlashP', 'uFlashC', 'uLift', 'uStage', 'uKey', 'uKeyC', ...(clean ? [] : ['uWoundM', 'uWoundI', 'uWoundN'])]) s.uniforms[k] = shared[k];
+    before?.call(this, s, r); for (const k of ['uVol', 'uVolDir', 'uVol0', 'uVolS', 'uVolN', 'uGlassZ', 'uFlashP', 'uFlashC', 'uLift', 'uStage', 'uKey', 'uKeyC', ...(clean ? ['uNear'] : ['uWoundM', 'uWoundI', 'uWoundN'])]) s.uniforms[k] = shared[k];
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 dw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n dw = instanceMatrix * dw;\n#endif\n dw = modelMatrix * dw; vDepotM = determinant(mat3(modelMatrix)) < 0. ? 1. : 0.; vDepotP = dw.xyz; }');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM; uniform float uGlassZ;' + LIGHT_GLSL + (clean ? '' : (kind === 'skin' ? '\n#define SKIN\n' : '\n') + WOUND_GLSL))
-      .replace('#include <color_fragment>', clean ? '#include <color_fragment>' : '#include <color_fragment>\nif (uWoundN > 0) { vec3 wp = vDepotP, wq = normalize((vec4(vNormal, 0.) * viewMatrix).xyz) * (gl_FrontFacing ? 1. : -1.); if (vDepotM > .5) { wp.z = 2. * uGlassZ - wp.z; wq = vec3(wq.xy, -wq.z); } wounds(wp, wq, diffuseColor.rgb); }')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM; uniform float uGlassZ;' + LIGHT_GLSL + (clean ? 'uniform float uNear;' : (kind === 'skin' ? '\n#define SKIN\n' : '\n') + WOUND_GLSL))
+      .replace('#include <color_fragment>', clean ? '#include <color_fragment>\nif (vViewPosition.z < uNear && vViewPosition.z < uNear * (.95 + .05 * fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5))) discard; // the stock against your cheek does not block the view' : '#include <color_fragment>\nif (uWoundN > 0) { vec3 wp = vDepotP, wq = normalize((vec4(vNormal, 0.) * viewMatrix).xyz) * (gl_FrontFacing ? 1. : -1.); if (vDepotM > .5) { wp.z = 2. * uGlassZ - wp.z; wq = vec3(wq.xy, -wq.z); } wounds(wp, wq, diffuseColor.rgb); }')
       .replace('#include <roughnessmap_fragment>', clean ? '#include <roughnessmap_fragment>' : '#include <roughnessmap_fragment>\n' + (kind === 'skin' ? 'roughnessFactor = mix(roughnessFactor, .24, woundWet * .85);' : 'roughnessFactor = max(roughnessFactor, woundWet * .8);'))
       .replace('#include <lights_fragment_maps>', /* glsl */`
       { vec3 dn = normalize((vec4(normal, 0.) * viewMatrix).xyz), dp = vDepotP, E, D; if (vDepotM > .5) { dn.z = -dn.z; dp.z = 2. * uGlassZ - dp.z; }

@@ -130,6 +130,12 @@ export class UI {
   // ---- In the match ----------------------------------------------------------------------------------------
   hud(s) {
     const { w, h, g } = this, tall = h > w, u = clamp(Math.min(w / (tall ? 560 : 1280), h / 720), 0.6, 2.2), m = 34 * u, cx = w / 2, cy = h / 2, now = s.now;
+    if (s.scope > 0) { // the view through a rifle scope: a round window, hairlines, black around it
+      const R = Math.min(w, h) * 0.43, r = g.createRadialGradient(cx, cy, R * 0.8, cx, cy, R); g.globalAlpha = s.scope; r.addColorStop(0, 'rgba(3,4,5,0)'); r.addColorStop(0.72, 'rgba(3,4,5,.28)'); r.addColorStop(1, 'rgba(3,4,5,1)');
+      g.fillStyle = r; g.beginPath(); g.arc(cx, cy, R + 1, 0, 6.2832); g.fill(); g.fillStyle = '#030405'; g.beginPath(); g.rect(-1, -1, w + 2, h + 2); g.arc(cx, cy, R, 0, 6.2832); g.fill('evenodd');
+      const thin = Math.max(1, 1.1 * u), wide = Math.max(2.5, 3.4 * u), a = R * 0.5; for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const [from, to, t] of [[R * 0.02, a, thin], [a, R * 0.98, wide]]) { if (y < 0 && t === wide) continue; g.fillStyle = 'rgba(4,5,6,.92)'; g.fillRect(cx + (x < 0 ? -to : x ? from : -t / 2), cy + (y < 0 ? -to : y ? from : -t / 2), x ? to - from : t, y ? to - from : t); }
+      for (let i = 1; i < 5; i++) { g.fillRect(cx - 4 * u, cy + i * a / 5, 8 * u, thin); g.fillRect(cx - i * a / 5, cy - 4 * u, thin, 8 * u); g.fillRect(cx + i * a / 5, cy - 4 * u, thin, 8 * u); } g.globalAlpha = 1;
+    }
     if (s.hp < 45 && !s.dead) { const a = (1 - s.hp / 45) * (0.36 + 0.08 * Math.sin(now * 6)), r = g.createRadialGradient(cx, cy, Math.min(w, h) * 0.36, cx, cy, Math.hypot(w, h) * 0.56); r.addColorStop(0, 'rgba(110,14,6,0)'); r.addColorStop(1, `rgba(110,14,6,${a.toFixed(3)})`); this.rect(0, 0, w, h, r); }
     for (const d of s.hurts) { const a = clamp(1 - d.t / 0.9, 0, 1), R = Math.min(w, h) * 0.17; g.save(); g.translate(cx, cy); g.rotate(d.angle); g.strokeStyle = `rgba(226,72,48,${a})`; g.lineWidth = 3 * u; g.beginPath(); g.arc(0, 0, R, -Math.PI / 2 - 0.3, -Math.PI / 2 + 0.3); g.stroke(); g.restore(); }
     if (!s.dead) { // the crosshair opens up as the gun gets less steady
@@ -138,7 +144,7 @@ export class UI {
     }
     this.marker(cx, cy, s.marker, u);
     const pool = (...a) => this.pool(...a); // soft shade so thin type reads over bright floors
-    pool(0, h, 380 * u, 190 * u, 0.78); pool(w, s.touch ? h - 240 * u : h, 300 * u, 200 * u, 0.78); pool(cx, 0, 330 * u, 105 * u, 0.62); if (s.feed.length) pool(w, m * (tall ? 3.4 : 0.62), 420 * u, (50 + s.feed.length * 24) * u, 0.55);
+    pool(0, h, 330 * u, 130 * u, 0.6); pool(w, s.touch ? h - 240 * u : h, 215 * u, 125 * u, 0.6); pool(cx, 0, 330 * u, 105 * u, 0.62); if (s.feed.length) pool(w, m * (tall ? 3.4 : 0.62), 420 * u, (50 + s.feed.length * 24) * u, 0.55);
     // Health, bottom left: a thin number and a hairline
     const hy = h - m, low = s.hp < 35, bw = 132 * u, nw = this.text(String(s.hp), m, hy, 46 * u, low ? RED : PAPER, { f: 'thin', shadow: true }), hx = m + Math.max(nw, 56 * u) + 14 * u; this.rect(hx, hy - 4 * u, bw, 3 * u, 'rgba(0,0,0,.5)'); this.rect(hx, hy - 4 * u, bw, 1.5 * u, 'rgba(236,231,218,.28)'); this.rect(hx, hy - 4.5 * u, bw * s.hp / 100, 3 * u, low ? RED : PAPER); if (s.shield) this.text('SHIELD', hx, hy - 14 * u, 11 * u, AMBER, { shadow: true });
     // Ammo, bottom right (above the thumb buttons on a phone)
