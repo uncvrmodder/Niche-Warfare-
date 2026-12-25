@@ -5,7 +5,7 @@
 //   noseW bridgeW bridge tip tipUp  the nose: wings, bridge width, how far bridge and tip stand out, how far the tip turns up
 //   mouthW lips pout              mouth width, thickness of the lips, how far they stand out
 //   eyes apart tilt eyeY          eye size, distance from the middle, outer corner up, height
-//   brow chinOut mid fat          how far the brow, chin and middle of the face stand out; fullness of the lower cheeks
+//   brow front chinOut mid fat    how far the brow, forehead, chin and middle of the face stand out; fullness of the lower cheeks
 import * as THREE from 'three';
 
 const { smoothstep: S } = THREE.MathUtils, MID = 0.095, E = [0.0315, 0.005];
@@ -26,7 +26,7 @@ export function warp(f, p) { // p is in the head's space, changed in place
   // widths, seen from the front, eased off towards the back of the head
   const side = 0.45 + 0.55 * S(-z, -0.06, 0.02); dx += X * side * (g('temple') * at(Y, 0.045, 0.034) + g('cheek') * at(Y, -0.018, 0.026) + g('jaw') * at(Y, -0.068, 0.025) + g('chinW') * at(Y, -0.102, 0.017));
   // relief
-  dz -= (g('brow') * at(ax, 0.024, 0.026) * at(Y, 0.023, 0.0095) + g('chinOut') * S(-Y, 0.074, 0.094) * at(X, 0, 0.034) + g('mid') * at(X, 0, 0.045) * at(Y, -0.05, 0.026)) * mm * fore;
+  dz -= (g('brow') * at(ax, 0.024, 0.026) * at(Y, 0.023, 0.0095) + g('chinOut') * S(-Y, 0.074, 0.094) * at(X, 0, 0.034) + g('front') * at(X, 0, 0.05) * at(Y, 0.066, 0.026) + g('mid') * at(X, 0, 0.045) * at(Y, -0.05, 0.026)) * mm * fore;
   const fat = at(ax, 0.046, 0.021) * at(Y, -0.058, 0.021) * S(-z, 0, 0.05) * mm * g('fat'); dx += s * fat * 0.6; dz -= fat * 0.8;
   // heights: everything under a stretched part moves down with it
   dy -= (g('nose') * S(-Y, 0.004, 0.04) + g('lip') * S(-Y, 0.043, 0.058) + g('chin') * S(-Y, 0.077, 0.1)) * mm * front; dy += g('forehead') * mm * S(Y, 0.02, 0.092);

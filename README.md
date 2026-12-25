@@ -52,7 +52,7 @@ What you see and hear
 - `src/vfx.js` draws flashes, tracers, sparks, dust, shells and bullet holes. `src/blood.js` handles spray, stains and marks on clothes. `src/sfx.js` plays the sounds with distance, walls and room echo.
 - `src/avatar.js`, `src/looks.js` and `src/textures.js` build the characters and wardrobe. `src/body.js` unpacks the body and garment meshes in `src/assets/`, `src/outfit.js` dresses a character in them, `src/fabric.js` holds the cloth and skin materials, and `src/shapes.js` the shared sweeps.
 - `src/hair.js` grows the hair.
-- `src/guns.js` lists every weapon's numbers and `src/gun.js` builds the guns.
+- `src/guns.js` lists every weapon's numbers, `src/gun.js` holds the design of each gun, and `src/gunkit.js` is the workshop they are built in: metal, wood and plastic that wear at the edges, a shape cutter, screws, engraving and ejection ports with a bolt behind them. The guns are our own designs with our own markings.
 - `src/hands.js` poses the hands. Every gun has its own grip, trigger finger and support hand, fitted to the gun's shape and packed in `src/assets/hands.js`.
 
 After changing a map, bake it again (`<map>` is depot, rooftops or mall). Moving only the cover in `slots` needs step 1 alone:

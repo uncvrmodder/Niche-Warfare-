@@ -7,11 +7,11 @@ import { hold } from './hands.js';
 import { HINGES, TWISTS, untwist, JOINTS as J, HAND_REST } from './body.js';
 import { dress, skinSet, METAL } from './outfit.js';
 import { skin } from './fabric.js';
-import { haircut, hairMaterial, underlay, underMaterial, headband, shaved, ropeMaterial, headscarf } from './hair.js';
+import { clipped, bristles, bristleMaterial, roundTop, haircut, hairMaterial, underlay, underMaterial, headband, shaved, ropeMaterial, headscarf } from './hair.js';
 import { V, X, Z, BACK, NAMES, frame, sample } from './shapes.js';
 import { LOOKS } from './looks.js';
 import { warp, reshape } from './form.js';
-import { eyewear, cap, crown } from './extras.js';
+import { eyewear, cap, crown, harness } from './extras.js';
 
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 export const EYE_HEIGHT = 1.66;
@@ -367,10 +367,10 @@ function beanieGeometry() { // ribbed knit with a turned-up cuff
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 // A ring through the middle of the nose: an arm comes down out of each nostril and curves in, with a gap between the two tapered ends.
-function septumRing(at) {
-  const W = 0.0096, H = 0.0092, gap = 0.46, N = 56, M = 12, pos = [], nor = [], idx = [], c = V(at.x, at.y + 0.0024, at.z - 0.0022), lean = 0.1;
+function septumRing(at, size = 1) {
+  const W = 0.0096 * size, H = 0.0092 * size, gap = 0.46 * size, N = 56, M = 12, pos = [], nor = [], idx = [], c = V(at.x, at.y + 0.0024 - 0.0016 * (1 - size), at.z - 0.0022), lean = 0.1;
   for (let i = 0; i <= N; i++) {
-    const t = i / N, a = lerp(gap, Math.PI * 2 - gap, t), thick = 0.00135 * (0.45 + 0.55 * smoothstep(Math.min(t, 1 - t), 0, 0.09)) * (i === 0 || i === N ? 0.05 : 1), dir = V(Math.sin(a) / W, -Math.cos(a) / H, 0).normalize(); // 0 is straight down
+    const t = i / N, a = lerp(gap, Math.PI * 2 - gap, t), thick = 0.00135 * (0.4 + 0.6 * size) * (0.45 + 0.55 * smoothstep(Math.min(t, 1 - t), 0, 0.09)) * (i === 0 || i === N ? 0.05 : 1), dir = V(Math.sin(a) / W, -Math.cos(a) / H, 0).normalize(); // 0 is straight down
     for (let k = 0; k <= M; k++) { const b = (k / M) * Math.PI * 2, n = dir.clone().multiplyScalar(Math.cos(b)).add(V(0, 0, Math.sin(b))), p = V(Math.sin(a) * W, -Math.cos(a) * H, 0).addScaledVector(n, thick); const y = p.y; p.y = y * Math.cos(lean); p.z += -y * Math.sin(lean); pos.push(p.x + c.x, p.y + c.y, p.z + c.z); nor.push(n.x, n.y, n.z); }
   }
   for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) { const a = i * (M + 1) + k, b = a + M + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
@@ -436,28 +436,30 @@ export class Avatar {
       t.updateMatrix = function () { q.copy(A.quaternion).invert().multiply(B.quaternion); const s = q.x * d.x + q.y * d.y + q.z * d.z; q.set(d.x * s, d.y * s, d.z * s, q.w).normalize(); this.position.copy(A.position); this.quaternion.copy(A.quaternion).multiply(q); this.matrix.compose(this.position, this.quaternion, this.scale); }; return t;
     });
     this.group.updateMatrixWorld(true); const skeleton = new THREE.Skeleton([...NAMES.map((n) => this.bones[n]), ...hinges, ...twists]);
-    for (const [geo, mat] of a.body) {
-      const m = new THREE.SkinnedMesh(untwist(geo), mat);
+    for (const [geo, mat, name] of a.body) {
+      const m = new THREE.SkinnedMesh(untwist(geo), mat); m.name = name;
       m.castShadow = !geo.userData.light; m.receiveShadow = true; m.frustumCulled = false;
       this.group.add(m); m.bind(skeleton); if (geo.morphAttributes.position) { if (this.palms) this.palms.L = m; else this.palms = { R: m }; } // the right hand comes first
     }
-    this.bones.chest.scale.x = look.narrow ?? 0.95; // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
+    this.bones.chest.scale.x = look.narrow ?? 0.95; if (look.deep) { this.bones.chest.scale.z = look.deep; this.bones.hips.scale.set(look.hips ?? 1, 1, look.hips ?? 1); } // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
     const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: look.paint.rough ?? 0.5 }); // eye openings are cut by alpha
     const long = fit.hair === 'long', capMat = std({ color: long ? 0xa89f8c : 0x15100d, roughness: 0.9 });
-    const hairMat = ['dreads', 'locs'].includes(a.hair.cut?.cut) ? ropeMaterial() : a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp', skullet: 'wisp', crop: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
+    const hairMat = ['dreads', 'locs'].includes(a.hair.cut?.cut) ? ropeMaterial() : a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp', skullet: 'wisp', crop: 'wisp', round: 'curl' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (['cloud', 'round'].includes(a.hair.cut.cut) ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
       : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); // no shine: it turned dark curls grey
-    const eyeMat = std({ map: a.iris, roughness: 0.12 });
+    const eyeMat = std({ map: a.iris, roughness: look.paint.eyeShine ? 0.34 : 0.12, envMapIntensity: look.paint.eyeShine ?? 1 });
     // Slightly larger than life, scaled about the eyes so the view still lines up.
     const skullGroup = new THREE.Group(), k = 1.12; skullGroup.scale.setScalar(k); skullGroup.position.set(0, 0.1 * (1 - k), -0.088 * (1 - k)); this.bones.head.add(skullGroup);
     this.headMats = [skinMat, capMat, hairMat, eyeMat];
-    const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
+    const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.name = geo === a.head ? 'head' : geo === a.eye ? 'eye' : mat === hairMat || mat === capMat ? 'hair' : 'headDetail'; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
     put(a.head, skinMat); if (a.hair.cut) {
-      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = ['skullet', 'dreads', 'locs', 'crop'].includes(a.hair.cut.cut) ? (a.shaved ??= shaved(a.head, a.hair.cut.root, ['dreads', 'locs'].includes(a.hair.cut.cut), a.hair.cut.cut === 'crop', a.hair.cut.line)) : underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial(a.hair.cut.cut)).castShadow = !a.shaved;
+      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = ['skullet', 'dreads', 'locs', 'crop', 'round'].includes(a.hair.cut.cut) ? (a.shaved ??= shaved(a.head, a.hair.cut.root, ['dreads', 'locs'].includes(a.hair.cut.cut), a.hair.cut.cut === 'crop', a.hair.cut.line, a.hair.cut.cut === 'round')) : a.hair.cut.cut === 'buzz' ? null : underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial(a.hair.cut.cut)).castShadow = !a.shaved;
+      if (a.hair.cut.cut === 'buzz') { a.shaved = true; a.clipped ??= clipped(a.head, a.hair.cut, look.skin); put(...a.clipped).castShadow = false; if (!fit.hat) put(a.bristles ??= bristles(a.head, a.hair.cut), a.bristleMat ??= bristleMaterial()).castShadow = false; }
+      if (a.hair.cut.cut === 'round' && !fit.hat && !fit.cap) put(roundTop(a.hair.cut), underMaterial('cloud'));
       if (!a.shaved) put(new THREE.SphereGeometry(0.03, 20, 6, 0, Math.PI * 2, 0, 0.75).scale(1, 0.55, 1.2).translate(0, HEAD_MID + 0.0945, 0), capMat); // closes the crown
       if (a.hair.cut.scarf === true) put(headscarf(), std({ map: TX.scarfTexture(), roughness: 0.78, envMapIntensity: 0.6, side: THREE.DoubleSide }));
       if (a.hair.cut.band) put(headband(), std({ map: TX.towelTexture(a.hair.cut.band), roughness: 1 }));
     }
-     if (long || fit.hair === 'shag' || (a.hair.cut && !a.shaved)) put(a.cap, capMat); put(a.hair.geo, hairMat).castShadow = !!a.hair.map || !!a.hair.cut; // no received shadows: hair this close to skin only makes streaks
+     if (long || fit.hair === 'shag' || (a.hair.cut && !a.shaved)) put(a.cap, capMat); if (a.hair.geo.attributes.position.count) put(a.hair.geo, hairMat).castShadow = !!a.hair.map || !!a.hair.cut; // no received shadows: hair this close to skin only makes streaks
     for (const s of [1, -1]) { const m = put(a.eye, eyeMat, s * EYE.x, EYE.y + HEAD_MID, EYE.z); m.rotation.y = Math.PI; m.castShadow = false; }
     if (a.hair.shell) {
       const mat = std({ color: fit.hat ?? 0x0d0a08, roughness: 1, side: THREE.DoubleSide });
@@ -472,6 +474,8 @@ export class Avatar {
     if (look.ears) { const ear = std({ color: new THREE.Color(look.skin).multiply(new THREE.Color(0.72, 0.695, 0.677)), vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }), stud = a.metal.clone();
       for (const s of [1, -1]) { const e = put(earGeometry(s), ear, s * 0.0655, HEAD_MID - 0.018, 0.006); e.rotation.x = -0.12; e.scale.setScalar(look.earSize ?? 1); if (look.earIce) { // a cluster of stones as wide as the lobe
           const ice = std({ color: 0xeef2f6, metalness: 0.9, roughness: 0.16, envMapIntensity: 1.6 }), at = [[0, 0, 0.0031], ...Array.from({ length: 7 }, (_, i) => [Math.cos(i * 0.898) * 0.0046, Math.sin(i * 0.898) * 0.0046, 0.0019])]; for (const [z, y, q] of at) put(new THREE.OctahedronGeometry(q, 1), ice, s * (0.0752 - 0.0012 * (q < 0.003)), HEAD_MID - 0.043 + y, 0.003 + z).rotation.set(0.4, 0.3, 0.2);
+        } else if (look.hoops) { const gilt = std({ color: 0xd9ae5c, metalness: 1, roughness: 0.24 }); // a small hoop, with a thin cross on the left one
+          const at = (g, x, y, z) => { const m = put(g, gilt, s * (0.0762 + x), HEAD_MID + y, z); return m; }; at(new THREE.TorusGeometry(0.0052, 0.0008, 8, 28), 0, -0.0505, 0.004).rotation.y = Math.PI / 2 - s * 0.35; if (s < 0 || look.hoops === 2) { at(new THREE.CylinderGeometry(0.0007, 0.0007, 0.015, 8), 0.0008, -0.064, 0.004); const b = at(new THREE.CylinderGeometry(0.0007, 0.0007, 0.0072, 8), 0.0008, -0.061, 0.004); b.rotation.set(Math.PI / 2, 0, 0); }
         } else put(new THREE.SphereGeometry(0.0024, 12, 8), stud, s * 0.0745, HEAD_MID - 0.043, 0.005); } }
     if (look.shades) {
       const frame = a.metal.clone(), lens = std({ color: 0x321725, metalness: 0.46, roughness: 0.14 });
@@ -497,16 +501,17 @@ export class Avatar {
     if (fit.eyewear) for (const [g, m] of eyewear(fit.eyewear)) { const e = put(g, m); if (m.transparent) e.castShadow = false; }
     if (fit.cap) for (const [g, m] of cap(fit.cap)) put(g, m);
     if (fit.crown) for (const [g, m] of crown()) put(g, m);
+    if (fit.harness) for (const [g, m] of harness()) put(g, m);
     for (const [x, y, r = 0.00125] of look.studsAt ?? []) put(new THREE.SphereGeometry(r, 12, 8), a.metal.clone(), ...surface(x, y).toArray());
     if (look.piercings) accessories(put, fit, surface);
-    if (look.septum) put(septumRing(surface(0.0001, -0.0466)), std({ color: fit.septum ?? look.septum.color, metalness: fit.septum ? 0.95 : 0.1, roughness: 0.3 }));
+    if (look.septum) put(septumRing(surface(0.0001, -0.0466), look.septum.size), std({ color: fit.septum ?? look.septum.color, metalness: fit.septum ? 0.95 : 0.1, roughness: 0.3 }));
     if (look.browStud) put(new THREE.SphereGeometry(0.0012, 12, 8), a.metal.clone(), ...surface(...look.browStud).toArray());
     if (look.lipStud || fit.lipStud) put(new THREE.SphereGeometry(fit.lipStud ? 0.0017 : 0.0011, 12, 8), a.metal.clone(), ...surface(-0.0137,-0.0736).toArray());
     const form = look.face.form; if (form) for (const m of skullGroup.children) {
       if (m.geometry === a.eye) { warp(form, m.position); m.scale.setScalar(1 + (form.eyes ?? 0)); continue; } // eyeballs stay round
       m.updateMatrix(); m.geometry = reshape(m.geometry, form, id, m.matrix); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
     }
-    for (const [geo, mat] of a.chain) { const m = new THREE.Mesh(geo, mat); m.position.copy(J.chest).negate(); this.bones.chest.add(m); }
+    for (const [geo, mat, name] of a.chain) { const m = new THREE.Mesh(geo, mat); m.name = name; m.position.copy(J.chest).negate(); this.bones.chest.add(m); }
     this.hands = {};
     for (const k of ['R', 'L']) { this.hands[k] = new THREE.Group(); this.group.add(this.hands[k]); }
     this.gun = createGun(look.gun); this.grip = hold(look.gun); this.takeGun(); this.finger = 0; this.under = 0; this.squeeze = 0;

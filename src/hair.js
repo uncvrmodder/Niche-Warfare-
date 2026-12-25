@@ -136,14 +136,58 @@ const cropEdge = (az) => { const a = Math.abs(az); return MID + (a < 0.5 ? 0.055
 const fadeEdge = (az) => { const a = Math.abs(az); return a < 0.95 ? cropEdge(az) : MID + lerp(0.047, 0.026, smoothstep(a, 1.7, 2.7)); };
 const frontEdge = (x) => MID + 0.053 + 0.0045 * smoothstep(Math.abs(x), 0.022, 0.046) - 0.009 * smoothstep(Math.abs(x), 0.05, 0.064);
 const growthAt = (y) => (QUARTER * 2 / Math.PI) * Math.acos(Math.min(1, (y - TOP) / HEAD.r.y));
+// A rounded natural kept short: a ruled line across the forehead, square corners at the temples, a sideburn, an arch over the ear and a tapered nape.
+const ROUND = [[0, 0.0575], [0.6, 0.0575], [0.68, 0.036], [0.86, 0.026], [1.0, 0.01], [1.08, -0.02], [1.3, -0.02], [1.4, 0.013], [1.72, 0.018], [2.05, -0.026], [2.4, -0.066], [3.2, -0.074]];
+const BUZZ = [[0, 0.0735], [0.35, 0.0715], [0.6, 0.063], [0.78, 0.05], [0.95, 0.034], [1.08, 0.012], [1.18, -0.01], [1.32, -0.012], [1.42, 0.014], [1.72, 0.018], [2.05, -0.022], [2.4, -0.06], [3.2, -0.068]]; // a grown-out clipper cut: a high rounded front, short sideburns
+const roundEdge = (az, T = ROUND) => { const a = Math.abs(az); let i = 1; while (i < T.length - 1 && T[i][0] < a) i++; const [p, q] = [T[i - 1], T[i]]; return MID + lerp(p[1], q[1], clamp((a - p[0]) / (q[0] - p[0]), 0, 1)); };
+const roundRise = (az) => roundEdge(az) + lerp(0.0035, 0.036, smoothstep(Math.abs(az), 0.8, 1.25)); // where the fade ends and the hair starts to stand up
+const roundDepth = (az, y, len, taper) => { // short over the ears and nape, full on top, standing up straight behind the front line
+  const a = Math.abs(az), Y = y - MID, front = 1 - smoothstep(a, 0.5, 0.95), up = y - roundRise(az), side = 0.0035 + (len - 0.0035) * smoothstep(Y, 0.012 - 0.03 * smoothstep(a, 1.9, 2.6), 0.012 + taper + 0.03), edge = smoothstep(up, 0, lerp(0.02, 0.016, front)); return edge * lerp(side, len * lerp(0.5, 1, smoothstep(up, 0, 0.034)), front); };
+const nap = (x, y, z) => 1 + 0.07 * Math.sin(x * 118 + y * 61) * Math.sin(z * 103 - y * 74) + 0.06 * Math.sin(x * 211 + z * 97 + 2) * Math.sin(y * 189 - z * 130) + 0.05 * Math.sin(x * 390 - z * 310) * Math.sin(y * 350 + 1);
+const heightAt = (s) => (s < QUARTER ? TOP + HEAD.r.y * Math.cos((s / QUARTER) * Math.PI / 2) : TOP - (s - QUARTER));
+export function roundTop({ root, mid, len = 0.026, taper = 0.06 }) { // the solid middle of it
+  const key = 'round' + [root, mid, len, taper]; if (made[key]) return made[key];
+  const N = 168, M = 60, pos = [], uv = [], col = [], idx = [], A = new THREE.Color(root), B = new THREE.Color(mid);
+  for (let i = 0; i <= N; i++) { const az = (i / N) * Math.PI * 2 - Math.PI, y0 = roundRise(az) - 0.001, end = y0 > TOP ? growthAt(y0) : alongTo(y0); for (let j = 0; j <= M; j++) { const s = end * (j / M) ** 0.8, y = heightAt(s), base = scalp(az, s, 0), h = roundDepth(az, y, len, taper), p = scalp(az, s, 0.0005 + h * nap(base.x, base.y, base.z)); pos.push(p.x, p.y, p.z); uv.push(p.x / 0.075 + p.z / 0.12, p.y / 0.075 + p.z / 0.1); const c = A.clone().lerp(B, 0.35 + 0.65 * smoothstep(h, 0.004, len)); col.push(c.r, c.g, c.b); } }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return made[key] = g;
+}
 // The shaved scalp: a skin-tight copy of the head itself, solid under the crop and fading to stubble at the sides.
-export function shaved(head, root, full = false, fade = false, up = 0) {
+export function shaved(head, root, full = false, fade = false, up = 0, round = false) {
   const g = new THREE.BufferGeometry(), p = head.attributes.position.clone(), n = head.attributes.normal, col = [], c = new THREE.Color(root), keep = [];
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), az = Math.atan2(x, -(z - 0.01)), a = Math.abs(az), edge = fade ? fadeEdge(az) : cropEdge(az), low = MID + (a < 1.35 ? lerp(0.05, -0.012, smoothstep(a, 0.85, 1.3)) : a < 1.9 ? lerp(-0.012, 0, smoothstep(a, 1.35, 1.9)) : lerp(0, -0.085, smoothstep(a, 1.9, 2.4)));
-    const soft = lerp(0.0035, 0.02, smoothstep(a, 0.6, 1.05)), rough = 0.0012 * Math.sin(az * 47) + 0.0009 * Math.sin(az * 83 + 1), top = smoothstep(y + rough, edge - soft * 0.55, edge + soft * 0.6), side = 0.93 * smoothstep(y + rough * 2, edge - 0.072, edge + 0.006) ** 1.3 * smoothstep(y, low, low + 0.014) * smoothstep(a, 0.72, 1.0); p.setXYZ(i, x + n.getX(i) * 0.0009, y + n.getY(i) * 0.0009, z + n.getZ(i) * 0.0009); const all = full ? smoothstep(y + rough * 1.5, hairline(az, up) - 0.009, hairline(az, up) + 0.007) : Math.max(top, side); col.push(c.r, c.g, c.b, all); keep.push(all > 0.004);
+    const soft = lerp(0.0035, 0.02, smoothstep(a, 0.6, 1.05)), rough = 0.0012 * Math.sin(az * 47) + 0.0009 * Math.sin(az * 83 + 1), top = smoothstep(y + rough, edge - soft * 0.55, edge + soft * 0.6), side = 0.93 * smoothstep(y + rough * 2, edge - 0.072, edge + 0.006) ** 1.3 * smoothstep(y, low, low + 0.014) * smoothstep(a, 0.72, 1.0); p.setXYZ(i, x + n.getX(i) * 0.0009, y + n.getY(i) * 0.0009, z + n.getZ(i) * 0.0009); const all = round ? smoothstep(y + rough * (a < 0.7 ? 0.35 : 1.6), roundEdge(az) - lerp(0.0035, 0.007, smoothstep(a, 0.7, 1.4)), roundEdge(az) + lerp(0.0055, 0.03, smoothstep(a, 0.6, 1.3))) : full ? smoothstep(y + rough * 1.5, hairline(az, up) - 0.009, hairline(az, up) + 0.007) : Math.max(top, side); col.push(c.r, c.g, c.b, all); keep.push(all > 0.004);
   }
   g.setAttribute('position', p); g.setAttribute('normal', n); g.setAttribute('uv', head.attributes.uv); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); const I = head.index.array, idx = []; for (let i = 0; i < I.length; i += 3) if (keep[I[i]] || keep[I[i + 1]] || keep[I[i + 2]]) idx.push(I[i], I[i + 1], I[i + 2]); g.setIndex(idx); return g;
+}
+// Hair cut to a few millimetres: thin layers over the scalp, each showing only the tips of the hairs that reach it.
+function bristleTexture() {
+  if (textures.bristle) return textures.bristle;
+  const n = 256, c = document.createElement('canvas'), r = rng(61); c.width = c.height = n; const g = c.getContext('2d'), M = g.createImageData(n, n), A = new Float32Array(n * n), T = new Float32Array(n * n).fill(200);
+  for (let i = 0; i < 3400; i++) { const x = r() * n, y = r() * n, R = 1.6 + r() * 1.3, v = 185 + r() * 70; for (let j = -4; j <= 4; j++) for (let k = -4; k <= 4; k++) { const d = Math.hypot(j - (x % 1), k - (y % 1)), q = ((Math.floor(y) + k + n) % n) * n + ((Math.floor(x) + j + n) % n), a = Math.max(0, 1 - d / R); if (a > A[q]) { A[q] = a; T[q] = v; } } }
+  for (let i = 0; i < n * n; i++) M.data.set([T[i], T[i], T[i], A[i] * 255], i * 4); g.putImageData(M, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return textures.bristle = t;
+}
+// The clipped scalp, hair by hair: a picture wrapped round the head, u the direction from the middle of the head, v the height.
+const LOW = -0.125, HIGH = 0.12;
+export function clipped(head, { root, tip }, skin) { // behind the ears it is solid, because the face's own paint only covers the front
+  const g = new THREE.BufferGeometry(), p = head.attributes.position, n = head.attributes.normal, I = head.index.array, pos = [], nor = [], uv = [];
+  for (let i = 0; i < I.length; i += 3) { const az = [0, 1, 2].map((k) => Math.atan2(p.getX(I[i + k]), -(p.getZ(I[i + k]) - 0.01))), ys = [0, 1, 2].map((k) => p.getY(I[i + k])); if (![0, 1, 2].some((k) => ys[k] > roundEdge(az[k], BUZZ) - 0.012 || Math.abs(az[k]) > 1.3)) continue; if (Math.max(...az) - Math.min(...az) > 3.2) for (let k = 0; k < 3; k++) if (az[k] < 0) az[k] += Math.PI * 2;
+    for (let k = 0; k < 3; k++) { const q = I[i + k]; pos.push(p.getX(q) + n.getX(q) * 0.0007, ys[k] + n.getY(q) * 0.0007, p.getZ(q) + n.getZ(q) * 0.0007); nor.push(n.getX(q), n.getY(q), n.getZ(q)); uv.push(az[k] / (Math.PI * 2) + 0.5, (ys[k] - MID - LOW) / (HIGH - LOW)); } }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const W = 2048, H = 1024, c = document.createElement('canvas'), r = rng(43); c.width = W; c.height = H; const x = c.getContext('2d'), A = new THREE.Color(root), B = new THREE.Color(tip), M = x.createImageData(W, H), base = A.clone().convertLinearToSRGB(), flesh = new THREE.Color(skin).convertLinearToSRGB(), dens = (u, v) => { const az = (u - 0.5) * Math.PI * 2, Y = LOW + v * (HIGH - LOW), a = Math.abs(az), up = Y + MID - roundEdge(az, BUZZ); return smoothstep(up, -0.004, lerp(0.013, 0.03, smoothstep(a, 0.6, 1.3))) * lerp(0.5, 1, smoothstep(Y, 0.02, 0.07)); };
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const d = 0.72 * dens(i / W, 1 - j / H), back = smoothstep(Math.abs(i / W - 0.5) * Math.PI * 2, 1.34, 1.62), e = Math.min(1, d * 1.7), a = e + (1 - e) * back, k = Math.min(1, d * 1.18) / Math.max(a, 1e-4); M.data.set([255 * lerp(flesh.r, base.r, k), 255 * lerp(flesh.g, base.g, k), 255 * lerp(flesh.b, base.b, k), 255 * a], (j * W + i) * 4); } x.putImageData(M, 0, 0); x.lineCap = 'round';
+  for (let i = 0; i < 80000; i++) { const u = r(), v = r() ** 0.8, Y = LOW + v * (HIGH - LOW), az = (u - 0.5) * Math.PI * 2, d = dens(u, v + 0.012); if (r() > d * 1.25 + 0.0) continue; const kx = 1 / Math.max(0.35, Math.sqrt(Math.max(0.05, 1 - (Y / 0.11) ** 2))), L = (2.5 + r() * 4) * (0.5 + 0.5 * d), lean = (r() - 0.5) * 3 * kx + Math.sin(az) * 2.5, col = A.clone().lerp(B, r() * 0.9).convertLinearToSRGB(); x.strokeStyle = `rgba(${col.r * 255},${col.g * 255},${col.b * 255},${0.45 + r() * 0.5})`; x.lineWidth = 0.6 + r() * 0.55; x.beginPath(); x.moveTo(u * W, (1 - v) * H); x.lineTo(u * W + lean, (1 - v) * H + L); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return [g, new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })];
+}
+export const bristleMaterial = () => new THREE.MeshLambertMaterial({ map: bristleTexture(), vertexColors: true, alphaTest: 0.3 });
+export function bristles(head, { root, tip, len = 0.0042 }) {
+  const p = head.attributes.position, n = head.attributes.normal, I = head.index.array, N = p.count, layers = 5, pos = [], nor = [], col = [], uv = [], A = new THREE.Color(root), B = new THREE.Color(tip), H = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const y = p.getY(i), az = Math.atan2(p.getX(i), -(p.getZ(i) - 0.01)), up = y - roundEdge(az, BUZZ); H[i] = up < 0 ? 0 : smoothstep(up, 0.002, 0.03) * smoothstep(y - MID, 0.024, 0.085); }
+  for (let i = 0; i < I.length; i += 3) { const q = [I[i], I[i + 1], I[i + 2]]; if (!q.every((v) => H[v] > 0.01)) continue; const m = ['getX', 'getY', 'getZ'].map((f) => Math.abs(n[f](q[0]) + n[f](q[1]) + n[f](q[2]))), way = m[1] > m[0] && m[1] > m[2] ? 1 : m[0] > m[2] ? 0 : 2; // each triangle takes the hairs from its flattest side
+    for (let k = 1; k <= layers; k++) for (const v of q) { const h = 0.0011 + len * H[v] * (k / layers), x = p.getX(v), y = p.getY(v), z = p.getZ(v), c = A.clone().lerp(B, 0.6 + 0.4 * (k / layers) ** 1.4); pos.push(x + n.getX(v) * h, y + n.getY(v) * h, z + n.getZ(v) * h); nor.push(n.getX(v), n.getY(v), n.getZ(v)); col.push(c.r, c.g, c.b, (1 - 0.13 * k) * (0.3 + 0.7 * smoothstep(H[v], 0, 0.55))); uv.push((way ? x : z) / 0.034, (way === 1 ? z : y) / 0.034); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); return g;
 }
 // Locks with real thickness: matted ropes of hair, lumpy, each with a halo of loose hairs.
 class Ropes extends Cards {
@@ -225,6 +269,15 @@ const cuts = {
       const pale = streak && r() < streaked * (1 + 1.2 * face) ? new THREE.Color(streak) : null, body = pale ?? B, fat = thick * (0.8 + r() * 0.45), own = pale ?? (D.length && r() < 0.55 ? D[Math.floor(r() * D.length)] : C), light = 0.82 + r() * 0.3;
       cards.rope(path, (t) => fat * (0.72 + 0.28 * smoothstep(t, 0, 0.15)) * (1 - 0.16 * t), (t) => A.clone().lerp(body, smoothstep(t, regrow * 0.35, regrow * 1.7)).lerp(own, smoothstep(t, ends, 1)).multiplyScalar(light), r, 0.7 + 0.3 * over, make);
     } });
+  },
+  // Short natural curls: tight little coils standing all over a rounded shape.
+  round(cards, { root, mid, tip, len = 0.026, taper = 0.06, hat = false }) {
+    if (hat) return; const r = rng(71), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip);
+    for (let i = 0; i < 5200; i++) {
+      const az = (r() * 2 - 1) * Math.PI, y0 = roundRise(az) - 0.004, end = y0 > TOP ? growthAt(y0) : alongTo(y0), s = end * Math.sqrt(r()), y = heightAt(s), h = roundDepth(az, y, len, taper); if (h < 0.0011) continue;
+      const base = scalp(az, s, 0), p = scalp(az, s, h * nap(base.x, base.y, base.z) - 0.003 * smoothstep(h, 0.002, 0.011)), N = p.clone().sub(base).normalize(), d = N.clone().multiplyScalar(0.9).add(V(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.5)).normalize(), small = lerp(0.42, 1, smoothstep(h, 0.002, 0.012)), L = (0.0085 + r() * 0.0085) * small, shade = 0.6 + r() * 0.7, n = Math.floor(r() * 3), u = 0.5 + 0.25 * (0.172 + n * 0.328), kind = r();
+      cards.add([0, 0.5, 1].map((t) => p.clone().addScaledVector(d, L * t).addScaledVector(N, -0.0012 * t * t)), () => V(r() - 0.5, r() - 0.5, r() - 0.5).addScaledVector(N, 0.5).normalize(), () => (0.0046 + 0.0016 * r()) * small, kind < 0.5 ? 3 : 2, (t) => A.clone().lerp(B, clamp(0.3 + t * 0.7, 0, 1)).lerp(C, 0.6 * smoothstep(t, 0.4, 1)).multiplyScalar(shade), 0.3, kind < 0.5 ? null : [u - 0.036, u + 0.036]);
+    }
   },
   // A wide natural afro: a dense soft middle, tufts breaking its outline, and single ringlets at the rim and over the forehead.
   cloud(cards, { root, mid, tip, coil = tip, crown = mid, size = 1, band = null, barrels = false }) {
@@ -318,18 +371,18 @@ const cuts = {
     lay(1500, 0.55, len * 0.62, 0.0042, 0.2); lay(1700, rise, len, 0.0036, 1);
   },
   // A grown-out shag: layers combed from the crown, a long broken fringe and pieces that frame the face.
-  layers(cards, { root, mid, tip, sides = -0.066, back = -0.098, brow = -0.004, hat = false, wave = 0.07, volume = 1, curl = 0, turns = 14, spikes = 0 }) {
+  layers(cards, { root, mid, tip, sides = -0.066, back = -0.098, brow = -0.004, hat = false, wave = 0.07, volume = 1, curl = 0, turns = 14, spikes = 0, fine = 0 }) {
     const r = rng(41), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip);
     const lay = (a, from, to, out, { sweep = 0, flick = 0, wide = 0.012, level = 0.5, steps = curl ? 18 : 10, lean = 0, phase = r() * 6.28 }) => {
       const path = [], ph = phase, shade = 0.6 + r() * 0.6; for (let i = 0; i <= steps; i++) { const t = i / steps, az = a + sweep * t ** 1.3 + wave * Math.sin(ph + t * 6) * t + curl * Math.sin(ph * 2 + t * turns) * smoothstep(t, 0.05, 0.45); path.push(scalp(az, lerp(from, to, t), out * smoothstep(t, 0, 0.25) * (1 - 0.25 * t) + flick * t * t + 0.0012 + curl * 0.032 * (1 + Math.cos(ph * 2 + t * turns)) * smoothstep(t, 0.05, 0.45))); }
-      cards.add(path, (p) => scalp(Math.atan2(p.x, -(p.z - 0.01)), 0.13).sub(HEAD.c).setY((p.y - TOP) * 0.9).normalize().add(V(lean * p.z * 9, 0, -lean * p.x * 9)), (t) => wide * (0.75 + 0.25 * smoothstep(t, 0, 0.2)) * (1 - 0.62 * t * t), Math.floor(r() * 4), (t) => A.clone().lerp(B, clamp(0.2 + level * 0.6 + t * 0.3, 0, 1) * shade).lerp(C, smoothstep(t, 0.35, 1) * 0.6 * shade), 0.22);
+      cards.add(path, (p) => scalp(Math.atan2(p.x, -(p.z - 0.01)), 0.13).sub(HEAD.c).setY((p.y - TOP) * 0.9).normalize().add(V(lean * p.z * 9, 0, -lean * p.x * 9)), (t) => wide * (0.75 + 0.25 * smoothstep(t, 0, 0.2)) * (fine ? (1 - 0.35 * t) * (1 - 0.92 * t ** 5) : 1 - 0.62 * t * t), Math.floor(r() * 4), (t) => A.clone().lerp(B, clamp(0.2 + level * 0.6 + t * 0.3, 0, 1) * shade).lerp(C, smoothstep(t, 0.35, 1) * 0.6 * shade), 0.22);
     };
     const stop = (a) => { const m = Math.abs(a); return MID + lerp(lerp(brow, sides, smoothstep(m, 0.42, 0.95)), back, smoothstep(m, 1.6, 2.5)); }, cover = hat ? alongTo(MID + 0.036) : 0;
-    for (let layer = 0; layer < 4; layer++) for (let i = 0; i < 96; i++) {
-      const chunks = [22, 19, 16, 13][layer], spot = ((i + r() * 0.9) / 96) * chunks, own = Math.floor(spot), mine = (k) => { const q = Math.sin((own + 1) * 78.23 + layer * 37.7 + k * 12.9) * 43758.5; return q - Math.floor(q); };
+    const each = fine ? 150 : 96; for (let layer = 0; layer < 4; layer++) for (let i = 0; i < each; i++) {
+      const chunks = [22, 19, 16, 13][layer] * (fine ? 1.6 : 1) | 0, spot = ((i + r() * 0.9) / each) * chunks, own = Math.floor(spot), mine = (k) => { const q = Math.sin((own + 1) * 78.23 + layer * 37.7 + k * 12.9) * 43758.5; return q - Math.floor(q); };
       const a = ((own + 0.5 + (spot - own - 0.5) * [0.95, 0.8, 0.66, 0.58][layer] + (mine(1) - 0.5) * 0.5) / chunks) * Math.PI * 2 - Math.PI, m = Math.abs(a), edge = growth(a), from = Math.max(cover, edge * [0.9 - r() * 0.16, 0.66 - r() * 0.2, 0.42 - r() * 0.2, r() * 0.24][layer]); if (hat && (layer > 2 || m < 0.55)) continue;
-      const face = 1 - smoothstep(m, 0.5, 1), end = alongTo(stop(a) + (mine(2) - 0.42) * lerp(0.062, 0.036, face) + (r() - 0.5) * 0.014 + layer * lerp(0.009, 0.002, face)); if (end < from + 0.03) continue;
-      lay(a, from, end, (0.0025 + layer * 0.0038 + mine(6) * 0.0035 * layer + r() * 0.003) * volume * (hat ? 0.45 : 1), { sweep: (a > -0.45 ? 1 : -1) * (0.2 + mine(3) * 0.28) * face + (mine(3) - 0.5) * 0.3 * (1 - face), flick: (mine(4) - 0.4) * 0.022 * (1 - face * 0.6), wide: 0.0095 + r() * 0.006, level: layer / 3, lean: (mine(5) - 0.5) * 0.7, phase: curl ? mine(7) * 6.28 + (r() - 0.5) * 1.1 : undefined });
+      const face = 1 - smoothstep(m, 0.5, 1), end = alongTo(stop(a) + (mine(2) - 0.42) * lerp(0.062, 0.036, face) + (r() - 0.5) * (fine ? 0.03 : 0.014) + layer * lerp(0.009, 0.002, face)); if (end < from + 0.03) continue;
+      lay(a, from, end, (0.0025 + layer * 0.0038 + mine(6) * 0.0035 * layer + r() * 0.003) * volume * (hat ? 0.45 : 1), { sweep: (a > -0.45 ? 1 : -1) * (0.2 + mine(3) * 0.28) * face + (mine(3) - 0.5) * 0.3 * (1 - face), flick: (mine(4) - 0.4) * 0.022 * (1 - face * 0.6), wide: (0.0095 + r() * 0.006) * (fine ? 0.62 : 1), level: layer / 3, lean: (mine(5) - 0.5) * 0.7, phase: curl ? mine(7) * 6.28 + (r() - 0.5) * 1.1 : undefined });
     }
     if (hat) return;
     for (let n = curl ? 46 : 26, i = 0; i < n; i++) lay((i / n) * 6.283, 0.001 + r() * 0.012, 0.075 + r() * 0.05, (0.013 + r() * 0.005) * volume, { sweep: 0.5, wide: curl ? 0.019 : 0.015, level: 1 }); // the whorl at the crown
@@ -352,7 +405,7 @@ export function underlay(name, { root, mid, tip, crown = mid, size = 1, band = n
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return made[key] = g;
 }
-export const underMaterial = (name) => ['skullet', 'dreads', 'locs', 'crop'].includes(name) ? new THREE.MeshLambertMaterial({ map: buzzTexture(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }) : new THREE.MeshLambertMaterial({ map: matTexture(), vertexColors: true, side: THREE.DoubleSide });
+export const underMaterial = (name) => ['skullet', 'dreads', 'locs', 'crop', 'round'].includes(name) ? new THREE.MeshLambertMaterial({ map: buzzTexture(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }) : new THREE.MeshLambertMaterial({ map: matTexture(), vertexColors: true, side: THREE.DoubleSide });
 // A silk square tied over the top of the head: smooth over the crown, folded at its edge, knotted low at the back.
 const scarfEdge = (az) => MID + lerp(0.052, -0.012, (1 - Math.cos(az)) / 2) + 0.004 * Math.sin(az * 2);
 const alongAt = (y) => (y > TOP ? growthAt(y) : alongTo(y));
@@ -374,6 +427,6 @@ export function headband() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return made.band = g;
 }
 export function haircut(name, options) {
-  const key = name + JSON.stringify(options); if (made[key]) return made[key];
+  const key = name + JSON.stringify(options); if (made[key]) return made[key]; if (name === 'buzz') return made[key] = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3));
   const cards = ['dreads', 'locs'].includes(name) ? new Ropes() : new Cards(); cuts[name](cards, options); return made[key] = cards.geometry();
 }
