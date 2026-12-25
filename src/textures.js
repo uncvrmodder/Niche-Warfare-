@@ -13,7 +13,7 @@ export function rng(seed) {
 function canvas(w, h = w) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  return [c, c.getContext('2d', { willReadFrequently: true })];
+  return [c, c.getContext('2d')]; // painted and never read back, so the graphics chip can do the drawing
 }
 
 function texture(c, { repeat = true, color = true } = {}) {
@@ -24,10 +24,10 @@ function texture(c, { repeat = true, color = true } = {}) {
   return t;
 }
 
-function grain(g, w, h, amount, seed = 1) {
-  const img = g.getImageData(0, 0, w, h), r = rng(seed), d = img.data;
-  for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * amount; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
-  g.putImageData(img, 0, 0);
+let dust = null;
+function grain(g, w, h, amount) { // light and dark specks from one tile, laid only where there is paint: no reading back, so it costs next to nothing
+  if (!dust) { const [c, q] = canvas(512), im = q.createImageData(512, 512), r = rng(1); for (let i = 0; i < im.data.length; i += 4) { const n = r() * 2 - 1; im.data[i] = im.data[i + 1] = im.data[i + 2] = n > 0 ? 255 : 0; im.data[i + 3] = Math.abs(n) * 255; } q.putImageData(im, 0, 0); dust = c; }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = 'none'; g.globalCompositeOperation = 'source-atop'; g.globalAlpha = amount / 256; g.fillStyle = g.createPattern(dust, 'repeat'); g.fillRect(0, 0, w, h); g.restore();
 }
 
 // The same idea laid down as one tiled image, for cloth: quick enough for the largest canvases.
@@ -483,7 +483,8 @@ function dots(g, w, h, sx, sy, rx, ry) { // staggered rows that tile
 // Black leather worn soft: grey along the folds, dark in them, with knitted cuffs. The second picture says where it shines.
 export function trackSleeve({ color, panels: { mesh, pipe } }) { // the sleeve of the panelled jacket: a mesh cap at the shoulder and a long blade of it from the elbow to the cuff
   const W = 1024, H = 2048, [c, g] = canvas(W, H); g.fillStyle = color; g.fillRect(0, 0, W, H); smudge(g, W, H, 40, 200, 'rgba(0,0,0,.25)', 'rgba(150,150,160,.07)', 27);
-  const piece = (d) => { for (const o of [-W, 0, W]) { const q = new Path2D(d); g.save(); g.translate(o, 0); g.save(); g.clip(q); g.fillStyle = mesh; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(0,0,0,.42)'; for (let y = 0, k = 0; y < H; y += 10, k++) for (let x = (k % 2) * 7; x < W; x += 14) { g.beginPath(); g.ellipse(x, y, 3.4, 2.6, 0, 0, 7); g.fill(); } g.restore(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 24; g.stroke(q); g.strokeStyle = pipe; g.lineWidth = 14; g.stroke(q); g.restore(); } };
+  const [net, dot] = canvas(14, 20); dot.fillStyle = 'rgba(0,0,0,.42)'; for (const [x, y] of [[0, 0], [14, 0], [0, 20], [14, 20], [7, 10]]) { dot.beginPath(); dot.ellipse(x, y, 3.4, 2.6, 0, 0, 7); dot.fill(); } const holes = g.createPattern(net, 'repeat');
+  const piece = (d) => { for (const o of [-W, 0, W]) { const q = new Path2D(d); g.save(); g.translate(o, 0); g.save(); g.clip(q); g.fillStyle = mesh; g.fillRect(0, 0, W, H); g.fillStyle = holes; g.fillRect(0, 0, W, H); g.restore(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 24; g.stroke(q); g.strokeStyle = pipe; g.lineWidth = 14; g.stroke(q); g.restore(); } };
   const Y = (v) => (1 - v) * H; piece(`M-10 ${Y(-0.05)} L-10 ${Y(0.14)} Q260 ${Y(0.24)} 512 ${Y(0.13)} Q780 ${Y(0.24)} 1034 ${Y(0.14)} L1034 ${Y(-0.05)} Z`); piece(`M180 ${Y(0.66)} Q250 ${Y(0.48)} 330 ${Y(0.47)} Q470 ${Y(0.5)} 420 ${Y(0.68)} L360 ${Y(0.9)} L230 ${Y(0.9)} Z`); piece(`M700 ${Y(0.66)} Q760 ${Y(0.48)} 840 ${Y(0.47)} Q980 ${Y(0.5)} 930 ${Y(0.68)} L870 ${Y(0.9)} L750 ${Y(0.9)} Z`);
   g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, Y(0.93), W, 10); return texture(c);
 }

@@ -73,7 +73,7 @@ export function shell(...parts) {
     for (let t = 0; t < I.length; t += 3) {
       a.fromBufferAttribute(P, I[t]); b.fromBufferAttribute(P, I[t + 1]); c.fromBufferAttribute(P, I[t + 2]);
       if (Math.max(a.y, b.y, c.y) < Y0 || Math.min(a.y, b.y, c.y) > Y1) continue;
-      const n = 12; for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
+      const n = Math.min(12, Math.max(1, Math.ceil(Math.sqrt(Math.max(a.distanceToSquared(b), b.distanceToSquared(c), c.distanceToSquared(a))) / 0.002))); for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
         p.set(0, 0, 0).addScaledVector(a, i / n).addScaledVector(b, j / n).addScaledVector(c, 1 - (i + j) / n);
         const y = Math.round(((p.y - Y0) / (Y1 - Y0)) * (ROWS - 1)); if (y < 0 || y >= ROWS || Math.abs(p.x) > 0.26) continue;
         const k = y * A + ((Math.round((Math.atan2(p.z - AXIS, p.x) / (2 * Math.PI)) * A) + A) % A), d = Math.hypot(p.x, p.z - AXIS); if (d > r[k]) r[k] = d;
