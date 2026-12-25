@@ -88,7 +88,7 @@ function build(k) {
   // ---- High roof --------------------------------------------------------------------------------------------
   span('gravel', 3, 26, 3.1, TOP, -20, 2, { faces: 't', tint: 0xcfd2d6 }); parapet(3, 3.3, -13.9, 2, TOP, 0.8); parapet(3, 3.3, -20, -15.7, TOP, 0.8); parapet(25.7, 26, -20, 2, TOP); parapet(3.3, 25.7, -20, -19.7, TOP); parapet(3.3, 19, 1.7, 2, TOP, 0.8); parapet(20.6, 25.7, 1.7, 2, TOP, 0.8);
   for (const [x, z] of [[8, -14.8], [14, -14.8], [20, -9], [20, -3]]) span('plate', x - 3, x + 3, TOP, TOP + 0.03, z - 0.6, z + 0.6, { faces: 't', soft: true });
-  span('brick', 15.4, 19.4, TOP, TOP + 2.6, -13.4, -10, { tint: DARK_RED, walk: false }); span('concrete', 15.1, 19.7, TOP + 2.6, TOP + 2.78, -13.7, -9.7, { tint: PALE, walk: false }); prop('door', 18.6, TOP, -9.98, { t: 0x6e3a30 });
+  span('brick', 15.4, 19.4, TOP, TOP + 2.6, -13.4, -10, { tint: DARK_RED, walk: false }); span('concrete', 15.1, 19.7, TOP + 2.6, TOP + 2.78, -13.7, -9.7, { tint: PALE, walk: false, show: 'b' }); prop('door', 18.6, TOP, -9.98, { t: 0x6e3a30 });
   thing('acunit', 7, TOP, -5, 2.2, 1.32, 0.95, 0, { w: 2.2 }); thing('acunit', 7, TOP, -7, 2.2, 1.32, 0.95, 0, { w: 2.2 }); thing('acunit', 23.4, TOP, -16.8, 2.2, 1.32, 0.95, Math.PI / 2, { w: 2.2 });
   span('brick', 10.6, 12.2, TOP, TOP + 1.9, -18.8, -17.9, { tint: DARK_RED, walk: false }); prop('vent', 11, TOP + 1.9, -18.35, { h: 0.4 }); prop('vent', 11.8, TOP + 1.9, -18.35, { h: 0.4 });
   for (const [x, z] of [[22.6, -6.4], [5, -17.6], [13.2, -1]]) { prop('skylight', x, TOP, z, { w: 1.6, d: 1.6 }); add('paint', x, TOP, z, 1.84, 0.36, 1.84, { hide: true, surf: 'metal' }); }

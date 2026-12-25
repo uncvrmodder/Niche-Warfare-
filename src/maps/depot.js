@@ -21,7 +21,7 @@ function build(k) {
   span('floor', -21.3, 15, -0.3, 0, -15.3, 9.15, fl);            // hall, west wing and platform
   span('floor', -21.3, 15, -0.3, 0, 9.15, 16.4, fl); span('floor', -9.3, 15, -0.3, 0, 16.4, 17.2, fl);
   span('gravel', 15, 21.4, PIT - 0.3, PIT, -15.3, 15.3, fl);     // track bed
-  span('concrete', 14.7, 15, PIT, -0.3, -13.2, 13.2, { faces: 'e', walk: false }); // platform edge
+  span('concrete', 14.7, 15, PIT, 0, -13.2, 13.2, { faces: 'e', walk: false }); // platform edge
   span('concrete', -11, 11, 7, 7.3, -15, 9, ce);                 // hall ceiling
   span('concrete', -21.3, -11, 7, 7.3, -15.3, 9, ce);
   span('concrete', -21.3, 11, 3.2, 3.5, 9, 12.4, ce);            // south passage
@@ -157,7 +157,7 @@ function extra({ W, quad, V, frame, YEL }) {
   // Overhead: roof trusses, the tunnel's curved lining, ducts, pipes and cable trays
   for (const z of [-12.8, -9, -5.4, 0.8, 4.6, 7.8]) { W.box('paint', 22, 0.09, 0.16, 0, 6.05, z, 0x3c4044); W.box('paint', 22, 0.09, 0.16, 0, 6.85, z, 0x3c4044); for (let x = -11; x < 10.9; x += 1.1) { const up = Math.round((x + 11) / 1.1) % 2; W.tube('paint', 0.03, [x, up ? 6.1 : 6.88, z], [x + 1.1, up ? 6.88 : 6.1, z], 0x3c4044, { n: 5 }); } }
   for (let z = -13; z < 9; z += 5.4) W.box('paint', 9.8, 0.24, 0.14, -16, 6.72, z, 0x3c4044);
-  { const cx = 16.35, cy = 2.9, rx = 5.2, ry = 2.5, n = 12, X = (a) => cx + Math.cos(a) * rx, Y = (a) => cy + Math.sin(a) * ry; for (let i = 0; i < n; i++) { const a = Math.PI * i / n, b = Math.PI * (i + 1) / n; quad('concrete', V(X(a), Y(a), -15), V(0, 0, 30), V(X(b) - X(a), Y(b) - Y(a), 0), 0xd8d2c6); }
+  { const cx = 16.35, cy = 3.3, rx = 5.2, ry = 2.07, n = 18, soft = (v) => Math.sign(v) * Math.abs(v) ** 0.27, X = (a) => cx + soft(Math.cos(a)) * rx, Y = (a) => cy + soft(Math.max(0, Math.sin(a))) * ry; for (let i = 0; i < n; i++) { const a = Math.PI * i / n, b = Math.PI * (i + 1) / n; quad('concrete', V(X(a), Y(a), -15), V(0, 0, 30), V(X(b) - X(a), Y(b) - Y(a), 0), 0xd8d2c6); }
     for (let z = -13.5; z < 15; z += 3) for (let i = 0; i < n; i++) { const a = Math.PI * i / n, b = Math.PI * (i + 1) / n; W.tube('concrete', 0.13, [X(a), Y(a), z], [X(b), Y(b), z], 0xcfc8bb, { n: 6 }); }
     for (const [dy, t, r] of [[0, 0x6d3a24, 0.07], [0.22, 0x394850, 0.05], [0.36, 0x222325, 0.03]]) W.tube('paint', r, [21.28, 3.35 + dy, -15], [21.28, 3.35 + dy, 15], t); }
   const duct = 0x9aa0a2; W.box('paint', 0.62, 0.5, 23.4, -9.9, 5.4, -3, duct); W.box('paint', 20, 0.42, 0.5, 0, 5.45, -14.5, duct); for (let z = -13; z < 9; z += 2.4) W.box('paint', 0.68, 0.56, 0.06, -9.9, 5.37, z, 0x7c8284);

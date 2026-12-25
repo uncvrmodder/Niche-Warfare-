@@ -1,6 +1,6 @@
 # Niche Warfare
 
-A first-person shooter for the browser: Depot 9, an underground freight depot, played against bots or online with friends, in VR, on a computer or on a phone.
+A first-person shooter for the browser on three maps (an underground freight depot, rooftops at night and an empty shopping centre), played against bots or online with friends, in VR, on a computer or on a phone.
 
 ## Play
 
@@ -10,6 +10,8 @@ For WebXR on a headset, use an HTTPS address.
 - **Solo:** pick one to five opponents and Easy, Normal or Hard.
 - **With friends:** press **New private room**, then **Copy invite link** and send it. Friends who open the link land in the same room. Four people fit in a room, and whoever opens it chooses how many bots fill in. Leave the code blank for the PUBLIC room. Anyone with the code can join.
 - First to 20 kills or the most after 8 minutes wins, then the next round starts by itself. Everyone has 100 health, which comes back after five seconds without a hit. A new life starts with a short shield that drops when you fire.
+- The map changes after every match, and so do its loose cover and starting places. Pick a map by hand on the front screen, or leave it on Random.
+- Blood can be set to full, low or off in the pause menu. Guns are held back by walls, on every device.
 - Each character carries their own gun. Change character from the pause menu, also mid-match.
 
 | Action | VR | Desktop | Phone |
@@ -40,23 +42,23 @@ The match
 - `multiplayer.js` handles rooms, and `server.cjs` serves the game and the WebSocket. The server decides every hit, looking back at where people were on the shooter's screen.
 - `src/bots.js` plays the bots, `src/nav.js` holds their routes, and `src/weapons.js` turns the numbers in `src/guns.js` into shots.
 
-The map
-- `src/arena.js` is the plan of the depot: walls, cover, lamps, spawns and routes. `src/physics.js` handles walking and bullets.
-- `src/geometry.js` turns the plan into shapes, `src/world.js` draws them with the baked light and the mirror, and `src/decals.js` places signs and graffiti.
+The maps
+- `src/maps/` holds one plan per map (walls, lamps, rooms, starting places) with its signs beside it. The `slots` list at the end of a plan says what cover may stand where. `src/maps.js` picks the cover for a match from a seed, so everyone in a room gets the same layout, and throws away any layout that blocks a route.
+- `src/geometry.js` turns a plan into shapes, `src/world.js` draws them with the baked light, and `src/sky.js` draws the city or the clouds. `src/physics.js` handles walking and bullets, and `src/hold.js` keeps guns and hands out of walls.
 
 What you see and hear
 - `src/main.js` ties everything together: movement, VR, aiming, recoil and the screens. `src/reload.js` moves the free hand and the gun parts during a reload. `src/ui.js` draws every menu and the match display, and `src/stage.js` lights the character on the front screen and takes everyone's portrait. `src/net.js` joins a match.
 - `src/people.js` moves other players and hands the fallen to `src/ragdoll.js`. `src/light.js` makes simple copies of characters for far away and for headsets.
-- `src/vfx.js` draws flashes, tracers, sparks, dust, shells and bullet holes. `src/sfx.js` plays the sounds with distance, walls and room echo.
+- `src/vfx.js` draws flashes, tracers, sparks, dust, shells and bullet holes. `src/blood.js` handles spray, stains and marks on clothes. `src/sfx.js` plays the sounds with distance, walls and room echo.
 - `src/avatar.js`, `src/looks.js` and `src/textures.js` build the characters and wardrobe. `src/body.js` unpacks the body and garment meshes in `src/assets/`, `src/outfit.js` dresses a character in them, `src/fabric.js` holds the cloth and skin materials, and `src/shapes.js` the shared sweeps.
 - `src/hair.js` grows the hair.
 - `src/guns.js` lists every weapon's numbers and `src/gun.js` builds the guns.
 - `src/hands.js` poses the hands. Every gun has its own grip, trigger finger and support hand, fitted to the gun's shape and packed in `src/assets/hands.js`.
 
-After changing the map in `src/arena.js`, bake again:
+After changing a map, bake it again (`<map>` is depot, rooftops or mall). Moving only the cover in `slots` needs step 1 alone:
 
 1. `node tools/bake-nav.mjs` for the bots' routes.
-2. `node --import ./tools/three.mjs tools/bake-light.mjs <folder>`, then `python3 tools/bake-light.py <folder>` for the light (several minutes; needs numpy, numba and pillow).
+2. `node --import ./tools/three.mjs tools/bake-light.mjs <map> <folder>`, then `python3 tools/bake-light.py <folder>` for the light (several minutes; needs numpy, numba and pillow).
 
 `tools/bake-textures.py`, `tools/bake-decals.mjs` and `tools/bake-sounds.py` make the surfaces, signs and sounds in `src/media/`. The game itself needs none of these tools.
 

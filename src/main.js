@@ -12,7 +12,7 @@ import { People, acquire, release, poseOn, muzzleOf, surfaceUnder, ground } from
 import { Sfx } from './sfx.js';
 import { Vfx } from './vfx.js';
 import { Blood, LEVELS as BLOOD } from './blood.js';
-import { aside, drop, stopAtWalls } from './hold.js';
+import { aside, clear, drop, stopAtWalls } from './hold.js';
 import { UI, loadFonts } from './ui.js';
 import { freeHand, workGun, CUES, styleOf } from './reload.js';
 import { STAGE, atEase, lightStage, haze, Photos } from './stage.js';
@@ -71,14 +71,17 @@ function dress() {
 }
 // Building a character takes a moment, so it happens in quiet seconds on the menu and behind a short wait before a match, never in a fight.
 const built = new Set(); let crew = [], quiet = 0;
-function build(who, fit) { const k = who + ':' + fit; if (built.has(k)) return; built.add(k); const a = acquire(who, fit); a.group.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const t of [m.map, m.normalMap, m.roughnessMap, m.bumpMap, m.alphaMap]) if (t?.image?.width) renderer.initTexture(t); }); if (mode === 'menu') photos.take(a, who, fit); release(a); }
+function build(who, fit) { const k = who + ':' + fit; if (built.has(k)) return; built.add(k); const a = acquire(who, fit); a.group.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const t of [m.map, m.normalMap, m.roughnessMap, m.bumpMap, m.alphaMap]) if (t?.image?.width) renderer.initTexture(t); }); if (mode === 'menu') { photos.take(a, who, fit); shelve(a, k); } release(a); }
+function shelve(a, k) { // a phone cannot hold all fifteen at once: give back the memory of anyone who is not on the platform; they are loaded again before a match
+  if (!phone || k === set.who + ':' + set.fit) return; built.delete(k); a.holder.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) for (const t of Object.values(m)) if (t?.isTexture) t.dispose(); });
+}
 function snapHere() { // while choosing in a headset: photograph only people who are already built, so nothing stutters
   const k = [[set.who, set.fit], ...ids.map((i) => [i, 0])].find(([w, f]) => built.has(w + ':' + f) && !photos.has(w, f)); if (k) { const a = acquire(...k); photos.take(a, ...k); release(a); }
 }
 const again = new Set(); // cloth folds arrive late, so everyone is photographed a second time
 function rehearse() { // one small job at a time while nobody is fighting
-  const cur = [set.who, set.fit]; if (!photos.has(...cur)) { built.delete(cur.join(':')); return build(...cur); } const next = ids.find((k) => !built.has(k + ':0') || !photos.has(k, 0)); if (next) { built.delete(next + ':0'); return build(next, 0); }
-  if (clockT > 6) for (const k of [...ids.map((i) => i + ':0'), cur.join(':')]) if (!again.has(k)) { again.add(k); const [w, f] = k.split(':'), a = acquire(w, +f); photos.take(a, w, +f); release(a); return; }
+  const cur = [set.who, set.fit]; if (!photos.has(...cur)) { built.delete(cur.join(':')); return build(...cur); } const next = ids.find((k) => (!phone && !built.has(k + ':0')) || !photos.has(k, 0)); if (next) { built.delete(next + ':0'); return build(next, 0); }
+  if (clockT > 6) for (const k of [...ids.map((i) => i + ':0'), cur.join(':')]) if (!again.has(k)) { again.add(k); const [w, f] = k.split(':'), a = acquire(w, +f); photos.take(a, w, +f); shelve(a, k); release(a); return; }
 }
 const podium = () => mode === 'flat' && !!results && !sheet; // the winner stands under the lamp between matches
 const staged = () => mode === 'menu' || (mode === 'flat' && sheet === 'menu') || podium(); // someone stands on the lit platform
@@ -213,7 +216,7 @@ function updateVR(dt) {
   // Second hand on a long gun: the barrel follows the line between the hands.
   if (R && L && g.support) { const want = V(...g.support).applyQuaternion(R.q).add(R.p), grip = (left.pad.buttons[1]?.value ?? 0) > 0.5; if (grip && (updateVR.two ? Math.abs(L.p.distanceTo(R.p) - V(...g.support).length()) < 0.28 : want.distanceTo(L.p) < 0.2)) { updateVR.two = true; const d = L.p.clone().sub(R.p).normalize(), base = V(...g.support).normalize().applyQuaternion(R.q); if (d.dot(base) > 0.5) R.q.premultiply(Q().setFromUnitVectors(base, d)); L = support(R, g); } else updateVR.two = false; }
   // The hands and the gun stop at walls even when the real hands go on, and slide back out smoothly.
-  const hold = (h, tip, k) => { const o = h && !still ? stopAtWalls(eye.p, h.p, tip) : { x: 0, y: 0, z: 0 }, was = (updateVR[k] ??= V()), t = V(o.x, o.y, o.z); if (t.length() >= was.length()) was.copy(t); else was.lerp(t, 1 - Math.exp(-dt * 13)); if (h && was.lengthSq() > 1e-8) h.p.add(was); return t.length(); };
+  const hold = (h, tip, k) => { const o = h && !still ? stopAtWalls(eye.p, h.p, tip) : { x: 0, y: 0, z: 0 }, was = (updateVR[k] ??= V()), t = V(o.x, o.y, o.z); if (t.length() >= was.length()) was.copy(t); else was.lerp(t, 1 - Math.exp(-dt * 13)); if (h && !still && was.distanceToSquared(t) > 1e-8) { const a = h.p.clone().add(was), b = V(tip.x, tip.y, tip.z).add(was); if (!clear({ x: eye.p.x, y: eye.p.y - 0.16, z: eye.p.z }, a) || !clear(a, b)) was.copy(t); } if (h && was.lengthSq() > 1e-8) h.p.add(was); return t.length(); };
   if (R) { const push = hold(R, V(...g.muzzle).applyQuaternion(R.q).add(R.p), 'offR'); if (push > 0.02 && !updateVR.touching) buzz(0.25, 25, 'right'); updateVR.touching = push > 0.02; } if (updateVR.two) L = { ...support(R, g), squeeze: L?.squeeze }; else if (L) hold(L, L.p, 'offL');
   const load = reloading > 0 ? Math.sin(Math.PI * clamp(1 - reloading / g.reload, 0, 1)) : 0, trig = right?.pad.buttons[0]?.value ?? 0; ads = updateVR.two ? 0.6 : 0;
   if (press(left, 5)) (open ? closePanel() : openPanel('pause')); updateVR.board = !!left?.pad.buttons[4]?.pressed;

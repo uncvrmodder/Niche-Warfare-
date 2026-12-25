@@ -25,7 +25,7 @@ export function build(map) {
       const [o, u, v, nn] = all[k], O = P(...o), U = T(...u), Vv = T(...v), N = T(...nn), lu = U.length(), lv = Vv.length(); if (lu < 0.01 || lv < 0.01) continue;
       let vis = 0; const m = (len) => Math.min(9, Math.max(3, Math.ceil(len / 0.8))), mu = m(lu), mv = m(lv);
       for (let i = 0; i < mu && !vis; i++) for (let j = 0; j < mv && !vis; j++) { const p = O.clone().addScaledVector(U, (i + 0.5) / mu).addScaledVector(Vv, (j + 0.5) / mv).addScaledVector(N, 0.012); if (seen(p.x, p.y, p.z) && !inside(p.x, p.y, p.z, src ?? s)) vis = 1; }
-      if (!vis) continue;
+      if (!vis && !s.show?.includes(k)) continue;
       const M = METRES[s.m], a = O.clone().sub(V()), ud = U.clone().normalize(), vd = Vv.clone().normalize();
       // World-aligned texture on fixed walls, so neighbouring pieces line up; whole faces on crates.
       const turned = Math.abs(s.r) > 1e-4, u0 = M ? (turned ? (s.x * 1.7 + s.z) % 5 : a.dot(ud)) / M : 0, v0 = M ? (turned ? 0 : a.dot(vd)) / M : 0;
