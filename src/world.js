@@ -35,15 +35,15 @@ const WOUND_GLSL = /* glsl */`
 uniform mat4 uWoundM[12]; uniform vec4 uWoundI[12]; uniform int uWoundN; float woundWet = 0.;
 float wh(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); } float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1., 0.)), f.x), mix(wh(i + vec2(0., 1.)), wh(i + 1.), f.x), f.y); }
 void wounds(vec3 p, vec3 n, inout vec3 col) {
-  for (int i = 0; i < 12; i++) { if (i >= uWoundN) break; vec3 q = (uWoundM[i] * vec4(p, 1.)).xyz; vec4 w = uWoundI[i]; float R = w.x * 2.4; if (abs(q.z) > .15 || abs(q.x) > R || abs(q.y) > R * 1.5) continue;
+  for (int i = 0; i < 12; i++) { if (i >= uWoundN) break; vec3 q = (uWoundM[i] * vec4(p, 1.)).xyz; vec4 w = uWoundI[i]; float R = w.x * 2.4; if (q.z > .3 || q.z < -.1 || abs(q.x) > R || abs(q.y) > R * 1.5) continue;
     float face = dot(normalize(mat3(uWoundM[i]) * n), vec3(0., 0., 1.)); if (face < -.1) continue; float age = w.y, grow = 1. - exp(-age * .55), dry = 1. - exp(-age / 26.), n1 = wn(q.xy * 34. + w.w), n2 = wn(q.xy * 120. + w.w * 3.), r = length(q.xy);
     vec2 e = vec2(q.x * 1.12, q.y < 0. ? q.y * mix(.95, .56, grow) : q.y * 1.2);
     #ifdef SKIN
     float s = w.x * .3 * (.45 + .55 * grow), k = smoothstep(s, s * .8, length(e) + (n1 - .5) * s * 1.1); float run = 0.; for (int j = 0; j < 2; j++) { float x = (float(j) - .4) * .011 + (wn(vec2(q.y * 40., w.w + float(j) * 9.)) - .5) * .006, l = w.x * (1.1 + float(j) * .8) * grow; run = max(run, smoothstep(.0034, .0018, abs(q.x - x)) * step(q.y, 0.) * smoothstep(-l, -l + .004, q.y)); } k = max(k, run);
     #else
-    float s = w.x * (.22 + .98 * grow), d = length(e) + (n1 - .5) * s * .75 + (n2 - .5) * s * .16, k = smoothstep(s, s * .66, d) * (.86 + .14 * n2); k = max(k, smoothstep(s * 1.03, s * .97, d) * smoothstep(s * .78, s * .98, d) * .8);
+    float s = w.x * (.22 + .98 * grow), d = length(e) + (n1 - .5) * s * .75 + (n2 - .5) * s * .16, k = smoothstep(s, s * .74, d) * (.8 + .2 * n2); k = max(k, smoothstep(s * 1.03, s * .97, d) * smoothstep(s * .82, s * .98, d) * .45);
     #endif
-    k *= smoothstep(-.1, .2, face) * smoothstep(.15, .11, abs(q.z)); vec3 blood = mix(mix(vec3(.21, .006, .006), vec3(.085, .014, .009), dry), vec3(.045, .003, .003), smoothstep(.5, 0., r / s) * .7); blood *= .75 + .25 * smoothstep(0., .3, dot(col, vec3(.33))); col = mix(col, blood, k * .95); woundWet = max(woundWet, k * (1. - dry * .75));
+    k *= smoothstep(-.1, .2, face) * smoothstep(.3, .24, q.z) * smoothstep(-.1, -.05, q.z); vec3 blood = mix(mix(vec3(.21, .006, .006), vec3(.085, .014, .009), dry), vec3(.045, .003, .003), smoothstep(.5, 0., r / s) * .7); blood *= .42 + .58 * smoothstep(0., .25, dot(col, vec3(.33))); col = mix(col, blood, k * .95); woundWet = max(woundWet, k * (1. - dry * .75));
     if (w.z > .5) { float h = r + (n2 - .5) * .0028; col = mix(col, vec3(.028, .003, .003), smoothstep(.0105, .0062, h)); col = mix(col, vec3(.004), smoothstep(.0058, .0036, h)); woundWet *= smoothstep(.0036, .0062, h); }
   }
 }`;
@@ -142,7 +142,7 @@ function patch(m) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 dw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n dw = instanceMatrix * dw;\n#endif\n dw = modelMatrix * dw; vDepotM = determinant(mat3(modelMatrix)) < 0. ? 1. : 0.; vDepotP = dw.xyz; }');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM; uniform float uGlassZ;' + LIGHT_GLSL + (clean ? '' : (kind === 'skin' ? '\n#define SKIN\n' : '\n') + WOUND_GLSL))
       .replace('#include <color_fragment>', clean ? '#include <color_fragment>' : '#include <color_fragment>\nif (uWoundN > 0) { vec3 wp = vDepotP, wq = normalize((vec4(vNormal, 0.) * viewMatrix).xyz) * (gl_FrontFacing ? 1. : -1.); if (vDepotM > .5) { wp.z = 2. * uGlassZ - wp.z; wq = vec3(wq.xy, -wq.z); } wounds(wp, wq, diffuseColor.rgb); }')
-      .replace('#include <roughnessmap_fragment>', clean ? '#include <roughnessmap_fragment>' : '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .24, woundWet * .85);')
+      .replace('#include <roughnessmap_fragment>', clean ? '#include <roughnessmap_fragment>' : '#include <roughnessmap_fragment>\n' + (kind === 'skin' ? 'roughnessFactor = mix(roughnessFactor, .24, woundWet * .85);' : 'roughnessFactor = max(roughnessFactor, woundWet * .8);'))
       .replace('#include <lights_fragment_maps>', /* glsl */`
       { vec3 dn = normalize((vec4(normal, 0.) * viewMatrix).xyz), dp = vDepotP, E, D; if (vDepotM > .5) { dn.z = -dn.z; dp.z = 2. * uGlassZ - dp.z; }
         volumeLight(dp, vec3(0.), E, D); E *= uLift; float len = min(1., length(D)), sh = 1.;
