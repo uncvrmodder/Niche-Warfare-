@@ -195,7 +195,7 @@ function updateFlat(dt) {
   const hx = lerp(0.15, 0, ads), hy = lerp(-0.17, -sight, ads), hz = lerp(-0.44, g.support ? -0.3 : -0.4, ads), away = mode === 'menu' ? { back: 0, dip: 0, side: 0 } : aside(eye.p, eye.q.toArray(), [hx, hy, hz], g.muzzle); for (const n in away) near[n] = lerp(near[n], away[n], 1 - Math.exp(-dt * (Math.abs(away[n]) > Math.abs(near[n]) ? 26 : 9))); const { back, dip, side } = near, dipped = Q().setFromAxisAngle(X, -dip), tuck = (h) => { h.p.add(V(-hx * 0.7 * side, drop(dip), back).applyQuaternion(eye.q)); h.q.multiply(dipped); return h; };
   let R = mode === 'menu' ? null : at(lerp(0.15, 0, ads) + bob * 0.006 - lo * 0.05 - lean * 0.035, lerp(-0.17, -sight, ads) + sway + Math.abs(bob) * 0.004 - lo * 0.05 + lean * (g.support ? 0.05 : 0.075), hz); if (R) tuck(R); if (R && (lo > 0.01 || lean > 0.01)) R.q.multiply(Q().setFromEuler(new THREE.Euler(-lo * 0.5 + lean * (drum ? 0.75 : 0.5), lo * 0.6 + lean * 0.22, lean * (drum ? -0.15 : -0.55), 'YXZ')));
   if (play && R) { const fire = touch ? touch.on.fire : mouse; if (cooldown <= 0 && (g.auto ? fire || click : click)) { click = false; poseMe(dt, eye, tuck(at(hx, hy, hz)), null, 1); if (pull(eye, R, support(R, g), false)) fired = 1; } }
-  finish(dt, eye, R, R && support(R, g), kick);
+  finish(dt, eye, R, R && g.support ? (dip > -0.45 && dip < 0.9 ? support(R, g) : { p: V(-0.2, -0.62, 0.02).applyQuaternion(Q().setFromAxisAngle(UP, yaw)).add(eye.p), q: eye.q.clone() }) : null, kick); // a gun held right up or down is carried in one hand
 }
 const support = (R, g) => (g.support ? { p: V(...g.support).applyQuaternion(R.q).add(R.p), q: R.q.clone() } : null);
 
