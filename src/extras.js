@@ -38,6 +38,15 @@ const slabTemple = (s, x, y, h) => { // an arm as tall as the frame is thick
 };
 const tube = (pts, r, closed = false, n = 80) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), n, r, 7, closed);
 const temple = (s, x, y, r) => tube([V(s * x, Y0 + y, bend(x) + 0.001), V(s * 0.0768, Y0 + y + 0.0005, -0.052), V(s * 0.0798, Y0 + y - 0.002, -0.012), V(s * 0.0775, Y0 + y - 0.016, 0.02)], r, false, 22);
+// A leather strap across the forehead with a buckle, a steel ring let into it and a row of eyelets.
+export function harness() { return kept('harness', () => {
+  const hide = std({ color: 0x17161a, roughness: 0.42, envMapIntensity: 0.7, side: THREE.DoubleSide }), steel = std({ color: 0xc9ccd2, roughness: 0.24, metalness: 0.95 }), N = 90, pos = [], idx = [], at = (a, y, o) => V(Math.sin(a) * (0.1025 + o), MID + 0.056 + y - 0.004 * Math.cos(a), 0.006 - Math.cos(a) * (Math.cos(a) > 0 ? 0.1185 + o : 0.137 + o)), prof = [[-0.0075, 0], [-0.007, 0.0024], [0.007, 0.0024], [0.0075, 0]], out = [];
+  for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2; for (const [y, o] of prof) { const p = at(a, y, o); pos.push(p.x, p.y, p.z); } if (i < N) for (let k = 0; k < 3; k++) { const q = i * 4 + k; idx.push(q, q + 4, q + 1, q + 1, q + 4, q + 5); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); out.push([f, hide]);
+  const place = (geo, a, y, o, m) => { const p = at(a, y, o); geo.rotateY(-a); geo.translate(p.x, p.y, p.z); out.push([geo, m]); };
+  place(new THREE.TorusGeometry(0.0132, 0.0016, 10, 32), 0.42, -0.002, 0.0046, steel); for (const s of [-1, 1]) place(new THREE.TorusGeometry(0.0085, 0.0014, 8, 24), s * 1.35, -0.008, 0.005, steel);
+  const frame = (w, h, t) => { const q = new THREE.Shape(); q.moveTo(-w, -h); q.lineTo(w, -h); q.lineTo(w, h); q.lineTo(-w, h); q.closePath(); const k = new THREE.Path(); k.moveTo(-w + t, -h + t); k.lineTo(-w + t, h - t); k.lineTo(w - t, h - t); k.lineTo(w - t, -h + t); k.closePath(); q.holes.push(k); return new THREE.ExtrudeGeometry(q, { depth: 0.0016, bevelThickness: 0.0005, bevelSize: 0.0005, bevelSegments: 2 }); }; place(frame(0.0062, 0.0105, 0.0022), -0.36, 0, 0.0042, steel); place(new THREE.BoxGeometry(0.009, 0.0013, 0.0014), -0.4, 0, 0.0052, steel);
+  for (let i = 0; i < 5; i++) place(new THREE.TorusGeometry(0.0019, 0.0006, 6, 14), -0.2 + i * 0.095, 0, 0.0029, steel); return out; }); }
 // kind: one of LENS, or 'shield', a single visor. Returns [geometry, material] pairs.
 export function eyewear({ kind = 'wrap', lens = 0x0a0a0c, low = null, frame = 0x101012, mirror = false, clear = false, up = false, down = 0 }) {
   if (down) return kept('down' + down + kind + lens + frame, () => eyewear({ kind, lens, low, frame, mirror, clear }).map(([g, m]) => [g.clone().translate(0, -down, 0), m]));

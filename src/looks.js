@@ -53,6 +53,7 @@ const GOLDTIP = { cut: 'dreads', root: '#1a120d', mid: '#b07f3e', tip: '#ecc878'
 const GINGER = { cut: 'dreads', root: '#24150d', mid: '#a4632c', tip: '#c47f3c', tips: ['#c47f3c', '#ab6a30', '#d6954c'], count: 190, thick: 0.0049, regrow: 0.2, front: 0.004, sides: -0.085, back: -0.1, split: 0.8, kinks: 1.2, seed: 31 };
 const JET = { ...GINGER, root: '#120d0b', mid: '#2c1f17', tip: '#392920', tips: ['#392920', '#2c1f17'], seed: 37 };
 
+const SHAGLOCS = { cut: 'locs', root: '#0d0b0b', kinds: [['#191516', 3], ['#221c1b', 2]], count: 158, thick: 0.0046, rise: 0.6, room: 1.8, part: 0.05, line: 0.002, even: 0.55, wander: 0.7, forward: 0.5, crown: 26, front: -0.19, sides: -0.2, back: -0.2, ragged: 0.04, open: 0.053, ends: 0.8, seed: 47, strays: [[-0.66, -0.05, 0.034, 0.6], [-0.55, -0.045, 0.05, 0.56], [-0.45, -0.036, 0.046, 0.6], [-0.35, -0.03, 0.054, 0.54], [-0.26, -0.022, 0.049, 0.6], [-0.17, -0.014, 0.057, 0.55], [-0.08, -0.007, 0.05, 0.6], [0.01, 0.001, 0.056, 0.54], [0.1, 0.008, 0.049, 0.6], [0.19, 0.016, 0.057, 0.56], [0.28, 0.023, 0.05, 0.6], [0.37, 0.031, 0.055, 0.54], [0.46, 0.038, 0.047, 0.6], [0.56, 0.045, 0.051, 0.56], [0.66, 0.05, 0.034, 0.6]], make: { twist: 0.016, deep: 0.4, sides: 5, step: 0.0078, stray: 0.95 } };
 const SPECS = { kind: 'specs', clear: true, lens: 0xdfe6ea, frame: 0x0b0b0d, down: 0.004 };
 const PICKED = { cut: 'round', root: '#0d0908', mid: '#1a120e', tip: '#2e2019', len: 0.024 };
 
@@ -274,6 +275,24 @@ export const LOOKS = {
       { name: 'Hawk shirt', hair: CLIPPED, eyewear: TINTED, watch: 'steel', belt: { color: 0x17181b }, top: { color: '#1b1c20', art: 'rodeo', sleeves: true, cut: 'knit', weave: 'jersey' }, pants: { kind: 'jeans', wash: 'khaki' }, shoes: { color: 0x17181a, panel: 0x232427, sole: 0xe0a02a, lace: 0x17181a, stripe: 0xe0a02a } },
       { name: 'Blue polo', hair: CLIPPED, eyewear: TINTED, chain: 'cross', watch: 'steel', top: { color: '#8fb0dc', art: 'polo', tip: '#f4f4ef' }, pants: { kind: 'jeans', wash: 'khaki' }, shoes: { color: 0xe9e6df, panel: 0xcfcbc2, sole: 0xf0ede4, lace: 0xf0ede4 } },
       { name: 'Island shirt', hair: CLIPPED, eyewear: GREY, chain: 'rope', watch: 'steel', top: { color: '#b3261f', art: 'open', under: '#f0eee8', plain: true, check: { kind: 'hibiscus', ground: '#4a1512', petals: ['#d5362a', '#e2571f', '#f0b23c'], leaf: '#8e211b' } }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8, sole: 0xe9e6df } },
+    ],
+  },
+  jaydes: {
+    name: 'Jaydes', gun: 'heartthrob', skin: 0xc28f6e, ears: true, facialHair: 'thin', slim: 0.026, narrow: 0.94,
+    studsAt: [[0.0475, -0.0125, 0.0014], [0.0535, -0.0055, 0.0014], [-0.0475, -0.0125, 0.0014], [-0.0535, -0.0055, 0.0014], [0.0145, -0.0775, 0.0013], [-0.0145, -0.0775, 0.0013]],
+    face: { // broad flat cheekbones running down to a neat pointed chin, a soft round nose, full lips
+      smoothCheeks: true, soft: 0.6, build: { bone: 1.5, hollow: 0.5, ridge: 0.5, brow: 0.8, hood: 1.5, corner: 0.1 },
+      form: { forehead: 2, nose: 0.6, lip: 0, chin: 2, temple: 0, cheek: 0.045, jaw: -0.055, chinW: -0.09, noseW: 0.1, bridgeW: 0.12, bridge: -0.6, tip: 1, tipUp: 0.3, mouthW: 0.05, lips: 0.24, pout: 1.6, eyes: 0.03, apart: 0.6, tilt: 0.5, brow: 0.6, chinOut: 0.6, fat: 0 },
+      skull: nettFace.skull, jaw: nettFace.jaw, profile: nettFace.profile, reach: nettFace.reach,
+      lips: xavFace.lips.map(([x, a, b, c]) => [x * 0.98, a + 0.08 * (1 - x / 2.5), b, c - 0.14 * (1 - x / 2.5)]), nose: { width: 1.12, lift: 0.0012, round: 0.0026 },
+    },
+    iris: ['#2b1910', '#23140d', '#0f0805'],
+    paint: { base: '#cd9c79', neck: '#c28f6e', under: '176,112,82,0.35', shine: '232,180,146,0.4', flush: 0.3, lipTop: '#ad6a62', lipLow: '#d98f8a', lipEnd: '156,100,82,0.8', lipEndLow: '174,112,96,0.7', brow: [28, 19, 15], browWidth: 1.2, eyeShine: 0.3, brows: { y: 1.78, arch: 0.26, drop: 0.1, from: 1.2, thick: 0.4, long: 3.9, soft: true }, eyes: 'almond', heavy: 0.55, planes: 0.45, socket: 0.6, eyeWidth: 0.96, eyeHeight: 1.0 },
+    fits: [
+      { name: 'Miami red', hair: SHAGLOCS, chain: 'collar', top: { color: '#a5121f', art: 'button', neckline: '#c28f6e', sleeves: true, cut: 'knit', weave: 'jersey', slim: 0.9, roughness: 0.5 }, pants: { kind: 'jeans', wash: 'dusty' }, shoes: { color: 0x17181a, stripe: 0x2a2b2e, sole: 0x1b1b1e, lace: 0x1d1e21 } },
+      { name: 'Fur coat', hair: SHAGLOCS, harness: true, ruff: { color: '#7b5f3e', dark: '#4a3520', light: '#c2a272' }, chain: 'collar', top: { color: '#6d5233', art: 'open', under: '#c28f6e', net: true, sleeves: true, bulk: 0.012, check: { kind: 'fur', ground: '#7b5f3e', bars: '#5c4429', light: '#b8996a' } }, pants: { kind: 'jeans', wash: 'black', slim: 0.8 }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
+      { name: 'Patched tweed', hair: SHAGLOCS, top: { color: '#5a4636', art: 'open', under: '#eceae5', placket: true, patches: true, sleeves: true, cut: 'knit', weave: 'jersey', check: { kind: 'tweed', ground: '#7a6048', dark: '#2c211b' } }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8, sole: 0xe9e6df } },
+      { name: 'Red scarf', hair: SHAGLOCS, scarf: '#7c1a22', top: { color: '#19191c', art: 'open', under: '#e6e2da', print: 'choir', knitted: true, sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', wash: 'grey' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8, sole: 0xe9e6df } },
     ],
   },
 };

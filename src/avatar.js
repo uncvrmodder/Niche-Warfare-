@@ -11,7 +11,7 @@ import { clipped, bristles, bristleMaterial, roundTop, haircut, hairMaterial, un
 import { V, X, Z, BACK, NAMES, frame, sample } from './shapes.js';
 import { LOOKS } from './looks.js';
 import { warp, reshape } from './form.js';
-import { eyewear, cap, crown } from './extras.js';
+import { eyewear, cap, crown, harness } from './extras.js';
 
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 export const EYE_HEIGHT = 1.66;
@@ -501,6 +501,7 @@ export class Avatar {
     if (fit.eyewear) for (const [g, m] of eyewear(fit.eyewear)) { const e = put(g, m); if (m.transparent) e.castShadow = false; }
     if (fit.cap) for (const [g, m] of cap(fit.cap)) put(g, m);
     if (fit.crown) for (const [g, m] of crown()) put(g, m);
+    if (fit.harness) for (const [g, m] of harness()) put(g, m);
     for (const [x, y, r = 0.00125] of look.studsAt ?? []) put(new THREE.SphereGeometry(r, 12, 8), a.metal.clone(), ...surface(x, y).toArray());
     if (look.piercings) accessories(put, fit, surface);
     if (look.septum) put(septumRing(surface(0.0001, -0.0466)), std({ color: fit.septum ?? look.septum.color, metalness: fit.septum ? 0.95 : 0.1, roughness: 0.3 }));
