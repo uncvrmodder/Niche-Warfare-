@@ -7,9 +7,11 @@ import { hold } from './hands.js';
 import { HINGES, TWISTS, untwist, JOINTS as J, HAND_REST } from './body.js';
 import { dress, skinSet, METAL } from './outfit.js';
 import { skin } from './fabric.js';
-import { haircut, hairMaterial, underlay, underMaterial, headband, shaved, ropeMaterial } from './hair.js';
+import { haircut, hairMaterial, underlay, underMaterial, headband, shaved, ropeMaterial, headscarf } from './hair.js';
 import { V, X, Z, BACK, NAMES, frame, sample } from './shapes.js';
 import { LOOKS } from './looks.js';
+import { warp, reshape } from './form.js';
+import { eyewear, cap, crown } from './extras.js';
 
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 export const EYE_HEIGHT = 1.66;
@@ -400,8 +402,8 @@ function headAssets(id) {
   };
 }
 const hairCache = {};
-function hair(kind, hat) {
-  if (kind.cut) { const key = JSON.stringify(kind) + !!hat; return hairCache[key] ??= { cut: kind, geo: haircut(kind.cut, { ...kind, hat: !!hat }), shell: hat ? beanieGeometry() : null }; }
+function hair(kind, hat, cap) {
+  if (kind.cut) { const key = JSON.stringify(kind) + !!hat + !!cap; return hairCache[key] ??= { cut: kind, geo: haircut(kind.cut, { ...kind, hat: !!(hat || cap) }), shell: hat ? beanieGeometry() : null }; }
   if (hairCache[kind]) return hairCache[kind];
   if (['locs','crop','platinum'].includes(kind)) return hairCache[kind] = styledHair(kind);
   if (kind === 'twists') return hairCache[kind] = { geo: twists(), shell: afroShell() };
@@ -418,14 +420,14 @@ function assets(id, fitIndex) {
   const look = LOOKS[id], fit = look.fits[fitIndex], H = headAssets(id);
   const { body, chain } = dress(look, fit, H);
   const knit = fit.hat && fit.hair !== 'beanie' ? TX.knitTexture(fit.hat,fit.emblem) : null;
-  return bodies[key] = { ...H, knit, body, chain, metal: METAL.silver, hair: hair(fit.hair, fit.hat), look, fit };
+  return bodies[key] = { ...H, knit, body, chain, metal: METAL.silver, hair: hair(fit.hair, fit.hat, fit.cap), look, fit };
 }
 
 export class Avatar {
   constructor(id = 'nettspend', fitIndex = 0) {
     const a = assets(id, fitIndex), { look, fit } = a;
     this.group = new THREE.Group();
-    this.bones = {}; this.slim = look.slim ?? 0.014; // how much narrower the shoulders are than the base body's, on each side
+    this.bones = {}; this.slim = look.slim ?? 0.014; this.shrug = look.shrug ?? 0; // how much narrower the shoulders are than the base body's, on each side
     for (const n of NAMES) { const b = this.bones[n] = new THREE.Bone(); b.position.copy(J[n]); this.group.add(b); }
     this.group.updateMatrixWorld(true);
     const hinges = HINGES.map(([a, b]) => { const h = new THREE.Bone(), A = this.bones[a], B = this.bones[b]; h.updateMatrix = function () { this.position.copy(B.position); this.quaternion.slerpQuaternions(A.quaternion, B.quaternion, 0.5); this.matrix.compose(this.position, this.quaternion, this.scale); }; h.position.copy(J[b]); this.group.add(h); return h; });
@@ -440,9 +442,9 @@ export class Avatar {
       this.group.add(m); m.bind(skeleton); if (geo.morphAttributes.position) { if (this.palms) this.palms.L = m; else this.palms = { R: m }; } // the right hand comes first
     }
     this.bones.chest.scale.x = look.narrow ?? 0.95; // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
-    const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: 0.5 }); // eye openings are cut by alpha
+    const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: look.paint.rough ?? 0.5 }); // eye openings are cut by alpha
     const long = fit.hair === 'long', capMat = std({ color: long ? 0xa89f8c : 0x15100d, roughness: 0.9 });
-    const hairMat = a.hair.cut?.cut === 'dreads' ? ropeMaterial() : a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp', skullet: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
+    const hairMat = ['dreads', 'locs'].includes(a.hair.cut?.cut) ? ropeMaterial() : a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp', skullet: 'wisp', crop: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
       : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); // no shine: it turned dark curls grey
     const eyeMat = std({ map: a.iris, roughness: 0.12 });
     // Slightly larger than life, scaled about the eyes so the view still lines up.
@@ -450,8 +452,9 @@ export class Avatar {
     this.headMats = [skinMat, capMat, hairMat, eyeMat];
     const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
     put(a.head, skinMat); if (a.hair.cut) {
-      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = ['skullet', 'dreads'].includes(a.hair.cut.cut) ? (a.shaved ??= shaved(a.head, a.hair.cut.root, a.hair.cut.cut === 'dreads')) : underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial(a.hair.cut.cut)).castShadow = !a.shaved;
+      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = ['skullet', 'dreads', 'locs', 'crop'].includes(a.hair.cut.cut) ? (a.shaved ??= shaved(a.head, a.hair.cut.root, ['dreads', 'locs'].includes(a.hair.cut.cut), a.hair.cut.cut === 'crop', a.hair.cut.line)) : underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial(a.hair.cut.cut)).castShadow = !a.shaved;
       if (!a.shaved) put(new THREE.SphereGeometry(0.03, 20, 6, 0, Math.PI * 2, 0, 0.75).scale(1, 0.55, 1.2).translate(0, HEAD_MID + 0.0945, 0), capMat); // closes the crown
+      if (a.hair.cut.scarf === true) put(headscarf(), std({ map: TX.scarfTexture(), roughness: 0.78, envMapIntensity: 0.6, side: THREE.DoubleSide }));
       if (a.hair.cut.band) put(headband(), std({ map: TX.towelTexture(a.hair.cut.band), roughness: 1 }));
     }
      if (long || fit.hair === 'shag' || (a.hair.cut && !a.shaved)) put(a.cap, capMat); put(a.hair.geo, hairMat).castShadow = !!a.hair.map || !!a.hair.cut; // no received shadows: hair this close to skin only makes streaks
@@ -467,7 +470,9 @@ export class Avatar {
       }
     }
     if (look.ears) { const ear = std({ color: new THREE.Color(look.skin).multiply(new THREE.Color(0.72, 0.695, 0.677)), vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }), stud = a.metal.clone();
-      for (const s of [1, -1]) { const e = put(earGeometry(s), ear, s * 0.0655, HEAD_MID - 0.018, 0.006); e.rotation.x = -0.12; e.scale.setScalar(look.earSize ?? 1); put(new THREE.SphereGeometry(0.0024, 12, 8), stud, s * 0.0745, HEAD_MID - 0.043, 0.005); } }
+      for (const s of [1, -1]) { const e = put(earGeometry(s), ear, s * 0.0655, HEAD_MID - 0.018, 0.006); e.rotation.x = -0.12; e.scale.setScalar(look.earSize ?? 1); if (look.earIce) { // a cluster of stones as wide as the lobe
+          const ice = std({ color: 0xeef2f6, metalness: 0.9, roughness: 0.16, envMapIntensity: 1.6 }), at = [[0, 0, 0.0031], ...Array.from({ length: 7 }, (_, i) => [Math.cos(i * 0.898) * 0.0046, Math.sin(i * 0.898) * 0.0046, 0.0019])]; for (const [z, y, q] of at) put(new THREE.OctahedronGeometry(q, 1), ice, s * (0.0752 - 0.0012 * (q < 0.003)), HEAD_MID - 0.043 + y, 0.003 + z).rotation.set(0.4, 0.3, 0.2);
+        } else put(new THREE.SphereGeometry(0.0024, 12, 8), stud, s * 0.0745, HEAD_MID - 0.043, 0.005); } }
     if (look.shades) {
       const frame = a.metal.clone(), lens = std({ color: 0x321725, metalness: 0.46, roughness: 0.14 });
       put(new THREE.BoxGeometry(0.025,0.003,0.004),frame,0,0.105,-0.104);
@@ -489,10 +494,18 @@ export class Avatar {
       }
       put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-0.009, y0 + 0.004, -0.1035), V(0, y0 + 0.007, -0.108), V(0.009, y0 + 0.004, -0.1035)]), 10, 0.002, 6), frame);
     }
+    if (fit.eyewear) for (const [g, m] of eyewear(fit.eyewear)) { const e = put(g, m); if (m.transparent) e.castShadow = false; }
+    if (fit.cap) for (const [g, m] of cap(fit.cap)) put(g, m);
+    if (fit.crown) for (const [g, m] of crown()) put(g, m);
+    for (const [x, y, r = 0.00125] of look.studsAt ?? []) put(new THREE.SphereGeometry(r, 12, 8), a.metal.clone(), ...surface(x, y).toArray());
     if (look.piercings) accessories(put, fit, surface);
     if (look.septum) put(septumRing(surface(0.0001, -0.0466)), std({ color: fit.septum ?? look.septum.color, metalness: fit.septum ? 0.95 : 0.1, roughness: 0.3 }));
     if (look.browStud) put(new THREE.SphereGeometry(0.0012, 12, 8), a.metal.clone(), ...surface(...look.browStud).toArray());
     if (look.lipStud || fit.lipStud) put(new THREE.SphereGeometry(fit.lipStud ? 0.0017 : 0.0011, 12, 8), a.metal.clone(), ...surface(-0.0137,-0.0736).toArray());
+    const form = look.face.form; if (form) for (const m of skullGroup.children) {
+      if (m.geometry === a.eye) { warp(form, m.position); m.scale.setScalar(1 + (form.eyes ?? 0)); continue; } // eyeballs stay round
+      m.updateMatrix(); m.geometry = reshape(m.geometry, form, id, m.matrix); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
+    }
     for (const [geo, mat] of a.chain) { const m = new THREE.Mesh(geo, mat); m.position.copy(J.chest).negate(); this.bones.chest.add(m); }
     this.hands = {};
     for (const k of ['R', 'L']) { this.hands[k] = new THREE.Group(); this.group.add(this.hands[k]); }
@@ -539,7 +552,7 @@ export class Avatar {
     // Head, then a spine that leans as the player crouches.
     const head = e.clone().sub(V(0, EYE_HEIGHT - J.head.y, -0.088).applyQuaternion(q));
     const drop = clamp(J.head.y - head.y, 0, 1.2), lean = Math.min(drop * 0.9, 0.7);
-    const neck = head.clone().add(local(0, -0.068, 0.015)); // a little closer than the rest pose, for a shorter neck
+    const neck = head.clone().add(local(0, -0.068 + (this.shrug ?? 0), 0.015)); // a little closer than the rest pose, for a shorter neck
     const spineQ = yawQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X, -lean));
     const hipQ = yawQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X, -lean * 0.6));
     const spine = (joint) => neck.clone().add(joint.clone().sub(J.neck).applyQuaternion(spineQ));
@@ -569,7 +582,11 @@ export class Avatar {
 
     if (this.gun.group.parent !== this.hands.R) this.takeGun();
     // The free hand holds up a long gun, and lets go when it is taken away to reload or the player moves it off.
-    const { support } = this.gun.spec, spot = support && hands.R ? V(...support).applyQuaternion(hands.R.q).multiplyScalar(scale).add(hands.R.p) : null;
+    const { support } = this.gun.spec;
+    if (support && !hands.R) { // nobody is aiming it: a long gun is carried low across the body, muzzle down and away
+      const sway = Math.sin(this.phase) * 0.012 * this.stride, low = hips.clone().add(local(0.165, 0.135 + sway, -0.235 - this.stride * 0.02)); hands = { ...hands, R: { p: low.multiplyScalar(scale), q: yawQ.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.62, 0.72, 0.12, 'YXZ'))) } };
+    }
+    const spot = support && hands.R ? V(...support).applyQuaternion(hands.R.q).multiplyScalar(scale).add(hands.R.p) : null;
     if (spot && !hands.L) hands = { R: hands.R, L: { p: spot, q: hands.R.q } };
     const ease = (now, want, rate) => now + (want - now) * (1 - Math.exp(-dt * rate));
     this.under = ease(this.under, spot && hands.L.p.distanceTo(spot) < 0.05 * scale ? 1 : 0, 16); this.squeeze = ease(this.squeeze, hands.L?.squeeze ?? 0, 22);
@@ -583,13 +600,13 @@ export class Avatar {
         if (held) { open.p.lerp(held.p, w); open.q.slerp(held.q, w); } hq = gq.clone().multiply(open.q); wrist = open.p.applyQuaternion(gq).add(at);
       } else { // hang at the side, swinging with the walk
         const swing = Math.sin(this.phase + (s > 0 ? Math.PI : 0)) * 0.35 * this.stride;
-        const d = local(s * 0.21, -1, -0.1 - swing).normalize();
+        const d = local(s * (this.a?.fit?.top?.slim ? 0.115 : 0.15), -1, -0.1 - swing).normalize();
         wrist = shoulder.clone().addScaledVector(d, 0.52); hq = handFrame(d, local(0, 0, -1));
       }
       const low = clamp((shoulder.y - wrist.y) / 0.42, 0, 1); shoulder.add(local(-s * (0.009 * low + this.slim), -0.017 * low - this.slim * 0.4, 0)); // shoulders slope when the arms are down
       const reach = wrist.clone().sub(shoulder), far = reach.length() - (UPPER + FORE);
       if (far > 0) shoulder.addScaledVector(reach.normalize(), Math.min(far, 0.06));
-      const A = this.limb(shoulder, wrist, UPPER, FORE, local(s * 0.45, -1, 0.35));
+      const A = this.limb(shoulder, wrist, UPPER, FORE, local(s * (hands[k] ? 0.45 : 0.2), hands[k] ? -1 : -0.3, hands[k] ? 0.35 : 1));
       this.setBone('arm' + k, shoulder, frame(A.mid.clone().sub(shoulder), A.out).multiply(ARM_BIND[k]));
       this.setBone('fore' + k, A.mid, frame(wrist.clone().sub(A.mid), A.out).multiply(FORE_BIND[k]));
       this.setBone('hand' + k, wrist, hq.clone().multiply(HAND_BIND[k]));

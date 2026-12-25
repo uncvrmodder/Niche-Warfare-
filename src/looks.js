@@ -47,6 +47,11 @@ const TAIL = { cut: 'skullet', root: '#231b17', mid: '#46362b', tip: '#6b5241', 
 
 const HONEY = { cut: 'dreads', root: '#3a281a', mid: '#e0b468', tip: '#ecca8c', tips: ['#a8948f', '#c79d62', '#f0d6a0', '#d3aa6c', '#b98f58'], count: 215, thick: 0.0049, regrow: 0.24, back: -0.1, sides: -0.078 };
 
+const LONGLOCS = { cut: 'locs', root: '#0c0a0a', kinds: [['#181516', 3], ['#1f1b1b', 2]], count: 104, thick: 0.0059, rise: 0.45, room: 1.0, part: 0.02, line: 0.008, even: 0.85, wander: 0.4, forward: 0.42, crown: 10, front: -0.235, sides: -0.24, back: -0.23, ragged: 0.026, open: 0.057, ends: 0.75, seed: 11, make: { twist: 0.02, deep: 0.46, sides: 7, step: 0.0058, stray: 0.3 } };
+
+const GOLDTIP = { cut: 'dreads', root: '#1a120d', mid: '#b07f3e', tip: '#ecc878', tips: ['#e0b866', '#c99a4e', '#edcf90'], count: 165, thick: 0.0048, regrow: 0.24, ends: 0.45, front: -0.1, sides: -0.15, back: -0.15, clear: 0.62, drape: 0.7, kinks: 1.4, scarf: true, make: { stray: 0.15 }, seed: 23 };
+const GINGER = { cut: 'dreads', root: '#24150d', mid: '#a4632c', tip: '#c47f3c', tips: ['#c47f3c', '#ab6a30', '#d6954c'], count: 190, thick: 0.0049, regrow: 0.2, front: 0.004, sides: -0.085, back: -0.1, split: 0.8, kinks: 1.2, seed: 31 };
+const JET = { ...GINGER, root: '#120d0b', mid: '#2c1f17', tip: '#392920', tips: ['#392920', '#2c1f17'], seed: 37 };
 
 export const LOOKS = {
   nettspend: {
@@ -179,19 +184,56 @@ export const LOOKS = {
     ],
   },
   bleood: {
-    name: 'Bleood', gun: 'redwood', skin: 0x74503c, ears: true, facialHair: 'thin', handInk: { R: 'star', L: 'clef' }, slim: 0.026, narrow: 0.93,
+    name: 'Bleood', gun: 'redwood', skin: 0x694734, ears: true, facialHair: 'thin', handInk: { R: 'star', L: 'clef' }, slim: 0.026, narrow: 0.93,
     face: {
-      smoothCheeks: true, soft: 0.7,
+      smoothCheeks: true, soft: 0.35, build: { bone: 1.8, hollow: 1.4, hood: 1, corner: 0.6 },
+      form: { forehead: 2, nose: 2.4, chin: 4.5, cheek: 0.035, jaw: -0.05, chinW: -0.07, noseW: 0.12, bridge: 0.6, mouthW: 0.05, lips: 0.14, pout: 1.2, brow: 1, chinOut: 1.4, eyes: -0.03, tilt: 0.7, fat: -1.4 },
       skull: xavFace.skull.map(([y, w, f, b]) => [y, w * (y < -0.05 ? 0.975 : 1), f, b]),
       jaw: xavFace.jaw.map(([x, y]) => [x * 0.95, y + 0.0006]), profile: xavFace.profile, reach: xavFace.reach,
       lips: xavFace.lips.map(([x, a, b, c]) => [x * 1.02, a + 0.05 * (1 - x / 2.5), b, c - 0.06 * (1 - x / 2.5)]), nose: { width: 1.16, lift: 0.001, round: 0.002 },
     },
     iris: ['#2c1a12', '#28170f', '#140b08'],
-    paint: { base: '#7a5540', neck: '#74503c', under: '104,64,46,0.4', shine: '178,132,104,0.4', lipTop: '#6d4238', lipLow: '#95615a', lipEnd: '104,66,52,0.8', lipEndLow: '122,80,66,0.7', brow: [20, 14, 11], browWidth: 1.1, eyeWidth: 0.98, eyeHeight: 0.92 },
+    paint: { base: '#6f4c39', neck: '#694734', under: '96,60,44,0.3', shine: '166,122,96,0.38', lipTop: '#6d4238', lipLow: '#95615a', lipEnd: '104,66,52,0.8', lipEndLow: '122,80,66,0.7', brow: [20, 14, 11], browWidth: 1.1, eyeWidth: 0.98, eyeHeight: 0.92 },
     fits: [
       { name: 'Silver sleeves', hair: HONEY, top: { color: '#17161a', art: 'varsity', bulk: 0.012, sleeves: true, roughness: 0.42, sleeve: { color: '#83858c', roughness: 0.32, metalness: 0.85 }, trim: '#111114' }, pants: { kind: 'jeans', wash: 'black', slim: 0.74 }, shoes: { kind: 'sheepskin', color: 0x1a1a1d, wool: 0x2a2a2e, sole: 0x141416 } },
       { name: 'Blackout tee', hair: HONEY, watch: 'steel', top: { color: '#17171a', art: 'blackout' }, pants: { kind: 'jeans', wash: 'black', slim: 0.74 }, shoes: { kind: 'sheepskin', color: 0x1a1a1d, wool: 0x2a2a2e, sole: 0x141416 } },
       { name: 'Work shirt', hair: HONEY, watch: 'steel', top: { color: '#34383e', art: 'work', sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', wash: 'black', slim: 0.74 }, shoes: { kind: 'sheepskin', color: 0x1a1a1d, wool: 0x2a2a2e, sole: 0x141416 } },
+    ],
+  },
+  che: {
+    name: 'Che', shrug: 0.009, gun: 'deadweight', skin: 0xb1846a, ears: true, earIce: true, handInk: { R: 'star', L: 'clef' }, slim: 0.03, narrow: 0.94,
+    moles: [[1.1, 4.0, 0.032], [4.3, -3.4, 0.03]],
+    face: { // a long slim oval: high forehead, straight nose, full lips, a clean jaw running to a narrow chin
+      smoothCheeks: true, soft: 0.7, build: { bone: 1.7, hollow: 1.6, ridge: 0.6, brow: 0.4, hood: 1.2, corner: 0.3 },
+      form: { forehead: 2, nose: -6, lip: 2.4, chin: 4, temple: -0.06, cheek: -0.08, jaw: 0, chinW: -0.02, noseW: 0, bridgeW: 0.06, bridge: 0.2, tip: 0.2, tipUp: 0.3, mouthW: -0.05, pout: 1.6, eyes: 0, apart: 0, tilt: 0.6, brow: 0.6, chinOut: 0.6, fat: -1 },
+      skull: nettFace.skull, jaw: nettFace.jaw, profile: nettFace.profile, reach: nettFace.reach,
+      lips: [[0, -5.74, -6.48, -7.66], [0.25, -5.68, -6.49, -7.66], [0.5, -5.6, -6.47, -7.64], [0.8, -5.6, -6.42, -7.55], [1.1, -5.72, -6.4, -7.4], [1.4, -5.88, -6.41, -7.18], [1.7, -6.05, -6.43, -6.95], [2.05, -6.25, -6.47, -6.72], [2.4, -6.51, -6.51, -6.51]], nose: { width: 1.03, lift: 0.0006, round: 0.0018 },
+    },
+    iris: ['#4a4a3e', '#5c5c4d', '#22221c'],
+    paint: { base: '#be8f71', neck: '#ad8166', under: '172,116,84,0.3', shine: '222,170,140,0.25', lipTop: '#98635a', lipLow: '#bd8176', lipEnd: '150,98,82,0.8', lipEndLow: '166,106,92,0.7', brow: [34, 25, 21], browWidth: 1.25, brows: { y: 1.74, arch: 0.34, drop: 0.22, from: 1.25, thick: 0.4, long: 3.8, soft: true }, eyes: 'almond', heavy: 0.62, planes: 0.8, flush: 0.14, lit: 0.55, socket: 0.5, rough: 0.74, eyeWidth: 0.92, eyeHeight: 1.02 },
+    fits: [
+      { name: 'Open bomber', hair: { ...LONGLOCS, over: 0.066 }, chain: 'cuban', eyewear: { kind: 'rect', up: true }, hood: { color: '#131315' }, top: { color: '#100f0f', art: 'open', wide: true, crop: 0.76, under: '#121214', print: 'strokes', cut: 'jacket', sleeves: true, leather: true, roughness: 0.6 }, pants: { kind: 'jeans', wash: 'dusty', stack: 0.8 }, shoes: { color: 0xd6d2cb, panel: 0x6d6966, sole: 0xe2ded4, lace: 0xdcd9d2 } },
+      { name: 'Washed green', hair: LONGLOCS, chain: 'moon', top: { color: '#6a9563', art: 'cracked', sleeves: true }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0x2a2b2e, sole: 0x1b1b1e, lace: 0x1d1e21 } },
+      { name: 'Black stage', hair: LONGLOCS, chain: 'curb', shades: {}, wristband: 0x101012, top: { color: '#141416', art: 'numb' }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0x2a2b2e, sole: 0x1b1b1e, lace: 0x1d1e21 } },
+      { name: 'Purple cowboy', hair: LONGLOCS, shades: { lens: 0x3a1210, frame: 0x24100e }, chain: 'collar', tucked: true, belt: { color: 0xe6e2d8, studs: 46 }, top: { color: '#19181b', art: 'western', edge: '#e4e1d9', sleeves: true, slim: 0.78, slimArm: 0.7, leather: true, roughness: 0.42 }, pants: { kind: 'jeans', wash: 'purple', slim: 0.74 }, shoes: { kind: 'knee', color: 0x151417, wool: 0xd9ccb0 } },
+      { name: 'Silver velvet', hair: LONGLOCS, chain: 'collar', top: { color: '#5b5d66', art: 'open', under: '#242428', print: 'crow', sleeves: true, slim: 0.9, roughness: 0.5 }, pants: { kind: 'jeans', wash: 'black', slim: 0.86 }, shoes: { color: 0x17181a, stripe: 0x2a2b2e, sole: 0x1b1b1e, lace: 0x1d1e21 } },
+    ],
+  },
+  osamason: {
+    name: 'OsamaSon', gun: 'drumline', skin: 0x775340, ears: true, handInk: { R: 'star', L: 'clef' }, slim: 0.024, narrow: 0.93,
+    face: { // a longer face with firm cheekbones
+      smoothCheeks: true, soft: 0.1, build: { bone: 2.4, hollow: 2, ridge: 0.2, brow: 1.2, hood: 1.1, corner: 1.4 },
+      form: { forehead: 3, nose: 3.2, lip: 0.8, chin: 6, temple: -0.02, cheek: 0.02, jaw: -0.06, chinW: 0.02, noseW: 0.1, tip: 0.8, mouthW: 0.02, lips: 0.12, pout: 1.6, brow: 1.8, chinOut: 1, eyes: -0.06, apart: -0.4, tilt: 0.4, fat: -2.4 },
+      skull: xavFace.skull.map(([y, w, f, b]) => [y, w * (y < -0.05 ? 0.945 : y < 0 ? 0.985 : 1), f, b]),
+      jaw: xavFace.jaw.map(([x, y]) => [x * 0.93, y - 0.0016 * Math.max(0, 1 - x / 0.04)]), profile: xavFace.profile, reach: xavFace.reach,
+      lips: xavFace.lips.map(([x, a, b, c]) => [x * 1.04, a + 0.08 * (1 - x / 2.5), b, c - 0.1 * (1 - x / 2.5)]), nose: { width: 1.18, lift: 0.0006, round: 0.0024 },
+    },
+    iris: ['#29180f', '#25150d', '#120a07'],
+    paint: { base: '#7e5945', neck: '#775340', under: '104,68,50,0.28', shine: '176,132,104,0.36', flush: 0.3, lipTop: '#6a4139', lipLow: '#8d5c55', lipEnd: '98,62,50,0.8', lipEndLow: '114,76,62,0.7', brow: [16, 11, 9], browWidth: 1.1, brows: { y: 1.55, arch: 0.32, thick: 0.27, long: 3.6 }, eyes: 'almond', eyeWidth: 0.94, eyeHeight: 0.98 },
+    fits: [
+      { name: 'Leather puffer', hair: GOLDTIP, hood: true, top: { color: '#141417', zip: true, cut: 'jacket', sleeves: true, leather: true, quilt: true, roughness: 0.4 }, pants: { kind: 'jeans', wash: 'ripped', slim: 0.74 }, shoes: { kind: 'sheepskin', color: 0x966a3a, wool: 0xbfa47c, sole: 0xa58658 } },
+      { name: 'Rose puffer', hair: GINGER, hood: true, chain: 'silver', top: { color: '#a3919a', art: 'open', under: '#131316', spikes: true, cut: 'jacket', sleeves: true, quilt: true, roughness: 0.62 }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0xd9d6cc, lace: 0x1b1b1e } },
+      { name: 'Patch parka', hair: JET, hood: true, chain: 'curb', top: { color: '#4b4a30', art: 'open', under: '#1f2338', plain: true, patch: true, sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
     ],
   },
 };
