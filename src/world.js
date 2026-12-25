@@ -135,7 +135,7 @@ const patched = new WeakSet();
 export function lit(root) { root.traverse((o) => { for (const m of [o.material].flat()) if (m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial) && !patched.has(m)) patch(m); }); return root; }
 function patch(m) {
   patched.add(m); const before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
-  const kind = key?.() ?? '', clean = m.userData.clean || kind === 'hair' || kind === 'rope'; // guns and hair take no marks
+  const kind = key?.() ?? '', clean = m.userData.clean || kind.startsWith('gun') || kind === 'hair' || kind === 'rope'; // guns and hair take no marks
   m.customProgramCacheKey = () => (key ? key() : '') + (clean ? 'depot-clean' : 'depot');
   m.onBeforeCompile = function (s, r) {
     before?.call(this, s, r); for (const k of ['uVol', 'uVolDir', 'uVol0', 'uVolS', 'uVolN', 'uGlassZ', 'uFlashP', 'uFlashC', 'uLift', 'uStage', 'uKey', 'uKeyC', ...(clean ? ['uNear'] : ['uWoundM', 'uWoundI', 'uWoundN'])]) s.uniforms[k] = shared[k];

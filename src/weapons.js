@@ -5,7 +5,7 @@ import { GUNS } from './guns.js';
 const RANGE = { pistol: 32, heavy: 36, revolver: 42, smg: 25, shotgun: 10, rifle: 50 }; // metres before damage starts to fade
 const SIGHT = { goldie: 0.0865, pump: 0.0845, stitch: 0.0865, wheel: 0.1055, nightshift: 0.1107, hopper: 0.1077, twobit: 0.077, redwood: 0.101, deadweight: 0.0995, drumline: 0.1147, headliner: 0.1362, loudmouth: 0.099, heartthrob: 0.0955, afterparty: 0.0965 }; // height of the line of sight: over the post, or through the dot
 const BUTT = { hopper: 0.23, redwood: 0.31, drumline: 0.24, headliner: 0.15, loudmouth: 0.21, nightowl: 0.21, afterparty: 0.21 }; // how far the stock reaches behind the hand
-export const TABLE = Object.fromEntries(Object.entries(GUNS).map(([id, g]) => [id, { ...g, id, sight: SIGHT[id] ?? g.sight ?? g.muzzle[1] + 0.026, hold: g.support ? Math.min(0.43, Math.max(0.3, Math.min(0.67 + g.support[2], (BUTT[id] ?? 0) + 0.2))) : 0.4, gap: g.rate, support: g.support ?? null, range: RANGE[g.sound] ?? 30, kick: g.recoil.pitch / 0.16 }]));
+export const TABLE = Object.fromEntries(Object.entries(GUNS).map(([id, g]) => [id, { ...g, id, sight: SIGHT[id] ?? g.sight ?? g.muzzle[1] + 0.026, near: id === 'loudmouth' ? 0.24 : 0.2, hold: g.support ? Math.min(0.43, Math.max(0.3, Math.min(0.67 + g.support[2], (BUTT[id] ?? 0) + 0.2))) : 0.4, gap: g.rate, support: g.support ?? null, range: RANGE[g.sound] ?? 30, kick: g.recoil.pitch / 0.16 }]));
 export const gunFor = (who) => TABLE[LOOKS[who]?.gun] ?? TABLE.goldie;
 export const ZONES = { head: 1.7, body: 1, legs: 0.75 };
 
