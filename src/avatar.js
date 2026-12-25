@@ -162,6 +162,7 @@ const lidded = (s) => { // the white darkens towards the corners and under the u
 function eyeGeometry() { // unit-mapped so the iris texture faces forward
   const g = new THREE.SphereGeometry(EYE_R, 28, 20), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / (2 * EYE_R) + 0.5, p.getY(i) / (2 * EYE_R) + 0.5);
+  const I = g.index.array, lite = []; for (let i = 0; i < I.length; i += 3) if (p.getZ(I[i]) + p.getZ(I[i + 1]) + p.getZ(I[i + 2]) > 1.2 * EYE_R) lite.push(I[i], I[i + 1], I[i + 2]); g.userData.lite = lite; // the part that shows between the lids
   return g;
 }
 
