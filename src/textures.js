@@ -141,8 +141,18 @@ export function sleeveSheen(flat, body, sleeve) {
   const [c, g] = canvas(flat.W, flat.H), M = g.createImageData(flat.W, flat.H); for (let i = 0; i < flat.W * flat.H; i++) { const d = Number.isNaN(flat.at[i * 3]) ? -1 : seamAt(flat.at[i * 3], flat.at[i * 3 + 1], flat.at[i * 3 + 2]), k = THREE.MathUtils.smoothstep(d, -0.001, 0.001); M.data.set([0, 255 * THREE.MathUtils.lerp(body.roughness, sleeve.roughness, k), 255 * (sleeve.metalness ?? 0) * k, 255], i * 4); }
   g.putImageData(M, 0, 0); const t = texture(c); t.colorSpace = THREE.NoColorSpace; return t;
 }
+// A leather jacket worn open: hide on the outside, soft matt cotton in the gap.
+export function openSheen(top, stretch) {
+  const k = 4, [c, g] = canvas(2048 / k, TOP_H / k), G = (v) => `rgb(0,${Math.round(v * 255)},0)`, pts = opening(top); g.fillStyle = G(top.roughness); g.fillRect(0, 0, c.width, c.height);
+  g.scale(1 / k, 1 / k); g.translate(1536, 330); g.scale(-stretch, 1); g.fillStyle = G(top.underRough ?? 0.93); for (const s of [-1, 1]) { g.save(); g.scale(s, 1); trace(g, pts, [[-2, pts.at(-1)[1]], [-2, -340], [118, -340]]); g.fill(); g.restore(); }
+  const t = texture(c); t.colorSpace = THREE.NoColorSpace; return t;
+}
 // Drawings of our own that can go on any shirt, centred on the chest.
 const PRINTS = {
+  letters(g) { // big worn block letters, our own words
+    g.textAlign = 'center'; g.fillStyle = '#ecebe6'; g.save(); g.scale(1, 1.25); g.font = '900 112px Arial, sans-serif'; g.fillText('NO', 0, 20); g.fillText('DAWN', 0, 122); g.restore(); g.fillRect(-150, 186, 300, 7);
+    const q = rng(77); g.fillStyle = 'rgba(20,20,23,.85)'; for (let i = 0; i < 260; i++) g.fillRect((q() - 0.5) * 380, -90 + q() * 290, 1 + q() * 5, 1 + q() * 2.5);
+  },
   strokes(g) { // dry-brush sweeps: a hill of bristle marks with a pale streak running down one side
     const r = rng(83), brush = (pts, w, rgb, a, dry) => { const n = Math.round(w * 1.5), at = (t) => { const k = Math.min(pts.length - 2, Math.floor(t * (pts.length - 1))), q = t * (pts.length - 1) - k, A = pts[Math.max(0, k - 1)], B = pts[k], C = pts[k + 1], D = pts[Math.min(pts.length - 1, k + 2)], f = (i) => 0.5 * (2 * B[i] + (C[i] - A[i]) * q + (2 * A[i] - 5 * B[i] + 4 * C[i] - D[i]) * q * q + (3 * B[i] - A[i] - 3 * C[i] + D[i]) * q ** 3); return [f(0), f(1)]; };
       for (let i = 0; i < n; i++) { const o = (i / n - 0.5) * w + (r() - 0.5) * 3, from = r() ** 2 * dry * 0.35, to = 1 - r() ** 2 * dry * 0.5; let gap = 0; g.lineWidth = 1.4 + r() * 2.2; for (let k = 0; k < 60; k++) { const t0 = from + (to - from) * (k / 60), t1 = from + (to - from) * ((k + 1.15) / 60); if (gap > 0) { gap--; continue; } if (r() < dry * 0.07) { gap = 1 + Math.floor(r() * 6); continue; } const [x, y] = at(t0), [X, Y] = at(t1), d = Math.hypot(X - x, Y - y) || 1, nx = -(Y - y) / d, ny = (X - x) / d, taper = Math.sin(Math.min(1, t0 * 3 + 0.15) * 1.57); g.strokeStyle = `rgba(${rgb},${a * (0.6 + r() * 0.4)})`; g.beginPath(); g.moveTo(x + nx * o * taper, y + ny * o * taper); g.lineTo(X + nx * o * taper, Y + ny * o * taper); g.stroke(); } } };
@@ -346,7 +356,7 @@ export function topTexture({ color, art, under, edge, lines, check, sleeve, star
     g.save(); g.translate(0, 235); g.lineJoin = 'round'; g.strokeStyle = '#ecebe6'; g.fillStyle = color; const L = [...'MOONSET'], r = rng(33); g.font = '900 132px "Arial Black", Impact, sans-serif';
     for (const pass of [0, 1]) L.forEach((c, i) => { const u = i - 3; g.save(); g.translate(u * 86, 22 * Math.sin(i * 1.7) + Math.abs(u) * 5); g.rotate(0.12 * Math.sin(i * 2.3 + 1)); g.scale(0.74 + 0.1 * Math.sin(i * 3.1), 1 + 0.16 * Math.cos(i * 2.1)); if (i === 1) { g.beginPath(); g.arc(0, -48, 50, 0.7, 5.6); g.quadraticCurveTo(6, -62, 34, -18); g.closePath(); if (pass) g.fill(); else { g.lineWidth = 20; g.stroke(); } } else if (pass) g.fillText(c, 0, 0); else { g.lineWidth = 20; g.strokeText(c, 0, 0); } g.restore(); });
     g.fillStyle = '#ecebe6'; g.font = 'italic 700 38px Georgia, serif'; g.save(); g.translate(26, 76); g.rotate(0.05); g.fillText('out till the trains start', 0, 0); g.restore();
-    g.globalCompositeOperation = 'destination-out'; g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(20,20,23,${0.2 + r() * 0.5})`; g.fillRect((r() - 0.5) * 640, -110 + r() * 210, 1 + r() * 3, 1 + r() * 2); } g.restore();
+    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(20,20,23,${0.2 + r() * 0.5})`; g.fillRect((r() - 0.5) * 640, -110 + r() * 210, 1 + r() * 3, 1 + r() * 2); } g.restore();
   } else if (art === 'cracked') { // old plastisol letters on a pigment-dyed sweatshirt, split by the wash
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); smudge(g, 2048, H, 46, 260, 'rgba(24,60,24,.16)', 'rgba(214,236,190,.13)', 31); g.restore();
     const [m, e] = canvas(720, 560), r = rng(71); e.textAlign = 'center'; e.fillStyle = '#ded6bd'; e.save(); e.translate(360, 170); e.scale(0.78, 1.12); e.font = '900 150px Impact, "Arial Black", sans-serif'; e.letterSpacing = '16px'; e.fillText('DEPOT', 8, 0); e.restore(); e.save(); e.translate(360, 430); e.scale(0.86, 1); e.font = '900 230px Impact, "Arial Black", sans-serif'; e.letterSpacing = '14px'; e.fillText('09', 7, 0); e.restore();

@@ -68,7 +68,11 @@ export const LOOKS = {
     name: 'Nettspend', gun: 'goldie', face: nettFace, skin: 0xdcb9a4, tattoos: true, lipStud: true, freckles: true, ears: false,
     iris: ['#8a9490', '#8ea0a4', '#4a5a60'],
     paint: { base: '#dfbca8', neck: '#dcb9a4', under: '255,196,170,0.95', shine: '255,236,224,0.6', lipTop: '#bd837e', lipLow: '#da8d92', lipEnd: '196,146,128,0.8', lipEndLow: '214,160,144,0.7', brow: [112, 84, 66], browWidth: 1, neckLight: { tone: 0.96, strength: 0.35 } },
-    fits: [{ name: 'Early life crisis', hair: 'long', top: { color: '#212124', art: 'crisis' }, pants: { kind: 'jeans' }, belt: true, shoes: 'boots', chain: 'gold' }],
+    fits: [
+      { name: 'Early life crisis', hair: 'long', top: { color: '#212124', art: 'crisis' }, pants: { kind: 'jeans' }, belt: true, shoes: 'boots', chain: 'gold' },
+      { name: 'Grain leather', hair: 'long', eyewear: { kind: 'slab', lens: 0x09090b, frame: 0x0a0a0c }, top: { color: '#141416', art: 'open', biker: {}, under: '#3a3a3f', sleeves: true, slim: 0.97, slimArm: 0.8, cut: 'knit', weave: 'jersey', leather: true, roughness: 0.46 }, pants: { kind: 'jeans', wash: 'grey' }, shoes: { color: 0x141416, stripe: 0xa3202a, sole: 0xe8e4da, lace: 0x141416 } },
+      { name: 'Black fur', hair: 'long', hood: true, watch: 'steel', top: { color: '#121214', art: 'open', under: '#141417', print: 'letters', sleeves: true, bulk: 0.012, check: { kind: 'fur', ground: '#121214', bars: '#08080a', light: '#3a3a40' } }, pants: { kind: 'sweats', color: '#17171a' }, shoes: { color: 0x17171a, stripe: 0x2e2e33, sole: 0x141416, lace: 0x141416 } },
+    ],
   },
   xavier: {
     name: 'xaviersobased', slim: 0.022, narrow: 0.93, gun: 'pump', 
@@ -134,7 +138,7 @@ export const LOOKS = {
     paint: { base: '#74503d', neck: '#6d4937', under: '86,46,32,0.35', shine: '205,146,110,0.42', flush: 0.3, lipTop: '#5f3a33', lipLow: '#b17a70', lipEnd: '92,52,42,0.8', lipEndLow: '118,70,60,0.7', brow: [19, 13, 11], browWidth: 1.2, eyeShine: 0.35, brows: { y: 1.66, arch: 0.24, drop: 0.12, from: 1.15, thick: 0.38, long: 3.9, soft: true }, eyes: 'almond', heavy: 0.35, planes: 0.4, socket: 0.6, eyeWidth: 0.98, eyeHeight: 1.08 },
     fits: [
       { name: 'Backstage braid', hair: BLEACHED, aviators: true, lipStud: true, chain: 'tags', wristband: true, belt: { color: 0x17171a, studs: 46 }, tucked: true, top: { color: '#15151a', art: 'open', biker: { braid: '#eceae2' }, under: '#101013', sleeves: true, slim: 0.95, slimArm: 0.78, cut: 'knit', weave: 'jersey', roughness: 0.94 }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
-      { name: 'Burgundy metal', hair: BLEACHED, lipStud: true, chain: 'silver', belt: { color: 0x7c1f22, studs: 40 }, tucked: true, top: { color: '#17151a', art: 'open', biker: {}, under: '#6a2b38', sleeves: true, slim: 0.95, slimArm: 0.74, cut: 'knit', weave: 'jersey', leather: true, roughness: 0.38 }, pants: { kind: 'jeans', wash: 'leather', slim: 0.86 }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
+      { name: 'Burgundy metal', hair: BLEACHED, lipStud: true, chain: 'silver', belt: { color: 0x7c1f22, studs: 40 }, tucked: true, top: { color: '#17151a', art: 'open', biker: {}, under: '#6a2b38', underRough: 0.42, sleeves: true, slim: 0.95, slimArm: 0.74, cut: 'knit', weave: 'jersey', leather: true, roughness: 0.38 }, pants: { kind: 'jeans', wash: 'leather', slim: 0.86 }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
       { name: 'Tour hoodie', hair: SHORTCURL, chain: 'fine', hood: true, top: { color: '#3a3f3f', art: 'open', under: '#45434a', plain: true, sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', wash: 'sand' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8 } },
       { name: 'Studio stone', hair: BLEACHED, lipStud: true, chain: 'silver', wristband: true, top: { color: '#968d80', art: 'plain', sleeves: true, weave: 'jersey' }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8 } },
       { name:'Cross zip', hair:'locs', top:{ color:'#211e21', art:'zip', sleeves:true, bulk:0.009, roughness:0.41 }, pants:{ kind:'jeans', wash:'black' }, shoes:0x19171a },
