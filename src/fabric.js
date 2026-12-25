@@ -40,8 +40,13 @@ export function cloth(options, { kind = 'jersey', repeat = [50, 30], depth = 0.5
     Object.assign(s.uniforms, { weave: { value: weave(kind) }, weaveSet: { value: new THREE.Vector4(repeat[0], repeat[1], depth, fuzz) }, rib: { value: new THREE.Vector4(...(rib ?? [2, 3, 1, 0])) } });
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D weave; uniform vec4 weaveSet, rib;')
       .replace('#include <map_fragment>', '#include <map_fragment>\nvec3 weft = texture2D(weave, vMapUv * weaveSet.xy).xyz; vec2 wide = fwidth(vMapUv * weaveSet.xy); weft = mix(weft, vec3(.5), smoothstep(.02, .055, max(wide.x, wide.y))); /* a weave finer than the pixels goes smooth instead of rippling */ float ribbed = (1. - smoothstep(1.1, 2.6, fwidth(vMapUv.x * rib.z * 6.28318))) * step(rib.x, vMapUv.y) * step(vMapUv.y, rib.y) * rib.w, ribAt = vMapUv.x * rib.z * 6.28318;\ndiffuseColor.rgb *= weft.z * 2. * (1. - ribbed * .28 * (1. - cos(ribAt)));')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(normal + tbn * vec3((weft.xy * 2. - 1.) * weaveSet.z + vec2(sin(ribAt) * ribbed, 0.), 0.));\n#endif')
-      .replace('#include <opaque_fragment>', 'outgoingLight += (reflectedLight.indirectDiffuse * 1.6 + reflectedLight.directDiffuse * .5) * weaveSet.w * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.) * smoothstep(-.12, .06, dot(normal, normalize(vViewPosition)));\n#include <opaque_fragment>');
+      .replace('#include <normal_fragment_maps>', `#ifdef USE_NORMALMAP_TANGENTSPACE
+vec3 fold = texture2D(normalMap, vNormalMapUv).xyz * 2. - 1.; float sunk = fold.z * min(1., normalScale.x); /* blue holds how deep the spot lies in a fold */ fold.z = sqrt(max(.05, 1. - dot(fold.xy, fold.xy))); fold.xy *= normalScale;
+normal = normalize(tbn * fold); normal = normalize(normal + tbn * vec3((weft.xy * 2. - 1.) * weaveSet.z + vec2(sin(ribAt) * ribbed, 0.), 0.));
+#else
+float sunk = 0.;
+#endif`)
+      .replace('#include <opaque_fragment>', 'outgoingLight += (reflectedLight.indirectDiffuse * 1.6 + reflectedLight.directDiffuse * .5) * weaveSet.w * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.) * smoothstep(-.12, .06, dot(normal, normalize(vViewPosition)));\noutgoingLight *= 1. + sunk * (sunk < 0. ? .62 : .16);\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'cloth'; m.userData.kind = kind;
   return m;
