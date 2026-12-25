@@ -146,6 +146,21 @@ const DESIGNS = {
     const arc = [], n = 9; for (let i = 0; i <= n; i++) { const a = -0.05 + (i / n) * 0.62; arc.push([0.335 - Math.cos(a) * 0.235, 0.03 - Math.sin(a) * 0.3, 0]); } const back = arc.map(([f, y], i) => [f - 0.036 + i * 0.0007, y - 0.004 - i * 0.001, 0]).reverse(); k.on('mag').side('black', [...arc, ...back], 0.0235, { bevel: 0.002, round: 0 }); for (let i = 1; i < 5; i++) { const a = arc[i * 2 - 1], b = back[n - (i * 2 - 1)]; k.side('steel', [[a[0], a[1]], [a[0] + 0.001, a[1] - 0.004], [b[0] + 0.001, b[1] - 0.004], [b[0], b[1]]], 0.0245, { bevel: 0.0006, round: 0 }); }
     k.on('body'); guard(k, 'steel', { front: 0.074, top: 0.036, low: 0.003 }); k.side('cherry', GRIP, 0.029, { bevel: 0.006, round: 0.005 }); k.side('cherry', [[-0.112, 0.066], [-0.112, 0.036], [-0.18, 0.02, 0.01], [-0.3, -0.035, 0.01], [-0.312, 0.052, 0.01]], 0.031, { bevel: 0.0075, round: 0.004 }); k.side('steel', [[-0.31, 0.053], [-0.299, -0.036], [-0.304, -0.037], [-0.316, 0.053]], 0.032, { bevel: 0.002 }); k.side('black', [[0.35, 0.021], [0.398, 0.021], [0.4, 0.038], [0.35, 0.038]], 0.018); k.tube('glow', 0.396, 0.4006, 0.03, 0.0018); k.move = 0.045;
   },
+  loudmouth(k, s) { // a lever rifle: oiled walnut, a brass receiver, an octagon barrel over the tube that holds the rounds
+    k.side('brass', [[-0.05, 0.036, 0.004], [0.118, 0.034, 0.004], [0.13, 0.044, 0.006], [0.13, 0.084, 0.006], [0.02, 0.088, 0.01], [-0.03, 0.08, 0.014], [-0.056, 0.058, 0.01]], 0.029, { bevel: 0.0024, round: 0.004 }); k.side('steel', [[-0.028, 0.079], [0.018, 0.0868], [0.13, 0.083], [0.13, 0.0866], [0.018, 0.0908], [-0.03, 0.0828]], 0.019, { bevel: 0.0012 });
+    k.box('hole', 0.024, 0.076, 0.0665, 0.0795, 0.0296, 0.0004); k.on('slide').box('worn', 0.026, 0.074, 0.068, 0.078, 0.0292, 0.0008).box('chrome', -0.03, 0.03, 0.0705, 0.077, 0.009).on('body'); k.side('steel', [[0.09, 0.047, 0.006], [0.122, 0.047, 0.006], [0.122, 0.0605, 0.006], [0.09, 0.0605, 0.006]], 0.0302, { bevel: 0.0006 }); // ejection port, bolt, loading gate
+    for (const [f, y] of [[0.004, 0.047], [0.066, 0.05], [0.108, 0.077], [-0.036, 0.05]]) { k.pin('steel', f, y, 0.0032, 0.0304); k.box('hole', f - 0.0026, f + 0.0026, y - 0.0004, y + 0.0004, 0.0308); }
+    { const g = new THREE.CylinderGeometry(0.0108, 0.0116, 0.4, 8, 1); g.rotateY(Math.PI / 8); g.rotateX(-Math.PI / 2); g.translate(0, 0.067, -0.33); k.put('steel', g, true); } k.turned('steel', [[0.528, 0.0112], [0.532, 0.0118], [0.543, 0.0118], [0.545, 0.0104], [0.545, 0.006]], 0.067).bore(0.067, 0.5453, 0.0056);
+    k.tube('steel', 0.13, 0.49, 0.0445, 0.0082).turned('brass', [[0.486, 0.0086], [0.49, 0.0094], [0.498, 0.0094], [0.502, 0.006], [0.502, 0]], 0.0445);
+    k.side('walnut', [[0.131, 0.032, 0.006], [0.131, 0.066], [0.34, 0.066], [0.345, 0.05, 0.006], [0.34, 0.034, 0.012], [0.24, 0.026, 0.04]], 0.0345, { bevel: 0.0085, round: 0.005 }); for (const f of [0.131, 0.341]) k.side('brass', [[f, 0.0315], [f + 0.01, 0.0315], [f + 0.01, 0.07], [f, 0.07]], 0.0355, { bevel: 0.006 }); for (let i = 0; i < 13; i++) for (const x of [-0.0172, 0.0172]) k.side('hole', [[0.17 + i * 0.011, 0.04], [0.1712 + i * 0.011, 0.04], [0.1782 + i * 0.011, 0.055], [0.177 + i * 0.011, 0.055]], 0.0006, { x, bevel: 0.0001, round: 0 }); // chequering
+    k.side('steel', [[0.455, 0.036], [0.466, 0.036], [0.466, 0.079], [0.455, 0.079]], 0.0275, { bevel: 0.006 });
+    k.side('steel', [[0.5, 0.077], [0.524, 0.077], [0.521, 0.09, 0.004], [0.508, 0.09, 0.004]], 0.006, { bevel: 0.001 }); k.box('brass', 0.5105, 0.5135, 0.088, 0.0975, 0.0028); // front blade, then the buckhorn
+    k.side('steel', [[0.16, 0.077], [0.215, 0.078], [0.22, 0.0825], [0.16, 0.084]], 0.01, { bevel: 0.0008 }); for (const s1 of [-1, 1]) k.side('steel', [[0.158, 0.082], [0.163, 0.082], [0.1625, 0.0945, 0.003], [0.159, 0.0945, 0.003]], 0.0034, { x: s1 * 0.0045, bevel: 0.0005 });
+    guard(k, 'steel', { front: 0.074, top: 0.036, low: 0.003 }); k.on('lever').side('steel', [[0.02, -0.001], [0.082, 0.004, 0.012], [0.094, 0.03, 0.01], [0.1, 0.03, 0.01], [0.088, -0.006, 0.02], [0.05, -0.03, 0.03], [0.03, -0.078, 0.016], [-0.044, -0.084, 0.016], [-0.05, -0.068, 0.006], [-0.044, -0.0655, 0.004], [-0.038, -0.076, 0.008], [0.022, -0.071, 0.012], [0.036, -0.03, 0.03]], 0.011, { bevel: 0.0022, round: 0.004 }).on('body');
+    k.on('hammer').side('steel', [[-0.05, 0.062], [-0.036, 0.062], [-0.036, 0.078, 0.004], [-0.056, 0.087, 0.003], [-0.066, 0.085, 0.003], [-0.05, 0.075, 0.006]], 0.0095, { bevel: 0.0012 }).on('body');
+    k.side('walnut', GRIP, 0.0295, { bevel: 0.0068, round: 0.005 }); k.side('walnut', [[-0.045, 0.036], [-0.05, 0.06, 0.008], [-0.09, 0.052, 0.02], [-0.208, 0.048, 0.006], [-0.214, -0.048, 0.006], [-0.13, -0.014, 0.04], [-0.06, 0.006, 0.02], [-0.02, 0.02]], 0.031, { bevel: 0.0085, round: 0.006 }); k.side('brass', [[-0.206, 0.049], [-0.212, -0.048], [-0.217, -0.049], [-0.212, 0.05]], 0.032, { bevel: 0.0018 });
+    k.move = 0.05;
+  },
   headliner(k, s) { // a stubby bullpup: the magazine and the works sit behind the grip, in the stock
     k.side('grey', [[-0.2, 0.0, 0.012], [-0.2, 0.07, 0.012], [-0.17, 0.088, 0.012], [-0.13, 0.094, 0.01], [0.17, 0.094, 0.01], [0.236, 0.083, 0.01], [0.24, 0.05, 0.01], [0.21, 0.034, 0.012], [0.1, 0.034, 0.006], [0.02, 0.036], [-0.034, 0.036], [-0.05, 0.012, 0.012], [-0.062, -0.012, 0.01], [-0.142, -0.012, 0.01], [-0.16, -0.03, 0.012], [-0.2, -0.036, 0.01]], 0.046, { bevel: 0.009, round: 0.006 });
     k.side('polymer', [[0.03, 0.037], [0.235, 0.037], [0.244, 0.052, 0.008], [0.238, 0.072], [0.12, 0.066], [0.03, 0.056]], 0.049, { bevel: 0.006 }); for (let i = 0; i < 5; i++) for (const x of [-0.0246, 0.0246]) k.side('hole', [[0.13 + i * 0.021, 0.044], [0.137 + i * 0.021, 0.044], [0.143 + i * 0.021, 0.062], [0.136 + i * 0.021, 0.062]], 0.0014, { x, bevel: 0.0002, round: 0.002 });
@@ -170,13 +185,15 @@ export function createGun(id = 'goldie') {
   const gun = new THREE.Group(), node = {};
   for (const [name, list] of Object.entries(kit.parts)) { const g = node[name] = new THREE.Group(); for (const [geo, mat] of list) { const m = new THREE.Mesh(geo, mat); m.castShadow = !mat.transparent && !mat.isMeshBasicMaterial; m.receiveShadow = true; g.add(m); } gun.add(g); }
   if (node.drum) node.drum.position.y = 0.0615;
-  const pivot = (n, y, z) => { if (!n) return; for (const m of n.children) m.position.set(0, -y, -z); n.position.set(0, y, z); }; pivot(node.trigger, 0.034, -0.04); pivot(node.hammer, 0.066, 0.02);
+  const pivot = (n, y, z) => { if (!n) return; for (const m of n.children) m.position.set(0, -y, -z); n.position.set(0, y, z); }; pivot(node.trigger, 0.034, -0.04); pivot(node.hammer, 0.066, 0.02); pivot(node.lever, 0.034, -0.07);
   let turn = 0, last = 0;
   return {
     group: gun, spec, parts: node,
     // kick: 1 right after a shot, fading to 0. pull: 0..1 trigger travel.
     update(kick, pull) {
-      if (node.slide) node.slide.position.z = kick * kit.move;
+      const work = kick > 0 ? Math.sin(Math.min(1, (1 - kick) * 1.15) * Math.PI) : 0; // a lever drops and comes back up, taking the bolt with it
+      if (node.lever) node.lever.rotation.x = work * 0.75;
+      if (node.slide) node.slide.position.z = (node.lever ? work : kick) * kit.move;
       if (node.pump) node.pump.position.z = Math.sin(Math.min(1, (1 - kick) * 1.15) * Math.PI) * (kick > 0 ? 0.085 : 0);
       if (node.trigger) node.trigger.rotation.x = pull * 0.35;
       if (node.hammer) node.hammer.rotation.x = kick > 0.4 ? -0.5 : pull * 0.45;

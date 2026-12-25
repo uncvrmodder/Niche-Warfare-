@@ -56,6 +56,9 @@ const JET = { ...GINGER, root: '#120d0b', mid: '#2c1f17', tip: '#392920', tips: 
 const SPECS = { kind: 'specs', clear: true, lens: 0xdfe6ea, frame: 0x0b0b0d, down: 0.004 };
 const PICKED = { cut: 'round', root: '#0d0908', mid: '#1a120e', tip: '#2e2019', len: 0.024 };
 
+const CLIPPED = { cut: 'buzz', root: '#2c1f17', mid: '#2c1f17', tip: '#5f4836', len: 0.0036 };
+const TINTED = { kind: 'rimless', clear: true, lens: 0x3f6390, low: 0xcfd8da, frame: 0x9c7a45, down: 0.003 }, GREY = { kind: 'clear', clear: true, lens: 0xe4e9ec, frame: 0x8d9198, down: 0.003 };
+
 export const LOOKS = {
   nettspend: {
     name: 'Nettspend', gun: 'goldie', face: nettFace, skin: 0xdcb9a4, tattoos: true, lipStud: true, freckles: true, ears: false,
@@ -254,6 +257,23 @@ export const LOOKS = {
       { name: 'Moonset hoodie', hair: PICKED, eyewear: SPECS, chain: 'plate', hood: true, top: { color: '#15161a', art: 'outline', sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', wash: 'scribble' }, shoes: { color: 0xe9e6df, panel: 0xcfcbc2, sole: 0xf0ede4, lace: 0xf0ede4 } },
       { name: 'Crochet shirt', hair: PICKED, eyewear: SPECS, chain: 'tennis', top: { color: '#e4d9c4', art: 'open', under: '#121214', sleeves: true, bulk: 0.012, check: { kind: 'crochet', ground: '#e6dac6', dark: '#1d1815', mid: '#a78e74' } }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8, sole: 0xe9e6df } },
       { name: 'Leaf camo', hair: PICKED, hat: '#17171a', eyewear: SPECS, chain: 'tennis', top: { color: '#5d7a34', art: 'open', under: '#121214', sleeves: true, bulk: 0.012, check: { kind: 'camo', ground: '#46602b', leaf: ['#7f9a42', '#a3b455', '#3a5226', '#c0c169'], dark: '#1c2614', bark: '#5c4a2e' } }, pants: { kind: 'jeans', wash: 'black' }, shoes: { kind: 'sheepskin', clog: true, color: 0xb07d3e, wool: 0x9a6a34, sole: 0xa85424 } },
+    ],
+  },
+  jshock: {
+    name: 'Jshock', gun: 'loudmouth', skin: 0xe4bba2, ears: true, earSize: 1.06, facialHair: 'thin', hoops: 1, slim: 0.02, narrow: 0.94, shrug: 0.002,
+    face: { // a tall oval head: a high smooth forehead, a straight nose with a rounded tip, a wide mouth, a narrow chin
+      smoothCheeks: true, soft: 0.8, build: { bone: 0.45, hollow: 0, ridge: 0.75, brow: 0.6, hood: 0.4, corner: 0 },
+      form: { forehead: 8, nose: 2.2, lip: -0.4, chin: -2.5, temple: -0.015, cheek: -0.01, jaw: -0.09, chinW: -0.13, noseW: 0.13, bridgeW: 0.12, bridge: 0.6, tip: 3, tipUp: -1.9, mouthW: 0.14, lips: 0.2, pout: 0.5, eyes: -0.02, apart: 0, eyeY: 0.4, tilt: -0.5, brow: 0.6, fat: 0.5, front: 4.5 },
+      skull: nettFace.skull, jaw: nettFace.jaw, profile: nettFace.profile, reach: nettFace.reach, lips: nettFace.lips.map(([x, a, b, c]) => { const k = (x / 2.25) ** 2; return [x * 1.04, a + 0.09 * k, b + 0.09 * k, c + 0.09 * k - 0.1 * (1 - k)]; }), nose: { width: 1.08, lift: 0, round: 0.0034 },
+    },
+    iris: ['#2c1b12', '#24160f', '#120a07'],
+    paint: { base: '#ebc6ae', neck: '#e4bba2', under: '236,168,138,0.55', shine: '250,222,200,0.5', flush: 0.35, lipTop: '#c5847a', lipLow: '#dd9a92', lipEnd: '196,136,114,0.8', lipEndLow: '212,152,132,0.7', brow: [88, 64, 50], browWidth: 1.05, eyeShine: 0.22, brows: { y: 2.12, arch: 0.42, drop: 0.2, from: 1.15, thick: 0.33, long: 3.9, soft: true }, eyes: 'almond', heavy: 0.15, planes: 0.12, socket: 0.5, eyeWidth: 0.98, eyeHeight: 1.16 },
+    moles: [[1.7, 5.6, 0.05], [-0.7, 6.6, 0.045], [2.9, 4.1, 0.04], [-3.9, -3.6, 0.04]],
+    fits: [
+      { name: 'Race day', hair: CLIPPED, eyewear: TINTED, chain: 'rope', watch: 'steel', top: { color: '#f1efe9', art: 'race' }, pants: { kind: 'jeans', wash: 'light' }, shoes: { color: 0xe9e6df, panel: 0xcfcbc2, sole: 0xf0ede4, lace: 0xf0ede4 } },
+      { name: 'Hawk shirt', hair: CLIPPED, eyewear: TINTED, watch: 'steel', belt: { color: 0x17181b }, top: { color: '#1b1c20', art: 'rodeo', sleeves: true, cut: 'knit', weave: 'jersey' }, pants: { kind: 'jeans', wash: 'khaki' }, shoes: { color: 0x17181a, panel: 0x232427, sole: 0xe0a02a, lace: 0x17181a, stripe: 0xe0a02a } },
+      { name: 'Blue polo', hair: CLIPPED, eyewear: TINTED, chain: 'cross', watch: 'steel', top: { color: '#8fb0dc', art: 'polo', tip: '#f4f4ef' }, pants: { kind: 'jeans', wash: 'khaki' }, shoes: { color: 0xe9e6df, panel: 0xcfcbc2, sole: 0xf0ede4, lace: 0xf0ede4 } },
+      { name: 'Island shirt', hair: CLIPPED, eyewear: GREY, chain: 'rope', watch: 'steel', top: { color: '#b3261f', art: 'open', under: '#f0eee8', plain: true, check: { kind: 'hibiscus', ground: '#4a1512', petals: ['#d5362a', '#e2571f', '#f0b23c'], leaf: '#8e211b' } }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8, sole: 0xe9e6df } },
     ],
   },
 };
