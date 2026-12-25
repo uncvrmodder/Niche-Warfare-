@@ -59,7 +59,7 @@ const WOLF = { cut: 'layers', root: '#17100f', mid: '#453a31', tip: '#96826f', b
 const SPECS = { kind: 'specs', clear: true, lens: 0xdfe6ea, frame: 0x0b0b0d, down: 0.004 };
 const PICKED = { cut: 'round', root: '#17110e', mid: '#46352b', tip: '#8a6e5b', len: 0.026 };
 
-const BLEACHED = { cut: 'round', root: '#6f5732', mid: '#fff0cc', tip: '#ffffff', len: 0.016, lift: 2.6 }, SHORTCURL = { cut: 'round', root: '#0f0b0a', mid: '#2a201c', tip: '#4d3d35', len: 0.02 };
+const BLEACHED = { cut: 'round', root: '#8d7a5a', mid: '#fff4dc', tip: '#ffffff', len: 0.015, lift: 4.6 }, SHORTCURL = { cut: 'round', root: '#0f0b0a', mid: '#2a201c', tip: '#4d3d35', len: 0.02 };
 const CLIPPED = { cut: 'buzz', root: '#2c1f17', mid: '#2c1f17', tip: '#5f4836', len: 0.0036 };
 const TINTED = { kind: 'rimless', clear: true, lens: 0x3f6390, low: 0xcfd8da, frame: 0x9c7a45, down: 0.003 }, GREY = { kind: 'clear', clear: true, lens: 0xe4e9ec, frame: 0x8d9198, down: 0.003 };
 

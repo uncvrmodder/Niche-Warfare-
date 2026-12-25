@@ -34,6 +34,12 @@ export function warp(f, p) { // p is in the head's space, changed in place
 }
 
 const P = new THREE.Vector3(), Q = new THREE.Vector3(), R = new THREE.Vector3(), N = new THREE.Vector3(), M = new THREE.Vector3(), kept = new WeakMap();
+// A mirrored part (the left lens of a pair) comes out with its triangles facing in: turn them round again.
+const turn = (g, n, pos, nor) => {
+  if (g.index) { const I = g.index.array = g.index.array.slice(); for (let i = 0; i < I.length; i += 3) [I[i], I[i + 1]] = [I[i + 1], I[i]]; return; }
+  const uv = g.attributes.uv?.array, col = g.attributes.color, swap = (a, k, i) => { for (let j = 0; j < k; j++) [a[i * k + j], a[(i + 1) * k + j]] = [a[(i + 1) * k + j], a[i * k + j]]; };
+  for (let i = 0; i < n; i += 3) { swap(pos, 3, i); if (nor) swap(nor, 3, i); if (uv) swap(uv, 2, i); if (col) swap(col.array, col.itemSize, i); }
+};
 // A warped copy of a geometry that sits in the head group at `m`. Copies of shared geometry are kept by character.
 export function reshape(geo, form, who, m) {
   const mine = kept.get(geo) ?? kept.set(geo, {}).get(geo); if (mine[who]) return mine[who];
@@ -46,5 +52,5 @@ export function reshape(geo, form, who, m) {
     }
     N.toArray(out, i * 3);
   }
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); if (nor) g.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return mine[who] = g;
+  if (m.determinant() < 0) turn(g, n, pos, out); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); if (nor) g.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return mine[who] = g;
 }
