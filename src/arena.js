@@ -22,7 +22,8 @@ export function kit(loose = false) {
   function stairs(x0, x1, z0, z1, y0, y1, n, m = 'plate', way = 'z') {
     ramps.push({ x0, x1, z0, z1, y0, y1, way });
     const [p0, p1] = way === 'x' ? [x0, x1] : [z0, z1], dp = (p1 - p0) / n, dy = (y1 - y0) / n;
-    for (let i = 0; i < n; i++) { const a = p0 + dp * i, b = a + dp, lo = Math.min(a, b), hi = Math.max(a, b), y = y0 + dy * (i + 1), o = { walk: false, soft: true }; way === 'x' ? span(m, lo, hi, y - 0.06, y, z0, z1, { ...o, faces: 'tewb' }) : span(m, x0, x1, y - 0.06, y, lo, hi, { ...o, faces: 'tnsb' }); }
+    for (let i = 0; i < n; i++) { const a = p0 + dp * i, b = a + dp, lo = Math.min(a, b), hi = Math.max(a, b), y = y0 + dy * (i + 1), o = { walk: false, soft: true }; way === 'x' ? span(m, lo, hi, y - 0.06, y, z0, z1, { ...o, faces: 'tewb' }) : span(m, x0, x1, y - 0.06, y, lo, hi, { ...o, faces: 'tnsb' });
+      const foot = Math.min(y0, y1), top = y - 0.12; if (Math.abs(y1 - y0) > 2 && top - foot > 0.5 && top - foot < 1.9) { const w = { hide: true, walk: false, shoot: false }; way === 'x' ? span(m, lo, hi, foot, top, z0, z1, w) : span(m, x0, x1, foot, top, lo, hi, w); } } // too low to stand under, so nobody can push their head through the steps
     if (way === 'x') for (const z of [z0, z1]) prop('stringer', x0, y0, z, { r: Math.PI / 2, z: z, z1: z + (x1 - x0), y1 }); else for (const x of [x0, x1]) prop('stringer', x, y0, z0, { z1, y1 });
   }
   const rail = (x0, z0, x1, z1, y) => { // see-through: bullets pass, people do not

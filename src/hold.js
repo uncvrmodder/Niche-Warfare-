@@ -1,7 +1,7 @@
 // Keeps guns and hands on the right side of walls. Plain maths, shared by the screen player, the headset player, bots and the server.
 import { castSolid, nudge } from './physics.js';
 
-const SLACK = 0.05, BACK = 0.2; // metres of air kept in front of the barrel, and how far the hand can be drawn in before the gun has to dip
+const SLACK = 0.05, BACK = 0.2, STOW = 1.68; // metres of air kept in front of the barrel, and how far the hand can be drawn in before the gun has to dip
 const turn = ([a, b, c, w], x, y, z) => { const tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); return { x: x + w * tx + b * tz - c * ty, y: y + w * ty + c * tx - a * tz, z: z + w * tz + a * ty - b * tx }; };
 
 // Screen players and bots: how much too far a level gun would reach. eye {x,y,z}, q its turn, hand [x,y,z] from the eye, muzzle from the hand.
@@ -14,10 +14,10 @@ export function reach(eye, q, hand, muzzle) {
 export function aside(eye, q, hand, muzzle) {
   const over = Math.max(0, reach(eye, q, hand, muzzle)), m = Math.hypot(muzzle[1], muzzle[2]) + SLACK; if (!over && good(eye, q, hand, muzzle, 0, 0, 0)) return { back: 0, dip: 0, side: 0 };
   const left = Math.max(0, over - BACK), need = left ? Math.acos(Math.max(0.1, Math.min(1, (m - left) / m))) : 0;
-  for (const side of [0, 1]) for (const [back, dip] of [[Math.min(BACK, over), need], ...(left ? [[BACK, need + 0.2], [0.27, 1.25]] : [[BACK, 0.35]]), [0.27, 1.5], [BACK, -need], [BACK, -0.7], [BACK, -1.1], [0.27, -1.45], [0.36, 1.5], [0.36, -1.5]]) if (good(eye, q, hand, muzzle, back, dip, side)) return { back, dip, side };
-  return { back: 0.36, dip: -1.5, side: 1 };
+  for (const side of [0, 1]) for (const [back, dip] of [[Math.min(BACK, over), need], ...(left ? [[BACK, need + 0.2], [0.27, 1.25]] : [[BACK, 0.35]]), [0.27, 1.5], [BACK, -need], [BACK, -0.7], [BACK, -1.1], [0.36, 1.5], [0.36, STOW], [0.27, -1.45], [0.36, -1.5]]) if (good(eye, q, hand, muzzle, back, dip, side)) return { back, dip, side };
+  return { back: 0.36, dip: STOW, side: 1 };
 }
-export const drop = (dip) => -0.13 * Math.min(1, Math.max(0, dip)); // a dipped gun is also held lower
+export const drop = (dip) => -0.13 * Math.min(1, Math.max(0, dip)) - Math.max(0, dip - 1.5) * 2.4; // a dipped gun is also held lower, down by the hip when there is no room at all
 export function place(q, [x, y0, z], muzzle, back, dip, side) { // where hand and barrel end up, from the eye
   const c = Math.cos(dip), s = Math.sin(dip), y = y0 + drop(dip), h = turn(q, x * (1 - side * 0.7), y, z + back), t = turn(q, x * (1 - side * 0.7), y + muzzle[1] * c + muzzle[2] * s, z + back + muzzle[2] * c - muzzle[1] * s); return [h, t];
 }
