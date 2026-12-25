@@ -7,7 +7,7 @@ import { hold } from './hands.js';
 import { HINGES, TWISTS, untwist, JOINTS as J, HAND_REST } from './body.js';
 import { dress, skinSet, METAL } from './outfit.js';
 import { skin } from './fabric.js';
-import { haircut, hairMaterial, underlay, underMaterial, headband, shaved, ropeMaterial, headscarf } from './hair.js';
+import { roundTop, haircut, hairMaterial, underlay, underMaterial, headband, shaved, ropeMaterial, headscarf } from './hair.js';
 import { V, X, Z, BACK, NAMES, frame, sample } from './shapes.js';
 import { LOOKS } from './looks.js';
 import { warp, reshape } from './form.js';
@@ -441,18 +441,19 @@ export class Avatar {
       m.castShadow = !geo.userData.light; m.receiveShadow = true; m.frustumCulled = false;
       this.group.add(m); m.bind(skeleton); if (geo.morphAttributes.position) { if (this.palms) this.palms.L = m; else this.palms = { R: m }; } // the right hand comes first
     }
-    this.bones.chest.scale.x = look.narrow ?? 0.95; // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
+    this.bones.chest.scale.x = look.narrow ?? 0.95; if (look.deep) { this.bones.chest.scale.z = look.deep; this.bones.hips.scale.set(look.hips ?? 1, 1, look.hips ?? 1); } // a slighter build: the ribs and shirt draw in, and the arms follow by `slim`
     const skinMat = id === 'nettspend' ? new THREE.MeshStandardMaterial({ map: a.face, alphaTest: 0.5, roughness: 0.55 }) : skin({ map: a.face, alphaTest: 0.5, roughness: look.paint.rough ?? 0.5 }); // eye openings are cut by alpha
     const long = fit.hair === 'long', capMat = std({ color: long ? 0xa89f8c : 0x15100d, roughness: 0.9 });
-    const hairMat = ['dreads', 'locs'].includes(a.hair.cut?.cut) ? ropeMaterial() : a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp', skullet: 'wisp', crop: 'wisp' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (a.hair.cut.cut === 'cloud' ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
+    const hairMat = ['dreads', 'locs'].includes(a.hair.cut?.cut) ? ropeMaterial() : a.hair.cut ? hairMaterial({ cloud: 'curl', curls: 'wisp', loops: 'wisp', skullet: 'wisp', crop: 'wisp', round: 'curl' }[a.hair.cut.cut] ?? 'fine', a.hair.cut.shine ?? (['cloud', 'round'].includes(a.hair.cut.cut) ? 0.03 : 0.5)) : a.hair.map ? std({ map: a.hair.map, alphaTest: 0.5, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })
       : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); // no shine: it turned dark curls grey
-    const eyeMat = std({ map: a.iris, roughness: 0.12 });
+    const eyeMat = std({ map: a.iris, roughness: look.paint.eyeShine ? 0.34 : 0.12, envMapIntensity: look.paint.eyeShine ?? 1 });
     // Slightly larger than life, scaled about the eyes so the view still lines up.
     const skullGroup = new THREE.Group(), k = 1.12; skullGroup.scale.setScalar(k); skullGroup.position.set(0, 0.1 * (1 - k), -0.088 * (1 - k)); this.bones.head.add(skullGroup);
     this.headMats = [skinMat, capMat, hairMat, eyeMat];
     const put = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; skullGroup.add(m); if (!this.headMats.includes(mat)) this.headMats.push(mat); return m; };
     put(a.head, skinMat); if (a.hair.cut) {
-      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = ['skullet', 'dreads', 'locs', 'crop'].includes(a.hair.cut.cut) ? (a.shaved ??= shaved(a.head, a.hair.cut.root, ['dreads', 'locs'].includes(a.hair.cut.cut), a.hair.cut.cut === 'crop', a.hair.cut.line)) : underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial(a.hair.cut.cut)).castShadow = !a.shaved;
+      capMat.color.set(a.hair.cut.root).multiplyScalar({ cloud: 0.8, curls: 1, loops: 1 }[a.hair.cut.cut] ?? 0.45); capMat.envMapIntensity = 0.2; capMat.roughness = 1; const inside = ['skullet', 'dreads', 'locs', 'crop', 'round'].includes(a.hair.cut.cut) ? (a.shaved ??= shaved(a.head, a.hair.cut.root, ['dreads', 'locs'].includes(a.hair.cut.cut), a.hair.cut.cut === 'crop', a.hair.cut.line, a.hair.cut.cut === 'round')) : underlay(a.hair.cut.cut, a.hair.cut); if (inside) put(inside, underMaterial(a.hair.cut.cut)).castShadow = !a.shaved;
+      if (a.hair.cut.cut === 'round' && !fit.hat && !fit.cap) put(roundTop(a.hair.cut), underMaterial('cloud'));
       if (!a.shaved) put(new THREE.SphereGeometry(0.03, 20, 6, 0, Math.PI * 2, 0, 0.75).scale(1, 0.55, 1.2).translate(0, HEAD_MID + 0.0945, 0), capMat); // closes the crown
       if (a.hair.cut.scarf === true) put(headscarf(), std({ map: TX.scarfTexture(), roughness: 0.78, envMapIntensity: 0.6, side: THREE.DoubleSide }));
       if (a.hair.cut.band) put(headband(), std({ map: TX.towelTexture(a.hair.cut.band), roughness: 1 }));

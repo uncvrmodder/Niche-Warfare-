@@ -136,12 +136,26 @@ const cropEdge = (az) => { const a = Math.abs(az); return MID + (a < 0.5 ? 0.055
 const fadeEdge = (az) => { const a = Math.abs(az); return a < 0.95 ? cropEdge(az) : MID + lerp(0.047, 0.026, smoothstep(a, 1.7, 2.7)); };
 const frontEdge = (x) => MID + 0.053 + 0.0045 * smoothstep(Math.abs(x), 0.022, 0.046) - 0.009 * smoothstep(Math.abs(x), 0.05, 0.064);
 const growthAt = (y) => (QUARTER * 2 / Math.PI) * Math.acos(Math.min(1, (y - TOP) / HEAD.r.y));
+// A rounded natural kept short: a ruled line across the forehead, square corners at the temples, a sideburn, an arch over the ear and a tapered nape.
+const ROUND = [[0, 0.0575], [0.6, 0.0575], [0.68, 0.036], [0.86, 0.026], [1.0, 0.01], [1.08, -0.02], [1.3, -0.02], [1.4, 0.013], [1.72, 0.018], [2.05, -0.026], [2.4, -0.066], [3.2, -0.074]];
+const roundEdge = (az) => { const a = Math.abs(az); let i = 1; while (i < ROUND.length - 1 && ROUND[i][0] < a) i++; const [p, q] = [ROUND[i - 1], ROUND[i]]; return MID + lerp(p[1], q[1], clamp((a - p[0]) / (q[0] - p[0]), 0, 1)); };
+const roundDepth = (az, y, len, taper) => { // short over the ears and nape, full on top, standing up straight behind the front line
+  const a = Math.abs(az), Y = y - MID, front = 1 - smoothstep(a, 0.5, 0.95), up = y - roundEdge(az), side = 0.0035 + (len - 0.0035) * smoothstep(Y, 0.012 - 0.03 * smoothstep(a, 1.9, 2.6), 0.012 + taper + 0.03), edge = smoothstep(up, 0, lerp(0.02, 0.016, front)); return edge * lerp(side, len * lerp(0.5, 1, smoothstep(up, 0, 0.034)), front); };
+const nap = (x, y, z) => 1 + 0.07 * Math.sin(x * 118 + y * 61) * Math.sin(z * 103 - y * 74) + 0.06 * Math.sin(x * 211 + z * 97 + 2) * Math.sin(y * 189 - z * 130) + 0.05 * Math.sin(x * 390 - z * 310) * Math.sin(y * 350 + 1);
+const heightAt = (s) => (s < QUARTER ? TOP + HEAD.r.y * Math.cos((s / QUARTER) * Math.PI / 2) : TOP - (s - QUARTER));
+export function roundTop({ root, mid, len = 0.026, taper = 0.06 }) { // the solid middle of it
+  const key = 'round' + [root, mid, len, taper]; if (made[key]) return made[key];
+  const N = 168, M = 60, pos = [], uv = [], col = [], idx = [], A = new THREE.Color(root), B = new THREE.Color(mid);
+  for (let i = 0; i <= N; i++) { const az = (i / N) * Math.PI * 2 - Math.PI, y0 = roundEdge(az) - 0.002, end = y0 > TOP ? growthAt(y0) : alongTo(y0); for (let j = 0; j <= M; j++) { const s = end * (j / M) ** 0.8, y = heightAt(s), base = scalp(az, s, 0), h = roundDepth(az, y, len, taper), p = scalp(az, s, 0.0005 + h * nap(base.x, base.y, base.z)); pos.push(p.x, p.y, p.z); uv.push(p.x / 0.075 + p.z / 0.12, p.y / 0.075 + p.z / 0.1); const c = A.clone().lerp(B, 0.35 + 0.65 * smoothstep(h, 0.004, len)); col.push(c.r, c.g, c.b); } }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return made[key] = g;
+}
 // The shaved scalp: a skin-tight copy of the head itself, solid under the crop and fading to stubble at the sides.
-export function shaved(head, root, full = false, fade = false, up = 0) {
+export function shaved(head, root, full = false, fade = false, up = 0, round = false) {
   const g = new THREE.BufferGeometry(), p = head.attributes.position.clone(), n = head.attributes.normal, col = [], c = new THREE.Color(root), keep = [];
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), az = Math.atan2(x, -(z - 0.01)), a = Math.abs(az), edge = fade ? fadeEdge(az) : cropEdge(az), low = MID + (a < 1.35 ? lerp(0.05, -0.012, smoothstep(a, 0.85, 1.3)) : a < 1.9 ? lerp(-0.012, 0, smoothstep(a, 1.35, 1.9)) : lerp(0, -0.085, smoothstep(a, 1.9, 2.4)));
-    const soft = lerp(0.0035, 0.02, smoothstep(a, 0.6, 1.05)), rough = 0.0012 * Math.sin(az * 47) + 0.0009 * Math.sin(az * 83 + 1), top = smoothstep(y + rough, edge - soft * 0.55, edge + soft * 0.6), side = 0.93 * smoothstep(y + rough * 2, edge - 0.072, edge + 0.006) ** 1.3 * smoothstep(y, low, low + 0.014) * smoothstep(a, 0.72, 1.0); p.setXYZ(i, x + n.getX(i) * 0.0009, y + n.getY(i) * 0.0009, z + n.getZ(i) * 0.0009); const all = full ? smoothstep(y + rough * 1.5, hairline(az, up) - 0.009, hairline(az, up) + 0.007) : Math.max(top, side); col.push(c.r, c.g, c.b, all); keep.push(all > 0.004);
+    const soft = lerp(0.0035, 0.02, smoothstep(a, 0.6, 1.05)), rough = 0.0012 * Math.sin(az * 47) + 0.0009 * Math.sin(az * 83 + 1), top = smoothstep(y + rough, edge - soft * 0.55, edge + soft * 0.6), side = 0.93 * smoothstep(y + rough * 2, edge - 0.072, edge + 0.006) ** 1.3 * smoothstep(y, low, low + 0.014) * smoothstep(a, 0.72, 1.0); p.setXYZ(i, x + n.getX(i) * 0.0009, y + n.getY(i) * 0.0009, z + n.getZ(i) * 0.0009); const all = round ? smoothstep(y + rough * (a < 0.7 ? 0.35 : 1.6), roundEdge(az) - lerp(0.0014, 0.009, smoothstep(a, 0.7, 1.4)), roundEdge(az) + lerp(0.0016, 0.012, smoothstep(a, 0.7, 1.4))) : full ? smoothstep(y + rough * 1.5, hairline(az, up) - 0.009, hairline(az, up) + 0.007) : Math.max(top, side); col.push(c.r, c.g, c.b, all); keep.push(all > 0.004);
   }
   g.setAttribute('position', p); g.setAttribute('normal', n); g.setAttribute('uv', head.attributes.uv); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); const I = head.index.array, idx = []; for (let i = 0; i < I.length; i += 3) if (keep[I[i]] || keep[I[i + 1]] || keep[I[i + 2]]) idx.push(I[i], I[i + 1], I[i + 2]); g.setIndex(idx); return g;
 }
@@ -225,6 +239,15 @@ const cuts = {
       const pale = streak && r() < streaked * (1 + 1.2 * face) ? new THREE.Color(streak) : null, body = pale ?? B, fat = thick * (0.8 + r() * 0.45), own = pale ?? (D.length && r() < 0.55 ? D[Math.floor(r() * D.length)] : C), light = 0.82 + r() * 0.3;
       cards.rope(path, (t) => fat * (0.72 + 0.28 * smoothstep(t, 0, 0.15)) * (1 - 0.16 * t), (t) => A.clone().lerp(body, smoothstep(t, regrow * 0.35, regrow * 1.7)).lerp(own, smoothstep(t, ends, 1)).multiplyScalar(light), r, 0.7 + 0.3 * over, make);
     } });
+  },
+  // Short natural curls: tight little coils standing all over a rounded shape.
+  round(cards, { root, mid, tip, len = 0.026, taper = 0.06, hat = false }) {
+    if (hat) return; const r = rng(71), A = new THREE.Color(root), B = new THREE.Color(mid), C = new THREE.Color(tip);
+    for (let i = 0; i < 3600; i++) {
+      const az = (r() * 2 - 1) * Math.PI, y0 = roundEdge(az), end = y0 > TOP ? growthAt(y0) : alongTo(y0), s = end * Math.sqrt(r()), y = heightAt(s), h = roundDepth(az, y, len, taper); if (h < 0.0025) continue;
+      const base = scalp(az, s, 0), p = scalp(az, s, h * nap(base.x, base.y, base.z) - 0.003), N = p.clone().sub(base).normalize(), d = N.clone().multiplyScalar(0.9).add(V(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.5)).normalize(), L = (0.006 + r() * 0.006) * Math.min(1, h / 0.012 + 0.25), shade = 0.6 + r() * 0.7, n = Math.floor(r() * 3), u = 0.5 + 0.25 * (0.172 + n * 0.328), kind = r();
+      cards.add([0, 0.5, 1].map((t) => p.clone().addScaledVector(d, L * t).addScaledVector(N, -0.0012 * t * t)), () => V(r() - 0.5, r() - 0.5, r() - 0.5).addScaledVector(N, 0.5).normalize(), () => 0.0034 + 0.0012 * r(), kind < 0.5 ? 3 : 2, (t) => A.clone().lerp(B, clamp(0.3 + t * 0.7, 0, 1)).lerp(C, 0.6 * smoothstep(t, 0.4, 1)).multiplyScalar(shade), 0.3, kind < 0.5 ? null : [u - 0.036, u + 0.036]);
+    }
   },
   // A wide natural afro: a dense soft middle, tufts breaking its outline, and single ringlets at the rim and over the forehead.
   cloud(cards, { root, mid, tip, coil = tip, crown = mid, size = 1, band = null, barrels = false }) {
@@ -352,7 +375,7 @@ export function underlay(name, { root, mid, tip, crown = mid, size = 1, band = n
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return made[key] = g;
 }
-export const underMaterial = (name) => ['skullet', 'dreads', 'locs', 'crop'].includes(name) ? new THREE.MeshLambertMaterial({ map: buzzTexture(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }) : new THREE.MeshLambertMaterial({ map: matTexture(), vertexColors: true, side: THREE.DoubleSide });
+export const underMaterial = (name) => ['skullet', 'dreads', 'locs', 'crop', 'round'].includes(name) ? new THREE.MeshLambertMaterial({ map: buzzTexture(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }) : new THREE.MeshLambertMaterial({ map: matTexture(), vertexColors: true, side: THREE.DoubleSide });
 // A silk square tied over the top of the head: smooth over the crown, folded at its edge, knotted low at the back.
 const scarfEdge = (az) => MID + lerp(0.052, -0.012, (1 - Math.cos(az)) / 2) + 0.004 * Math.sin(az * 2);
 const alongAt = (y) => (y > TOP ? growthAt(y) : alongTo(y));

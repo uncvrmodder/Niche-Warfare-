@@ -53,6 +53,9 @@ const GOLDTIP = { cut: 'dreads', root: '#1a120d', mid: '#b07f3e', tip: '#ecc878'
 const GINGER = { cut: 'dreads', root: '#24150d', mid: '#a4632c', tip: '#c47f3c', tips: ['#c47f3c', '#ab6a30', '#d6954c'], count: 190, thick: 0.0049, regrow: 0.2, front: 0.004, sides: -0.085, back: -0.1, split: 0.8, kinks: 1.2, seed: 31 };
 const JET = { ...GINGER, root: '#120d0b', mid: '#2c1f17', tip: '#392920', tips: ['#392920', '#2c1f17'], seed: 37 };
 
+const SPECS = { kind: 'specs', clear: true, lens: 0xdfe6ea, frame: 0x0b0b0d, down: 0.004 };
+const PICKED = { cut: 'round', root: '#0d0908', mid: '#1a120e', tip: '#2e2019', len: 0.024 };
+
 export const LOOKS = {
   nettspend: {
     name: 'Nettspend', gun: 'goldie', face: nettFace, skin: 0xdcb9a4, tattoos: true, lipStud: true, freckles: true, ears: false,
@@ -234,6 +237,23 @@ export const LOOKS = {
       { name: 'Leather puffer', hair: GOLDTIP, hood: true, top: { color: '#141417', zip: true, cut: 'jacket', sleeves: true, leather: true, quilt: true, roughness: 0.4 }, pants: { kind: 'jeans', wash: 'ripped', slim: 0.74 }, shoes: { kind: 'sheepskin', color: 0x966a3a, wool: 0xbfa47c, sole: 0xa58658 } },
       { name: 'Rose puffer', hair: GINGER, hood: true, chain: 'silver', top: { color: '#a3919a', art: 'open', under: '#131316', spikes: true, cut: 'jacket', sleeves: true, quilt: true, roughness: 0.62 }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0xd9d6cc, lace: 0x1b1b1e } },
       { name: 'Patch parka', hair: JET, hood: true, chain: 'curb', top: { color: '#4b4a30', art: 'open', under: '#1f2338', plain: true, patch: true, sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
+    ],
+  },
+  cuffem: {
+    name: 'Cuffem', gun: 'headliner', skin: 0x744d38, ears: true, facialHair: 'strap', earIce: true, slim: 0.004, narrow: 1.09, deep: 1.12, hips: 1.05, shrug: 0.012,
+    face: { // a broad round face: wide cheeks, a tall square forehead, a short wide nose, full lips
+      smoothCheeks: true, soft: 0.5, build: { bone: 0.8, hollow: 0, ridge: 0.4, brow: 0.8, hood: 1.2, corner: 0 },
+      form: { forehead: 4.5, nose: 0, lip: 0.5, chin: 0, temple: 0.04, cheek: 0.12, jaw: 0.11, chinW: 0.11, noseW: 0.3, bridgeW: 0.25, bridge: -1.4, tip: 0.8, mouthW: 0.12, lips: 0.4, pout: 3.2, eyes: 0.03, apart: 1, tilt: 0.4, brow: 0.8, fat: 5.5 },
+      skull: xavFace.skull, jaw: xavFace.jaw, profile: xavFace.profile, reach: xavFace.reach,
+      lips: xavFace.lips.map(([x, a, b, c]) => [x * 1.08, a + 0.12 * (1 - x / 2.5), b, c - 0.16 * (1 - x / 2.5)]), nose: { width: 1.22, lift: 0.0012, round: 0.0028 },
+    },
+    iris: ['#150c08', '#120a07', '#070403'],
+    paint: { base: '#7d5640', neck: '#744d38', under: '92,54,36,0.32', shine: '196,138,100,0.42', flush: 0.35, lipTop: '#774a42', lipLow: '#b97b74', lipEnd: '106,64,50,0.8', lipEndLow: '134,84,72,0.7', brow: [18, 12, 9], browWidth: 1.1, eyeShine: 0.3, brows: { y: 1.86, arch: 0.5, drop: 0.16, from: 1.3, thick: 0.25, long: 3.8, soft: true, nick: 1 }, eyes: 'almond', heavy: 0.5, planes: 0.35, eyeWidth: 0.9, eyeHeight: 1.0 },
+    fits: [
+      { name: 'Night crew', hair: PICKED, eyewear: { kind: 'slab', lens: 0x15181d, frame: 0xf1f1ee, down: 0.002 }, chain: 'plate', top: { color: '#121214', art: 'open', wide: true, panels: { mesh: '#6d696f', pipe: '#efeff2' }, under: '#101012', cut: 'jacket', sleeves: true }, pants: { kind: 'jeans', wash: 'lined' }, shoes: { kind: 'sheepskin', clog: true, color: 0xb07d3e, wool: 0x9a6a34, sole: 0xa85424 } },
+      { name: 'Moonset hoodie', hair: PICKED, eyewear: SPECS, chain: 'plate', hood: true, top: { color: '#15161a', art: 'outline', sleeves: true, bulk: 0.012 }, pants: { kind: 'jeans', wash: 'scribble' }, shoes: { color: 0xe9e6df, panel: 0xcfcbc2, sole: 0xf0ede4, lace: 0xf0ede4 } },
+      { name: 'Crochet shirt', hair: PICKED, eyewear: SPECS, chain: 'tennis', top: { color: '#e4d9c4', art: 'open', under: '#121214', sleeves: true, bulk: 0.012, check: { kind: 'crochet', ground: '#e6dac6', dark: '#1d1815', mid: '#a78e74' } }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8, sole: 0xe9e6df } },
+      { name: 'Leaf camo', hair: PICKED, hat: '#17171a', eyewear: SPECS, chain: 'tennis', top: { color: '#5d7a34', art: 'open', under: '#121214', sleeves: true, bulk: 0.012, check: { kind: 'camo', ground: '#46602b', leaf: ['#7f9a42', '#a3b455', '#3a5226', '#c0c169'], dark: '#1c2614', bark: '#5c4a2e' } }, pants: { kind: 'jeans', wash: 'black' }, shoes: { kind: 'sheepskin', clog: true, color: 0xb07d3e, wool: 0x9a6a34, sole: 0xa85424 } },
     ],
   },
 };

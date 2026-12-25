@@ -83,6 +83,14 @@ function plaid(g, W, H, p, sx, sy = sx) {
 }
 // Other all-over cloths. kx and ky undo the stretch of the canvas they are painted on.
 const PATTERNS = {
+  crochet(g, W, H, { ground, dark, mid }, kx, ky) { // open crochet: rows of little fans and ladders in cream on black
+    g.fillStyle = dark; g.fillRect(0, 0, W, H); const row = 30 * ky, n = Math.round(W / (15 * kx)), step = W / n; g.lineCap = 'round';
+    for (let k = 0, y = 0; y < H + row; k++, y += row) { const t = k % 6;
+      if (t === 0 || t === 3) { g.strokeStyle = ground; for (let i = 0; i < n; i++) { const x = (i + 0.5) * step; g.lineWidth = 2.3 * Math.min(kx, ky); for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) { g.beginPath(); g.moveTo(x, y + row * 0.9); g.lineTo(x + Math.sin(a) * step * 0.62, y + row * (0.9 - 0.8 * Math.cos(a))); g.stroke(); } } }
+      else if (t === 1 || t === 5) { g.fillStyle = ground; for (let i = 0; i < n * 2; i++) { g.beginPath(); g.ellipse((i + 0.5) * step / 2, y + row * 0.5, step * 0.19, row * 0.36, 0.35, 0, 7); g.fill(); } g.fillStyle = 'rgba(60,46,34,.35)'; g.fillRect(0, y + row * 0.46, W, row * 0.07); }
+      else if (t === 2) { g.fillStyle = mid; for (let i = 0; i < n * 2; i++) { g.beginPath(); g.ellipse((i + 0.5) * step / 2, y + row * 0.5, step * 0.17, row * 0.2, -0.5, 0, 7); g.fill(); } }
+      else { g.strokeStyle = ground; g.lineWidth = 3 * Math.min(kx, ky); for (let i = 0; i < n; i++) { const x = i * step; g.beginPath(); g.moveTo(x, y + row * 0.15); g.lineTo(x + step * 0.5, y + row * 0.85); g.lineTo(x + step, y + row * 0.15); g.stroke(); } } }
+  },
   floral(g, W, H, { ground, petals, leaf }, kx, ky) { // loose painted roses
     const r = rng(83); g.fillStyle = ground; g.fillRect(0, 0, W, H); const put = (x, y, f) => { for (const ox of [0, x > W / 2 ? -W : W]) { g.save(); g.translate(x + ox, y); g.scale(kx, ky); f(); g.restore(); } };
     for (let i = 0; i < (W * H) / (kx * ky) / 5200; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, L = 16 + r() * 22; put(x, y, () => { g.rotate(a); g.globalAlpha = 0.55; g.fillStyle = leaf[Math.floor(r() * leaf.length)]; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.5, -L * 0.42, L, 0); g.quadraticCurveTo(L * 0.5, L * 0.42, 0, 0); g.fill(); }); }
@@ -143,7 +151,7 @@ const PRINTS = {
     run([[-214, -30], [-190, -76], [-150, -70], [-158, -24], [-200, -10], [-212, 30]]); run([[-126, 24], [-104, -70], [-78, -68], [-66, 26]]); run([[-114, -10], [-76, -14]]); run([[-36, -64], [-36, 24], [4, 26]]); run([[34, 24], [30, -70], [92, 20], [90, -72]]); run([[126, -60], [188, -76], [200, -22], [160, 30], [122, 8], [128, -44]]); g.lineWidth = 9; g.beginPath(); g.arc(0, 78, 17, 0, 7); g.stroke(); run([[0, 96], [2, 150]]); run([[-54, 84], [-26, 118], [0, 108], [34, 122], [58, 92]]); run([[2, 150], [-28, 176], [-24, 214]]); run([[2, 150], [34, 170], [58, 206]]); g.restore();
   },
 };
-export function topTexture({ color, art, under, edge, lines, check, sleeve, stars, quilt, patch, spikes, plain, print, lapel, stitch, wide }, cut = 'tee', stretch = 1, flat = null) {
+export function topTexture({ color, art, under, edge, lines, check, sleeve, stars, quilt, patch, spikes, plain, print, lapel, stitch, wide, panels }, cut = 'tee', stretch = 1, flat = null) {
   const H = TOP_H, [c, g] = canvas(2048, H), pale = heavy(color) > 120, base = H * (1 - HEM[cut]);
   g.fillStyle = art === 'jersey' ? under : color; g.fillRect(0, 0, 2048, H);
   smudge(g, 2048, H, 70, 210, pale ? 'rgba(70,52,40,.07)' : 'rgba(0,0,0,.2)', pale ? 'rgba(255,252,242,.1)' : 'rgba(110,110,118,.07)', 5);
@@ -156,7 +164,16 @@ export function topTexture({ color, art, under, edge, lines, check, sleeve, star
   if (art === 'halftone') halftone(g, 2048, H, 1);
   if (art === 'dots') dots(g, 2048, H, 128, H / 11, 14, 14 / stretch * 0.98);
   g.save(); g.translate(1536, 330); g.scale(-stretch, 1); g.textAlign = 'center';
-  if (art === 'open' && wide) { // the outside of a leather bomber: dropped shoulder seams, slanted pockets, rubbed high spots
+  if (art === 'open' && panels) { // a panelled track jacket: mesh yokes let in at the shoulders, reflective cord along every seam, a tag on each side of the chest
+    const { mesh, pipe } = panels, cord = (path, w = 8) => { g.lineJoin = g.lineCap = 'round'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = w + 6; g.stroke(path); g.strokeStyle = pipe; g.lineWidth = w; g.stroke(path); };
+    for (const s of [-1, 1]) { g.save(); g.scale(s, 1);
+      const yoke = new Path2D('M196 -330 L232 -214 Q246 -178 286 -168 L330 -160 Q352 -154 350 -128 L342 -86 Q470 -40 640 -130 L640 -330 Z'); g.save(); g.clip(yoke); g.fillStyle = mesh; g.fillRect(150, -340, 520, 400); g.fillStyle = 'rgba(0,0,0,.42)'; for (let y = -340, k = 0; y < 60; y += 7, k++) for (let x = 150 + (k % 2) * 4; x < 670; x += 8) { g.beginPath(); g.arc(x, y, 1.9, 0, 7); g.fill(); } g.restore(); cord(yoke, 7);
+      cord(new Path2D('M470 30 Q438 240 462 420 Q480 560 440 800'), 7); cord(new Path2D('M462 420 Q520 470 700 470'), 7); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(262, 470, 6, 210); g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(270, 470, 3, 210); g.restore(); }
+    const tag = (word, x, y, tilt, flip) => { g.save(); g.translate(x, y); g.rotate(tilt); g.lineJoin = 'miter'; g.miterLimit = 5; g.font = 'italic 900 84px "Arial Black", Impact, sans-serif'; const L = [...word], step = 41; const each = (f) => L.forEach((c, i) => { const u = i - (L.length - 1) / 2; g.save(); g.translate(u * step, Math.abs(u) * -7 * flip + (i % 2) * 7); g.rotate(u * 0.09 * flip); g.scale(0.72, 1.08 + (i === 0 || i === L.length - 1 ? 0.28 : 0)); f(c); g.restore(); });
+      g.strokeStyle = g.fillStyle = pipe; const w = step * L.length / 2; for (const q of [-1, 1]) { g.beginPath(); g.moveTo(q * (w - 14), -40); g.lineTo(q * (w + 40), -76); g.lineTo(q * (w + 14), -26); g.lineTo(q * (w + 34), 8); g.lineTo(q * (w - 10), -6); g.fill(); g.beginPath(); g.moveTo(q * 20, 14); g.lineTo(q * 34, 52); g.lineTo(q * 48, 10); g.fill(); }
+      each((c) => { g.lineWidth = 24; g.strokeText(c, 0, 0); }); g.fillStyle = color; each((c) => g.fillText(c, 0, 0)); g.strokeStyle = 'rgba(255,255,255,.5)'; each((c) => { g.lineWidth = 1.5; g.strokeText(c, 0, 0); }); g.restore(); };
+    tag('LATE', 286, 112, -0.1, 1); tag('CREW', -286, 112, 0.1, 1);
+  } else if (art === 'open' && wide) { // the outside of a leather bomber: dropped shoulder seams, slanted pockets, rubbed high spots
     const r = rng(29); for (let i = 0; i < 60; i++) { g.save(); g.translate((r() - 0.5) * 1000, r() * H - 330); g.rotate(r() * 3); g.scale(20 + r() * 90, 8 + r() * 26); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, 'rgba(120,116,112,.1)'); q.addColorStop(1, 'rgba(120,116,112,0)'); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); }
     for (let i = 0; i < 46; i++) { const x = (r() - 0.5) * 2600, y = -260 + r() * (base - 60), L = 60 + r() * 210, w = 7 + r() * 16, a = (0.1 + r() * 0.16), lean = (r() - 0.5) * 90; const go = (dx, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + dx, y); g.quadraticCurveTo(x + dx + lean, y + L * 0.5, x + dx + lean * 0.4, y + L); g.stroke(); }; g.filter = `blur(${w * 0.5}px)`; go(0, `rgba(176,171,166,${a})`, w); go(w, 'rgba(0,0,0,.8)', w * 0.8); g.filter = 'none'; }
     g.fillStyle = '#0c0c0d'; g.fillRect(-1700, base - 330, 3400, H); g.fillStyle = 'rgba(150,146,142,.2)'; g.fillRect(-1700, base - 335, 3400, 4); // the knitted hem
@@ -236,6 +253,11 @@ export function topTexture({ color, art, under, edge, lines, check, sleeve, star
     line([[0, -330], [0, 860]], 5); for (const s of [-1, 1]) { line([[s * 34, -330], [s * 34, 860]]); line([[s * 34, -96], [s * 330, -66]]); line([[s * 34, -84], [s * 330, -54]], 5); line([[s * 118, -40], [s * 92, 470]]); line([[s * 292, -28], [s * 236, 470]]); const X = s * 196; line([[X - 78, -44], [X + 78, -30], [X + 72, 116], [X, 144], [X - 72, 104], [X - 78, -44]]); line([[X - 80, 2], [X, 28], [X + 80, 14]], 5);
       g.save(); g.translate(X, 78); g.strokeStyle = '#e9e6dc'; g.lineWidth = 6; g.lineCap = 'round'; for (const q of [-1, 1]) { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(q * 20, -44, q * 58, -34, q * 48, -2); g.bezierCurveTo(q * 46, 18, q * 24, 28, 0, 6); g.stroke(); } g.beginPath(); g.moveTo(0, -20); g.lineTo(0, 30); g.stroke(); g.restore(); }
     for (let y = -238; y < 420; y += 132) { g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.arc(16, y + 2, 13, 0, 7); g.fill(); g.fillStyle = '#b9bcc2'; g.beginPath(); g.arc(16, y, 11, 0, 7); g.fill(); g.strokeStyle = '#5a5d64'; g.lineWidth = 2; g.beginPath(); g.arc(16, y, 6.5, 0, 7); g.stroke(); }
+  } else if (art === 'outline') { // hand-cut outline letters running wide across the chest, one of them turned into a crescent
+    g.save(); g.translate(0, 235); g.lineJoin = 'round'; g.strokeStyle = '#ecebe6'; g.fillStyle = color; const L = [...'MOONSET'], r = rng(33); g.font = '900 132px "Arial Black", Impact, sans-serif';
+    for (const pass of [0, 1]) L.forEach((c, i) => { const u = i - 3; g.save(); g.translate(u * 86, 22 * Math.sin(i * 1.7) + Math.abs(u) * 5); g.rotate(0.12 * Math.sin(i * 2.3 + 1)); g.scale(0.74 + 0.1 * Math.sin(i * 3.1), 1 + 0.16 * Math.cos(i * 2.1)); if (i === 1) { g.beginPath(); g.arc(0, -48, 50, 0.7, 5.6); g.quadraticCurveTo(6, -62, 34, -18); g.closePath(); if (pass) g.fill(); else { g.lineWidth = 20; g.stroke(); } } else if (pass) g.fillText(c, 0, 0); else { g.lineWidth = 20; g.strokeText(c, 0, 0); } g.restore(); });
+    g.fillStyle = '#ecebe6'; g.font = 'italic 700 38px Georgia, serif'; g.save(); g.translate(26, 76); g.rotate(0.05); g.fillText('out till the trains start', 0, 0); g.restore();
+    g.globalCompositeOperation = 'destination-out'; g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(20,20,23,${0.2 + r() * 0.5})`; g.fillRect((r() - 0.5) * 640, -110 + r() * 210, 1 + r() * 3, 1 + r() * 2); } g.restore();
   } else if (art === 'cracked') { // old plastisol letters on a pigment-dyed sweatshirt, split by the wash
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); smudge(g, 2048, H, 46, 260, 'rgba(24,60,24,.16)', 'rgba(214,236,190,.13)', 31); g.restore();
     const [m, e] = canvas(720, 560), r = rng(71); e.textAlign = 'center'; e.fillStyle = '#ded6bd'; e.save(); e.translate(360, 170); e.scale(0.78, 1.12); e.font = '900 150px Impact, "Arial Black", sans-serif'; e.letterSpacing = '16px'; e.fillText('DEPOT', 8, 0); e.restore(); e.save(); e.translate(360, 430); e.scale(0.86, 1); e.font = '900 230px Impact, "Arial Black", sans-serif'; e.letterSpacing = '14px'; e.fillText('09', 7, 0); e.restore();
@@ -360,6 +382,12 @@ function dots(g, w, h, sx, sy, rx, ry) { // staggered rows that tile
   for (let j = w > 1000 ? 1 : 0; j * sy < h - 1; j++) for (let i = 0; i * sx < w - 1; i++) { g.beginPath(); g.ellipse((i + (j % 2 ? 0.75 : 0.25)) * sx, (j + 0.5) * sy, rx, ry, 0, 0, 7); g.fill(); }
 }
 // Black leather worn soft: grey along the folds, dark in them, with knitted cuffs. The second picture says where it shines.
+export function trackSleeve({ color, panels: { mesh, pipe } }) { // the sleeve of the panelled jacket: a mesh cap at the shoulder and a long blade of it from the elbow to the cuff
+  const W = 1024, H = 2048, [c, g] = canvas(W, H); g.fillStyle = color; g.fillRect(0, 0, W, H); smudge(g, W, H, 40, 200, 'rgba(0,0,0,.25)', 'rgba(150,150,160,.07)', 27);
+  const piece = (d) => { for (const o of [-W, 0, W]) { const q = new Path2D(d); g.save(); g.translate(o, 0); g.save(); g.clip(q); g.fillStyle = mesh; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(0,0,0,.42)'; for (let y = 0, k = 0; y < H; y += 10, k++) for (let x = (k % 2) * 7; x < W; x += 14) { g.beginPath(); g.ellipse(x, y, 3.4, 2.6, 0, 0, 7); g.fill(); } g.restore(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 24; g.stroke(q); g.strokeStyle = pipe; g.lineWidth = 14; g.stroke(q); g.restore(); } };
+  const Y = (v) => (1 - v) * H; piece(`M-10 ${Y(-0.05)} L-10 ${Y(0.14)} Q260 ${Y(0.24)} 512 ${Y(0.13)} Q780 ${Y(0.24)} 1034 ${Y(0.14)} L1034 ${Y(-0.05)} Z`); piece(`M180 ${Y(0.66)} Q250 ${Y(0.48)} 330 ${Y(0.47)} Q470 ${Y(0.5)} 420 ${Y(0.68)} L360 ${Y(0.9)} L230 ${Y(0.9)} Z`); piece(`M700 ${Y(0.66)} Q760 ${Y(0.48)} 840 ${Y(0.47)} Q980 ${Y(0.5)} 930 ${Y(0.68)} L870 ${Y(0.9)} L750 ${Y(0.9)} Z`);
+  g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, Y(0.93), W, 10); return texture(c);
+}
 export function hideSleeve() {
   const W = 1024, H = 2048, [c, g] = canvas(W, H), [d, e] = canvas(W, H), r = rng(47); g.fillStyle = '#0d0c0c'; g.fillRect(0, 0, W, H); e.fillStyle = 'rgb(0,150,0)'; e.fillRect(0, 0, W, H); smudge(g, W, H, 60, 210, 'rgba(0,0,0,.4)', 'rgba(150,146,142,.07)', 23);
   const fold = (x, y, L, tilt, sag, w, a) => { for (const ox of [-W, 0, W]) { const go = (k, dy, col, lw, ctx) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + ox - L / 2, y + dy); ctx.quadraticCurveTo(x + ox, y + dy + sag, x + ox + L / 2, y + dy + tilt); ctx.stroke(); }; g.filter = `blur(${w * 0.55}px)`; go(0, 0, `rgba(176,171,166,${a})`, w, g); go(0, w * 1.05, 'rgba(0,0,0,.85)', w * 0.8, g); g.filter = `blur(${w * 0.16}px)`; go(0, -w * 0.12, `rgba(205,200,194,${a * 0.7})`, w * 0.26, g); g.filter = 'none'; e.filter = `blur(${w * 0.6}px)`; go(0, 0, `rgba(0,112,0,${Math.min(0.8, a * 2.4)})`, w * 1.2, e); e.filter = 'none'; } };
@@ -434,6 +462,7 @@ export function bandTexture({ band, color }) { // elastic waistband with a woven
 }
 
 const WASH = { // cloth, worn colour, how worn, thread
+  lined: ['#111113', '70,72,80', 0.16, '#17171a'], scribble: ['#34435c', '168,186,212', 0.66, '#a9793f'],
   dusty: ['#1d1c1c', '122,113,97', 0.44, '#7d766a'],
   stitched: ['#15161a', '92,94,104', 0.36, '#e9e6dc'], blue: ['#2b3a55', '150,172,204', 0.62, '#a9793f'], indigo: ['#1c2536', '104,124,158', 0.45, '#8f6a3c'], light: ['#5f7898', '204,216,230', 0.7, '#c09a62'],
   ripped: ['#131417', '78,80,88', 0.4, '#2c2d33'], purple: ['#3d2552', '146,112,180', 0.36, '#6a4a86'], black: ['#17181c', '88,90,98', 0.42, '#3a3b42'], grey: ['#4b4f58', '168,172,180', 0.5, '#74777f'], sand: ['#a59a85', '222,214,196', 0.5, '#7d6e55'],
@@ -474,6 +503,9 @@ export function denimTexture(wash = 'blue') {
   for (const [u, m] of [[0.862, 0.938], [0.985, 0.853]]) { g.fillStyle = '#8a6a44'; g.beginPath(); g.arc(px(u), y(m), 6, 0, 7); g.fill(); }
   g.fillStyle = 'rgba(5,7,12,.4)'; g.fillRect(0, y(0.092), W, 4); stitch(P(`M0 ${y(0.088)}H${W}`)); // hem, roped and rubbed pale
   for (let x = 0; x < W; x += 20) { g.fillStyle = `rgba(${worn},${(0.2 + r() * 0.5) * much})`; g.beginPath(); g.ellipse(x, y(0.064), 13, 5, -0.7, 0, 7); g.fill(); }
+  if (wash === 'lined' || wash === 'scribble') { const q = rng(58), ink = '#e9e8ee'; g.lineCap = g.lineJoin = 'round'; const loop = (x0, m0, m1, amp, w, seed) => { g.lineWidth = w; g.strokeStyle = ink; for (const o of [-W, 0, W]) { g.beginPath(); for (let i = 0; i <= 160; i++) { const t = i / 160, a = seed + t * 34; const x = x0 + o + amp * (Math.sin(a) * 0.8 + Math.sin(a * 0.37 + seed) * 0.9), Y = y(m0 + (m1 - m0) * t) + amp * 0.9 * Math.cos(a); g[i ? 'lineTo' : 'moveTo'](x, Y); } g.stroke(); } };
+    if (wash === 'lined') { for (const [d, w] of [[-74, 9], [0, 11], [74, 9]]) for (const o of [0, W]) { g.strokeStyle = ink; g.lineWidth = w; g.beginPath(); for (let i = 0; i <= 60; i++) { const m = 0.94 - (i / 60) * 0.9; g[i ? 'lineTo' : 'moveTo'](o + d + 16 * Math.sin(m * 7 + d), y(m)); } g.stroke(); } loop(118, 0.46, 0.08, 34, 6, 1.4); loop(W - 118, 0.42, 0.1, 30, 6, 4.1); }
+    else { g.globalAlpha = 0.92; loop(W * 0.76, 0.6, 0.42, 44, 6, 0.6); loop(W * 0.62, 0.34, 0.16, 36, 5, 3.3); loop(W * 0.9, 0.78, 0.66, 30, 5, 5.2); g.fillStyle = ink; for (const [u, m, R] of [[0.68, 0.7, 26], [0.86, 0.5, 20], [0.72, 0.24, 22]]) star(g, u * W, y(m), R, q()); g.globalAlpha = 1; } }
   if (wash === 'ripped') { const q = rng(97), rip = (u, m, rw, rh) => { g.save(); g.translate(u * W, y(m)); g.beginPath(); for (let i = 0; i <= 26; i++) { const a = (i / 26) * 6.283, d = 0.82 + q() * 0.3; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rw * d, Math.sin(a) * rh * d); } g.fillStyle = '#4e3528'; g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(178,180,188,.55)'; g.stroke(); g.clip(); for (let i = 0; i < rh * 0.42; i++) { const v = (q() * 2 - 1) * rh; g.strokeStyle = `rgba(${205 + q() * 40},${205 + q() * 38},${205 + q() * 34},${0.45 + q() * 0.5})`; g.lineWidth = 1.2 + q() * 2; g.beginPath(); g.moveTo(-rw * 1.1, v); g.quadraticCurveTo(0, v + (q() - 0.2) * 22, rw * 1.1, v + (q() - 0.5) * 9); g.stroke(); } g.restore(); }; rip(0.74, 0.53, 92, 62); rip(0.77, 0.7, 60, 26); rip(0.71, 0.4, 46, 22); }
   speckle(g, W, H, 11);
   return texture(c);
@@ -729,6 +761,19 @@ export function faceTexture(look) {
     }
     for (let i = 0; i < 130; i++) { const y = r(); hair((r() + r() - 1) * (0.62 - 0.2 * y), -7.95 - y * 1.1, -1.57 + (r() - 0.5) * 0.7, 0.1 + r() * 0.08, 0.34); }
     for (let i = 0; i < 1900; i++) { const x = (r() + r() - 1) * 2.7; hair(x, edge(Math.abs(x)) + 0.02 + r() ** 1.4 * (1.55 - 0.2 * Math.abs(x)), -1.57 + x * 0.16 + (r() - 0.5) * 0.6, 0.11 + r() * 0.1, 0.36 + r() * 0.3); }
+  } else if (look.facialHair === 'strap') { // a thin moustache parted under the nose, a patch under the lip, and a close beard that runs along the jaw into the sideburns
+    const J2 = look.face.jaw, edge = (x) => { let i = 1; while (i < J2.length - 1 && J2[i][0] * 100 < x) i++; const [a, b] = [J2[i - 1], J2[i]], q = Math.min(1, Math.max(0, (x / 100 - a[0]) / (b[0] - a[0]))); return (a[1] + (b[1] - a[1]) * q) * 100; };
+    const hair = (x, y, turn, len, a, w = 0.02) => { const bend = (r() - 0.5) * 1.5; g.strokeStyle = `rgba(${12 + r() * 14},${8 + r() * 10},${7 + r() * 8},${a})`; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(turn) * len * 0.5, y + Math.sin(turn) * len * 0.5, x + Math.cos(turn + bend) * len, y + Math.sin(turn + bend) * len); g.stroke(); };
+    for (let i = 0; i <= 50; i++) for (const s of [-1, 1]) { const x = (i / 50) * 6.1, k = x < 2.4 ? 1 : 1 - 0.55 * smooth(x, 2.4, 5.8); blob(s * x, edge(x) + lerp2(0.62, 0.42, smooth(x, 1, 4)), 0.62, lerp2(1.05, 0.72, smooth(x, 1, 4)), `16,11,10,${(x < 2.7 ? 0.3 : 0.22) * k}`); blob(s * x, edge(x) - 0.75, 0.7, 0.9, `16,11,10,${0.26 * k}`); }
+    for (const s of [-1, 1]) { blob(s * 1.5, -5.5, 1.1, 0.24, '16,11,10,0.24', s * -0.2); blob(s * 6.95, -3.4, 0.5, 3, '16,11,10,0.2'); }
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 780; i++) { const q = r(), x = 0.3 + q * 2.55, lip = lips(Math.min(x, half - 0.02), LIPS)?.top ?? LIPS.at(-1)[1], full2 = smooth(q, 0, 0.3) * (1 - 0.6 * smooth(q, 0.7, 1)), y = lip + 0.16 + r() * (0.12 + 0.2 * full2) + 0.12 * (1 - Math.min(1, x)) - 0.6 * smooth(x, 2.2, 2.9); if (r() > 0.12 + 0.88 * full2) continue; hair(s * x, y, -1.57 + s * (0.3 + q * 0.7 + (r() - 0.5) * 0.8), 0.09 + r() * 0.1, 0.3 + r() * 0.35, 0.013 + r() * 0.01); }
+      for (let i = 0; i < 5200; i++) { const x = 1 + r() * 5.2, q = (x - 1) / 5.2, up2 = r() ** 1.35 * lerp2(1.75, 1.15, smooth(q, 0, 0.5)), y = edge(x) - (r() < 0.25 ? r() * 1.4 : 0.1) + up2; hair(s * x, y, -1.57 + s * (0.25 + (r() - 0.5) * 0.9), 0.06 + r() * 0.08, (0.6 - 0.24 * q) * (1 - 0.6 * up2 / 1.8), 0.016 + r() * 0.008); }
+      for (let i = 0; i < 1500; i++) { const q = r(); const w = Math.sqrt(r()); hair(s * (6.55 + w * 0.8 - 0.45 * q), -0.6 - q * 6, -1.57 + (r() - 0.5) * 0.8, 0.05 + r() * 0.06, (0.12 + r() * 0.3) * w, 0.016); }
+      for (let i = 0; i < 90; i++) { const q = r(); hair(s * (2.55 + r() * 0.42), -6.3 - q * 2, -1.57 + (r() - 0.5) * 0.7, 0.1, 0.16 + r() * 0.16, 0.014); }
+    }
+    for (let i = 0; i < 260; i++) { const q = r(); hair((r() + r() - 1) * (0.75 - 0.2 * q), -8.0 - q * 0.9, -1.57 + (r() - 0.5) * 0.9, 0.1 + r() * 0.08, 0.4, 0.016); }
+    for (let i = 0; i < 3400; i++) { const x = (r() + r() - 1) * 2.7; hair(x, edge(Math.abs(x)) - 0.1 + r() ** 1.3 * (1.85 - 0.18 * Math.abs(x)), -1.57 + x * 0.16 + (r() - 0.5) * 0.9, 0.09 + r() * 0.1, 0.42 + r() * 0.32, 0.018); }
   } else if (look.facialHair === 'thin' || look.facialHair === 'goatee') {
     const full = look.facialHair === 'goatee'; // a first moustache and a few hairs on the chin, each one drawn, thick at the root and fine at the tip
     const h = full ? [46, 30, 24] : [92, 56, 40], hair = (x, y, turn, len, a) => { const bow = (r() - 0.5) * 0.5; let px = x, py = y; for (let k = 0; k < 4; k++) { const q = turn + bow * k * 0.3, nx = px + Math.cos(q) * len / 4, ny = py + Math.sin(q) * len / 4; g.strokeStyle = `rgba(${h[0] * 0.8 + r() * 14},${h[1] * 0.8 + r() * 10},${h[2] * 0.8 + r() * 8},${a})`; g.lineWidth = 0.026 * (1 - k * 0.2); g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke(); px = nx; py = ny; } };
