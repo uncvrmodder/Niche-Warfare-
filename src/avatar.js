@@ -367,10 +367,10 @@ function beanieGeometry() { // ribbed knit with a turned-up cuff
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 // A ring through the middle of the nose: an arm comes down out of each nostril and curves in, with a gap between the two tapered ends.
-function septumRing(at) {
-  const W = 0.0096, H = 0.0092, gap = 0.46, N = 56, M = 12, pos = [], nor = [], idx = [], c = V(at.x, at.y + 0.0024, at.z - 0.0022), lean = 0.1;
+function septumRing(at, size = 1) {
+  const W = 0.0096 * size, H = 0.0092 * size, gap = 0.46 * size, N = 56, M = 12, pos = [], nor = [], idx = [], c = V(at.x, at.y + 0.0024 - 0.0016 * (1 - size), at.z - 0.0022), lean = 0.1;
   for (let i = 0; i <= N; i++) {
-    const t = i / N, a = lerp(gap, Math.PI * 2 - gap, t), thick = 0.00135 * (0.45 + 0.55 * smoothstep(Math.min(t, 1 - t), 0, 0.09)) * (i === 0 || i === N ? 0.05 : 1), dir = V(Math.sin(a) / W, -Math.cos(a) / H, 0).normalize(); // 0 is straight down
+    const t = i / N, a = lerp(gap, Math.PI * 2 - gap, t), thick = 0.00135 * (0.4 + 0.6 * size) * (0.45 + 0.55 * smoothstep(Math.min(t, 1 - t), 0, 0.09)) * (i === 0 || i === N ? 0.05 : 1), dir = V(Math.sin(a) / W, -Math.cos(a) / H, 0).normalize(); // 0 is straight down
     for (let k = 0; k <= M; k++) { const b = (k / M) * Math.PI * 2, n = dir.clone().multiplyScalar(Math.cos(b)).add(V(0, 0, Math.sin(b))), p = V(Math.sin(a) * W, -Math.cos(a) * H, 0).addScaledVector(n, thick); const y = p.y; p.y = y * Math.cos(lean); p.z += -y * Math.sin(lean); pos.push(p.x + c.x, p.y + c.y, p.z + c.z); nor.push(n.x, n.y, n.z); }
   }
   for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) { const a = i * (M + 1) + k, b = a + M + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
@@ -504,7 +504,7 @@ export class Avatar {
     if (fit.harness) for (const [g, m] of harness()) put(g, m);
     for (const [x, y, r = 0.00125] of look.studsAt ?? []) put(new THREE.SphereGeometry(r, 12, 8), a.metal.clone(), ...surface(x, y).toArray());
     if (look.piercings) accessories(put, fit, surface);
-    if (look.septum) put(septumRing(surface(0.0001, -0.0466)), std({ color: fit.septum ?? look.septum.color, metalness: fit.septum ? 0.95 : 0.1, roughness: 0.3 }));
+    if (look.septum) put(septumRing(surface(0.0001, -0.0466), look.septum.size), std({ color: fit.septum ?? look.septum.color, metalness: fit.septum ? 0.95 : 0.1, roughness: 0.3 }));
     if (look.browStud) put(new THREE.SphereGeometry(0.0012, 12, 8), a.metal.clone(), ...surface(...look.browStud).toArray());
     if (look.lipStud || fit.lipStud) put(new THREE.SphereGeometry(fit.lipStud ? 0.0017 : 0.0011, 12, 8), a.metal.clone(), ...surface(-0.0137,-0.0736).toArray());
     const form = look.face.form; if (form) for (const m of skullGroup.children) {

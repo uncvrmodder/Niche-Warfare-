@@ -54,9 +54,10 @@ const GINGER = { cut: 'dreads', root: '#24150d', mid: '#a4632c', tip: '#c47f3c',
 const JET = { ...GINGER, root: '#120d0b', mid: '#2c1f17', tip: '#392920', tips: ['#392920', '#2c1f17'], seed: 37 };
 
 const SHAGLOCS = { cut: 'locs', root: '#0d0b0b', kinds: [['#191516', 3], ['#221c1b', 2]], count: 158, thick: 0.0046, rise: 0.6, room: 1.8, part: 0.05, line: 0.002, even: 0.55, wander: 0.7, forward: 0.5, crown: 26, front: -0.19, sides: -0.2, back: -0.2, ragged: 0.04, open: 0.053, ends: 0.8, seed: 47, strays: [[-0.66, -0.05, 0.034, 0.6], [-0.55, -0.045, 0.05, 0.56], [-0.45, -0.036, 0.046, 0.6], [-0.35, -0.03, 0.054, 0.54], [-0.26, -0.022, 0.049, 0.6], [-0.17, -0.014, 0.057, 0.55], [-0.08, -0.007, 0.05, 0.6], [0.01, 0.001, 0.056, 0.54], [0.1, 0.008, 0.049, 0.6], [0.19, 0.016, 0.057, 0.56], [0.28, 0.023, 0.05, 0.6], [0.37, 0.031, 0.055, 0.54], [0.46, 0.038, 0.047, 0.6], [0.56, 0.045, 0.051, 0.56], [0.66, 0.05, 0.034, 0.6]], make: { twist: 0.016, deep: 0.4, sides: 5, step: 0.0078, stray: 0.95 } };
-const RAVEN = { cut: 'layers', root: '#0c0a0a', mid: '#221b1a', tip: '#4d403c', brow: 0.036, sides: -0.05, back: -0.112, wave: 0.06, volume: 0.9, shine: 0.8, fine: 1 };
+const RAVEN = { cut: 'layers', root: '#131010', mid: '#312a29', tip: '#655a56', brow: 0.036, sides: -0.05, back: -0.112, wave: 0.06, curl: 0.08, turns: 9, volume: 0.9, shine: 0.8, fine: 1 };
+const WOLF = { cut: 'layers', root: '#17100f', mid: '#453a31', tip: '#96826f', brow: 0.022, sides: -0.07, back: -0.128, wave: 0.055, volume: 1.02, fine: 1, turns: 9, shine: 0.7, curl: 0.1 };
 const SPECS = { kind: 'specs', clear: true, lens: 0xdfe6ea, frame: 0x0b0b0d, down: 0.004 };
-const PICKED = { cut: 'round', root: '#0d0908', mid: '#1a120e', tip: '#2e2019', len: 0.024 };
+const PICKED = { cut: 'round', root: '#17110e', mid: '#46352b', tip: '#8a6e5b', len: 0.026 };
 
 const CLIPPED = { cut: 'buzz', root: '#2c1f17', mid: '#2c1f17', tip: '#5f4836', len: 0.0036 };
 const TINTED = { kind: 'rimless', clear: true, lens: 0x3f6390, low: 0xcfd8da, frame: 0x9c7a45, down: 0.003 }, GREY = { kind: 'clear', clear: true, lens: 0xe4e9ec, frame: 0x8d9198, down: 0.003 };
@@ -310,6 +311,22 @@ export const LOOKS = {
       { name: 'Boiler night', hair: RAVEN, chain: 'silver', eyewear: { kind: 'shield', lens: 0x0a0a0c, frame: 0x0b0b0d }, tucked: true, belt: { color: 0xe9e6de, studs: 50 }, watch: 'steel', top: { color: '#131315', art: 'briar', slim: 0.86, slimArm: 0.86 }, pants: { kind: 'jeans', wash: 'leather', slim: 0.84 }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
       { name: 'Brown cord', hair: RAVEN, chain: 'silver', top: { color: '#33241e', art: 'open', stitched: { ink: '#cfc0a8', w: 3.4, cord: true }, knitted: true, collar: '#4b4534', under: '#121214', print: 'crow', sleeves: true, cut: 'knit', weave: 'jersey' }, pants: { kind: 'jeans', wash: 'black' }, shoes: { color: 0x17181a, stripe: 0xe6e2d8, sole: 0xe9e6df } },
       { name: 'Late graves', hair: RAVEN, chain: 'chunky', eyewear: { kind: 'rimless', lens: 0x0a0a0c, frame: 0xc9ccd2 }, watch: 'steel', top: { color: '#4b2a78', art: 'club', neckline: '#e6c4b4' }, pants: { kind: 'jeans', wash: 'leather' }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
+    ],
+  },
+  phreshboyswag: {
+    name: 'Phreshboyswag', gun: 'afterparty', skin: 0xecccc0, ears: true, slim: 0.03, narrow: 0.91, shrug: 0.002, septum: { color: 0xc9ccd2, size: 0.55 },
+    face: { // a long pale oval: straight nose with a round end, wide full mouth, soft jaw running to a narrow chin
+      smoothCheeks: true, soft: 0.6, build: { bone: 0.7, hollow: 0.6, ridge: 0.8, brow: 0.9, hood: 1.0, corner: 0.2 },
+      form: { forehead: 2, nose: 2, lip: 0.4, chin: 3.5, temple: -0.02, cheek: -0.025, jaw: -0.045, chinW: -0.05, noseW: 0.02, bridgeW: 0.02, bridge: 2.2, tip: 1.6, tipUp: 0.2, mouthW: 0.05, lips: 0.22, pout: 1.4, eyes: 0, apart: 0, tilt: -0.1, brow: 1.2, chinOut: 0.4, fat: 0 },
+      skull: nettFace.skull, jaw: nettFace.jaw, profile: nettFace.profile, reach: nettFace.reach, lips: nettFace.lips.map(([x, a, b, c]) => [x * 1.02, a, b, c - 0.1 * (1 - x / 2.25)]), nose: { width: 1.02, lift: 0.0004, round: 0.0022 },
+    },
+    iris: ['#6b6a55', '#55543f', '#26241a'],
+    paint: { base: '#f0d4c8', neck: '#ecccc0', under: '214,140,128,0.3', shine: '255,242,234,0.45', flush: 0.45, lipTop: '#c67a7c', lipLow: '#e39ca0', lipEnd: '204,136,130,0.8', lipEndLow: '220,154,150,0.7', brow: [84, 60, 50], browWidth: 1.0, eyeShine: 0.5, brows: { y: 1.8, arch: 0.24, drop: 0.2, from: 1.25, thick: 0.28, long: 3.9, soft: true }, eyes: 'almond', heavy: 0.42, planes: 0.3, socket: 1.0, eyeWidth: 0.98, eyeHeight: 1.06 },
+    fits: [
+      { name: 'Plum velvet', hair: WOLF, chain: 'fine', eyewear: { kind: 'square', lens: 0x4a0f1a, low: 0xa8485a, frame: 0x3a1c14 }, wristband: true, top: { color: '#3b1f2b', art: 'open', biker: { velvet: true, bead: 0x55525a }, knitted: false, under: '#efedec', print: 'neon', sleeves: true, slim: 0.95, slimArm: 0.74, cut: 'knit', weave: 'jersey', roughness: 0.96 }, pants: { kind: 'jeans', wash: 'black', slim: 0.74 }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
+      { name: 'Leopard tie', hair: WOLF, ruff: { color: '#131214', dark: '#060607', light: '#242327', size: 0.82 }, tie: { kind: 'leopard', ground: '#c79a62', mid: '#9a6632', dark: '#1d120b' }, top: { color: '#17161a', art: 'open', biker: {}, under: '#e9e8ec', placket: true, sleeves: true, slim: 0.95, slimArm: 0.74, cut: 'knit', weave: 'jersey', leather: true, roughness: 0.46 }, pants: { kind: 'jeans', wash: 'black', slim: 0.74 }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
+      { name: 'Cream leather', hair: WOLF, chain: 'fine', eyewear: { kind: 'slab', lens: 0x09090b, frame: 0x0a0a0c }, top: { color: '#beb497', art: 'open', biker: {}, under: '#d8c9b4', underCheck: { kind: 'leopard', ground: '#dfd2bf', mid: '#8a6a52', dark: '#1c1412' }, placket: true, neckline: '#ecccc0', sleeves: true, slim: 0.95, slimArm: 0.74, cut: 'knit', weave: 'jersey', leather: true, roughness: 0.55 }, pants: { kind: 'jeans', wash: 'black', slim: 0.74 }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
+      { name: 'Interview fur', hair: WOLF, ruff: { color: '#805a35', dark: '#432b18', light: '#b98d5a', size: 0.86 }, eyewear: { kind: 'slab', lens: 0x09090b, frame: 0x0a0a0c }, wristband: true, top: { color: '#ddd2cb', art: 'open', biker: { velvet: true }, under: '#26242a', underCheck: { kind: 'leopard', ground: '#c9c5c6', mid: '#4a464c', dark: '#121114' }, sleeves: true, slim: 0.95, slimArm: 0.74, cut: 'knit', weave: 'jersey', roughness: 0.92 }, pants: { kind: 'jeans', wash: 'black', slim: 0.8 }, shoes: { color: 0x141416, stripe: 0x26262a, sole: 0x1b1b1e, lace: 0x1b1b1e } },
     ],
   },
 };
