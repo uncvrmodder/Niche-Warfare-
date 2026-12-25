@@ -9,6 +9,7 @@ const Y0 = MID + 0.007;
 // Outlines of the right-hand lens: x outwards, y up, in metres from the pupils' height. r rounds the corners.
 const LENS = {
   square: { pts: [[0.0075, 0.0195], [0.069, 0.0245], [0.064, -0.0265], [0.0155, -0.026]], r: [0.006, 0.007, 0.018, 0.016], frame: 0.0024, temple: 0.0052 },
+  rect: { pts: [[0.0092, 0.0172], [0.0672, 0.0186], [0.0645, -0.0185], [0.0128, -0.0185]], r: [0.005, 0.005, 0.007, 0.007], frame: 0.0023, temple: 0.0054 },
   clear: { pts: [[0.0085, 0.0155], [0.062, 0.0165], [0.0595, -0.0185], [0.0125, -0.0185]], r: [0.006, 0.006, 0.01, 0.01], frame: 0.0024, temple: 0.0036 },
   browline: { pts: [[0.0085, 0.0165], [0.065, 0.0185], [0.0605, -0.0165], [0.013, -0.0165]], r: [0.005, 0.005, 0.015, 0.014], frame: 0.0011, temple: 0.004, bar: true },
   rimless: { pts: [[0.0095, 0.0135], [0.0605, 0.0145], [0.0585, -0.0135], [0.0125, -0.0135]], r: [0.006, 0.006, 0.007, 0.007], frame: 0.0005, temple: 0.0014, metal: true },
@@ -26,7 +27,8 @@ function pane(line, s, bulge, wrap, off = 0) { // a lens: rings from the middle 
 const tube = (pts, r, closed = false, n = 80) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), n, r, 7, closed);
 const temple = (s, x, y, r) => tube([V(s * x, Y0 + y, bend(x) + 0.001), V(s * 0.0768, Y0 + y + 0.0005, -0.052), V(s * 0.0798, Y0 + y - 0.002, -0.012), V(s * 0.0775, Y0 + y - 0.016, 0.02)], r, false, 22);
 // kind: one of LENS, or 'shield', a single visor. Returns [geometry, material] pairs.
-export function eyewear({ kind = 'wrap', lens = 0x0a0a0c, low = null, frame = 0x101012, mirror = false, clear = false }) {
+export function eyewear({ kind = 'wrap', lens = 0x0a0a0c, low = null, frame = 0x101012, mirror = false, clear = false, up = false }) {
+  if (up) return kept('up' + kind + lens + frame, () => { const m = new THREE.Matrix4().makeTranslation(0, Y0 + 0.086, -0.0945).multiply(new THREE.Matrix4().makeRotationX(0.5)).multiply(new THREE.Matrix4().makeScale(0.92, 0.88, 0.92)).multiply(new THREE.Matrix4().makeTranslation(0, -Y0, 0.1035)); return eyewear({ kind, lens, low, frame, mirror, clear }).map(([g, mat]) => [g.clone().applyMatrix4(m), mat]); }); // pushed up on top of the head
   const key = JSON.stringify([kind, lens, low, frame, mirror, clear]); return kept('w' + key, () => {
     const tint = low == null ? null : (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 64), hex = (v) => '#' + v.toString(16).padStart(6, '0'); q.addColorStop(0.1, hex(lens)); q.addColorStop(0.95, hex(low)); g.fillStyle = q; g.fillRect(0, 0, 4, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
     const glass = std({ color: tint ? 0xffffff : lens, map: tint, roughness: mirror ? 0.06 : 0.08, metalness: mirror ? 0.95 : 0.3, side: THREE.DoubleSide, ...(clear ? { transparent: true, opacity: 0.16, metalness: 0, depthWrite: false } : {}) });
