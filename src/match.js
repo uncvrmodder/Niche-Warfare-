@@ -3,7 +3,7 @@
 import { LOOKS } from './looks.js';
 import { RULES } from './arena.js';
 import { choose, layout } from './maps.js';
-import { castWorld, blocked, groundAt, use } from './physics.js';
+import { castWorld, blocked, groundAt, sees, use } from './physics.js';
 import { castBody, gunFor, pellets, ZONES } from './weapons.js';
 import { Bot, BOT_NAMES } from './bots.js';
 
@@ -75,6 +75,7 @@ export class Match {
     use(this.map.space); if (m.life !== p.life || p.dead || !validPose(m, this.map.bounds)) return;
     const [x, , z] = m.eye;
     if (Math.hypot(x - p.x, z - p.z) > 0.45 + Math.min(now - p.moved, 1000) * 0.0085) { p.send({ type: 'correct', x: p.x, y: p.y, z: p.z }); return; }
+    if (Math.hypot(x - p.x, z - p.z) < 0.6 && Math.abs(m.f - p.y) < 0.5 && !sees({ x: p.x, y: p.y + 1, z: p.z }, { x, y: m.f + 1, z })) { p.send({ type: 'correct', x: p.x, y: p.y, z: p.z }); return; } // nobody walks through a wall
     this.place(p, m, now);
     if (m.reload === true) this.reload(p, now);
     if (m.fire === true) this.fire(p, now, m);
@@ -97,7 +98,7 @@ export class Match {
     if (p.vr) { // a hand pushed through a wall cannot shoot from the other side
       const up = gun.muzzle[1], [qx, qy, qz, qw] = R.slice(3); o.x += 2 * (qx * qy - qw * qz) * up; o.y += (1 - 2 * (qx * qx + qz * qz)) * up; o.z += 2 * (qy * qz + qw * qx) * up;
       const e = { x: eye[0], y: eye[1], z: eye[2] }, l = Math.hypot(o.x - e.x, o.y - e.y, o.z - e.z);
-      if (l > 0.05 && castWorld(e, { x: (o.x - e.x) / l, y: (o.y - e.y) / l, z: (o.z - e.z) / l }, l, true)) return;
+      const w = l > 0.05 && castWorld(e, { x: (o.x - e.x) / l, y: (o.y - e.y) / l, z: (o.z - e.z) / l }, l); if (w) { this.all({ type: 'shot', id: p.id, n: p.fired | 0, o: [r3(e.x), r3(e.y), r3(e.z)], ends: [[r3(e.x + (o.x - e.x) / l * w.t), r3(e.y + (o.y - e.y) / l * w.t), r3(e.z + (o.z - e.z) / l * w.t), 0]], hits: [] }); return; } // the wall takes it
     }
     const seed = Number.isInteger(m.n) ? m.n : p.fired | 0, wide = Math.min(2.5, Math.max(0.25, Number.isFinite(m.wide) ? m.wide : 1));
     const at = Number.isFinite(m.at) ? Math.max(now - REWIND, Math.min(now, m.at)) : now, ends = [], hurt = new Map();

@@ -13,10 +13,11 @@ export const shared = {
   uVol: { value: null }, uVolDir: { value: null }, uFlashP: { value: [V(), V()] }, uFlashC: { value: [V(), V()] }, uEnv: { value: null }, uEnvOn: { value: 0 }, uTime: { value: 0 }, uLift: { value: 1 },
   uTouch: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uTouchN: { value: 0 }, // where feet and fallen bodies meet the ground
   uVol0: { value: V() }, uVolS: { value: V(1, 1, 1) }, uVolN: { value: V(1, 1, 1) }, uHaze: { value: V() }, uGlassZ: { value: 0 }, // set by the map
+  uWoundM: { value: Array.from({ length: 12 }, () => new THREE.Matrix4()) }, uWoundI: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uWoundN: { value: 0 }, // bullet marks on bodies, see blood.js
   uStage: { value: 0 }, uKey: { value: V(0, 3.4, 0) }, uKeyC: { value: V(1, 0.93, 0.82) }, // the front screen: the depot goes dark except for one lamp over the character
 };
 const f3 = (a) => `vec3(${a.map((x) => x.toFixed(4)).join(',')})`;
-const LIGHT_GLSL = /* glsl */`
+export const LIGHT_GLSL = /* glsl */`
 precision highp sampler3D;
 uniform sampler3D uVol, uVolDir; uniform vec3 uVol0, uVolS, uVolN; uniform vec3 uFlashP[2]; uniform vec3 uFlashC[2]; uniform float uLift, uStage; uniform vec3 uKey, uKeyC;
 void volumeLight(vec3 p, vec3 n, out vec3 E, out vec3 D) {
@@ -28,6 +29,23 @@ vec3 flashLight(vec3 p, vec3 n) {
   vec3 s = vec3(0.);
   for (int i = 0; i < 2; i++) { vec3 d = uFlashP[i] - p; float r = dot(d, d) + .02; s += uFlashC[i] * (max(dot(n, d) / sqrt(r), 0.) * .85 + .15) / (r + .45) * smoothstep(110., 10., r); }
   return s;
+}`;
+// Bullet marks: a small dark hole where the shot went in, and blood that soaks outwards and down through cloth, or beads and runs on skin.
+const WOUND_GLSL = /* glsl */`
+uniform mat4 uWoundM[12]; uniform vec4 uWoundI[12]; uniform int uWoundN; float woundWet = 0.;
+float wh(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); } float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1., 0.)), f.x), mix(wh(i + vec2(0., 1.)), wh(i + 1.), f.x), f.y); }
+void wounds(vec3 p, vec3 n, inout vec3 col) {
+  for (int i = 0; i < 12; i++) { if (i >= uWoundN) break; vec3 q = (uWoundM[i] * vec4(p, 1.)).xyz; vec4 w = uWoundI[i]; float R = w.x * 2.4; if (abs(q.z) > .15 || abs(q.x) > R || abs(q.y) > R * 1.5) continue;
+    float face = dot(normalize(mat3(uWoundM[i]) * n), vec3(0., 0., 1.)); if (face < -.1) continue; float age = w.y, grow = 1. - exp(-age * .55), dry = 1. - exp(-age / 26.), n1 = wn(q.xy * 34. + w.w), n2 = wn(q.xy * 120. + w.w * 3.), r = length(q.xy);
+    vec2 e = vec2(q.x * 1.12, q.y < 0. ? q.y * mix(.95, .56, grow) : q.y * 1.2);
+    #ifdef SKIN
+    float s = w.x * .3 * (.45 + .55 * grow), k = smoothstep(s, s * .8, length(e) + (n1 - .5) * s * 1.1); float run = 0.; for (int j = 0; j < 2; j++) { float x = (float(j) - .4) * .011 + (wn(vec2(q.y * 40., w.w + float(j) * 9.)) - .5) * .006, l = w.x * (1.1 + float(j) * .8) * grow; run = max(run, smoothstep(.0034, .0018, abs(q.x - x)) * step(q.y, 0.) * smoothstep(-l, -l + .004, q.y)); } k = max(k, run);
+    #else
+    float s = w.x * (.22 + .98 * grow), d = length(e) + (n1 - .5) * s * .75 + (n2 - .5) * s * .16, k = smoothstep(s, s * .66, d) * (.86 + .14 * n2); k = max(k, smoothstep(s * 1.03, s * .97, d) * smoothstep(s * .78, s * .98, d) * .8);
+    #endif
+    k *= smoothstep(-.1, .2, face) * smoothstep(.15, .11, abs(q.z)); vec3 blood = mix(mix(vec3(.21, .006, .006), vec3(.085, .014, .009), dry), vec3(.045, .003, .003), smoothstep(.5, 0., r / s) * .7); blood *= .75 + .25 * smoothstep(0., .3, dot(col, vec3(.33))); col = mix(col, blood, k * .95); woundWet = max(woundWet, k * (1. - dry * .75));
+    if (w.z > .5) { float h = r + (n2 - .5) * .0028; col = mix(col, vec3(.028, .003, .003), smoothstep(.0105, .0062, h)); col = mix(col, vec3(.004), smoothstep(.0058, .0036, h)); woundWet *= smoothstep(.0036, .0062, h); }
+  }
 }`;
 const dirShadow = /getShadow\( directionalShadowMap\[ i \][^;]*?vDirectionalShadowCoord\[ i \] \)/.exec(THREE.ShaderChunk.lights_fragment_begin)?.[0] ?? '';
 const SHADOW = dirShadow.replaceAll('directionalLightShadow.', 'directionalLightShadows[ 0 ].').replaceAll('[ i ]', '[ 0 ]');
@@ -92,13 +110,13 @@ void main() {
   float ao = 1.; if (ng.y > .4) for (int i = 0; i < 16; i++) { if (i >= uTouchN) break; vec3 d = vP - uTouch[i].xyz; float r = uTouch[i].w; ao *= 1. - .84 * exp(-dot(d.xz, d.xz) / (r * r)) * smoothstep(.45, .06, abs(d.y)); } E *= ao; L *= ao; float peak = max(E.r, max(E.g, E.b)); if (peak > 1.5) E *= (1.5 + (peak - 1.5) / (1. + (peak - 1.5) / 1.6)) / peak;
   vec3 fl = flashLight(vP, nrm); E += fl;
   vec3 F0 = mix(vec3(.04), col, uMetal), H = normalize(view + l); float r2 = max(rough * rough, .004), nh = max(dot(nrm, H), 0.), k = nh * nh * (r2 * r2 - 1.) + 1., nv = max(dot(nrm, view), .02), nl = max(dot(nrm, l), 0.);
-  float fr = pow(1. - nv, 5.); vec3 F = F0 + (max(vec3(1. - rough), F0) - F0) * fr;
+  float fr = pow(max(1. - nv, 0.), 5.); vec3 F = F0 + (max(vec3(1. - rough), F0) - F0) * fr;
   vec3 spec = L * nl * min(r2 * r2 / (3.1416 * k * k), 14.) * .25 / max(.18, mix(nv, 1., r2 * .5)) * F * 3.;
   float lum = dot(E, vec3(.3, .59, .11));
   if (uEnvOn > 0.) { vec3 R = reflect(-view, nrm), tt = max((uBoxHi - vP) / R, (uBoxLo - vP) / R); float d = min(min(tt.x, tt.y), tt.z); R = vP + R * d - uProbe; vec3 env = textureLod(uEnv, R, rough * 6.5).rgb; spec += env * F * (1. - rough * .75) * smoothstep(.0, .5, lum + .12) * 1.4; }
   vec3 outc = col * (1. - uMetal * .75) * E * .3183 * uLift + spec * uLift + fl * F * .1;
   outc = mix(uHaze, outc, exp(-vDepth * .013)); outc = mix(outc, vec3(dot(outc, vec3(.3, .59, .11))) * vec3(.93, 1., 1.03), uStage * .62);
-  gl_FragColor = vec4(outc, 1.);
+  gl_FragColor = vec4(clamp(outc, 0., 60.), 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -117,11 +135,14 @@ const patched = new WeakSet();
 export function lit(root) { root.traverse((o) => { for (const m of [o.material].flat()) if (m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial) && !patched.has(m)) patch(m); }); return root; }
 function patch(m) {
   patched.add(m); const before = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => (key ? key() : '') + 'depot';
+  const kind = key?.() ?? '', clean = m.userData.clean || kind === 'hair' || kind === 'rope'; // guns and hair take no marks
+  m.customProgramCacheKey = () => (key ? key() : '') + (clean ? 'depot-clean' : 'depot');
   m.onBeforeCompile = function (s, r) {
-    before?.call(this, s, r); for (const k of ['uVol', 'uVolDir', 'uVol0', 'uVolS', 'uVolN', 'uGlassZ', 'uFlashP', 'uFlashC', 'uLift', 'uStage', 'uKey', 'uKeyC']) s.uniforms[k] = shared[k];
+    before?.call(this, s, r); for (const k of ['uVol', 'uVolDir', 'uVol0', 'uVolS', 'uVolN', 'uGlassZ', 'uFlashP', 'uFlashC', 'uLift', 'uStage', 'uKey', 'uKeyC', ...(clean ? [] : ['uWoundM', 'uWoundI', 'uWoundN'])]) s.uniforms[k] = shared[k];
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 dw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n dw = instanceMatrix * dw;\n#endif\n dw = modelMatrix * dw; vDepotM = determinant(mat3(modelMatrix)) < 0. ? 1. : 0.; vDepotP = dw.xyz; }');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM; uniform float uGlassZ;' + LIGHT_GLSL)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDepotP; varying float vDepotM; uniform float uGlassZ;' + LIGHT_GLSL + (clean ? '' : (kind === 'skin' ? '\n#define SKIN\n' : '\n') + WOUND_GLSL))
+      .replace('#include <color_fragment>', clean ? '#include <color_fragment>' : '#include <color_fragment>\nif (uWoundN > 0) { vec3 wp = vDepotP, wq = normalize((vec4(vNormal, 0.) * viewMatrix).xyz) * (gl_FrontFacing ? 1. : -1.); if (vDepotM > .5) { wp.z = 2. * uGlassZ - wp.z; wq = vec3(wq.xy, -wq.z); } wounds(wp, wq, diffuseColor.rgb); }')
+      .replace('#include <roughnessmap_fragment>', clean ? '#include <roughnessmap_fragment>' : '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .24, woundWet * .85);')
       .replace('#include <lights_fragment_maps>', /* glsl */`
       { vec3 dn = normalize((vec4(normal, 0.) * viewMatrix).xyz), dp = vDepotP, E, D; if (vDepotM > .5) { dn.z = -dn.z; dp.z = 2. * uGlassZ - dp.z; }
         volumeLight(dp, vec3(0.), E, D); E *= uLift; float len = min(1., length(D)), sh = 1.;
@@ -229,7 +250,7 @@ export async function createWorld(renderer, scene, map, { software = false } = {
     for (const s of g.panes) { const ax = s.w > s.d, c = Math.cos(s.r ?? 0), q = Math.sin(s.r ?? 0), b = pos.length / 3, L = (ax ? s.w : s.d) / 2; for (const [i, j] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const lx = ax ? i * L : 0, lz = ax ? 0 : i * L; pos.push(s.x + lx * c + lz * q, s.y + j * s.h, s.z - lx * q + lz * c); nor.push(ax ? q : c, 0, ax ? c : -q); } idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new F(pos, 3)); geo.setAttribute('normal', new F(nor, 3)); geo.setIndex(idx);
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...shared, ...own }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec3 vP, vN, vE; void main() { vP = position; vN = normal; vE = cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec3 vP, vN, vE; uniform samplerCube uEnv; uniform float uEnvOn; uniform vec3 uProbe, uBoxLo, uBoxHi;\n${LIGHT_GLSL}\nvoid main() { vec3 v = normalize(vE - vP), n = normalize(vN); if (dot(n, v) < 0.) n = -n; float f = .04 + .96 * pow(1. - max(dot(n, v), 0.), 5.); vec3 E, D, c = vec3(0.); volumeLight(vP, n, E, D); if (uEnvOn > 0.) { vec3 R = reflect(-v, n), t = max((uBoxHi - vP) / R, (uBoxLo - vP) / R); R = vP + R * min(min(t.x, t.y), t.z) - uProbe; c = textureLod(uEnv, R, 1.5).rgb; } float dirt = .035 + .05 * smoothstep(.6, 0., fract(vP.y)) * step(vP.y, 1.) + .02 * sin(vP.x * 3.1 + vP.z * 4.7 + vP.y * 2.); c = c * f * 1.6 + E * dirt + flashLight(vP, n) * dirt; gl_FragColor = vec4(c * uLift, clamp(f * .75 + .06 + dirt, 0., .9));\n${TONE}\n}` })); m.renderOrder = 7; group.add(m);
+      fragmentShader: `varying vec3 vP, vN, vE; uniform samplerCube uEnv; uniform float uEnvOn; uniform vec3 uProbe, uBoxLo, uBoxHi;\n${LIGHT_GLSL}\nvoid main() { vec3 v = normalize(vE - vP), n = normalize(vN); if (dot(n, v) < 0.) n = -n; float f = .04 + .96 * pow(clamp(1. - dot(n, v), 0., 1.), 5.); vec3 E, D, c = vec3(0.); volumeLight(vP, n, E, D); if (uEnvOn > 0.) { vec3 R = reflect(-v, n), t = max((uBoxHi - vP) / R, (uBoxLo - vP) / R); R = vP + R * min(min(t.x, t.y), t.z) - uProbe; c = textureLod(uEnv, R, 1.5).rgb; } float dirt = .035 + .05 * smoothstep(.6, 0., fract(vP.y)) * step(vP.y, 1.) + .02 * sin(vP.x * 3.1 + vP.z * 4.7 + vP.y * 2.); c = c * f * 1.6 + E * dirt + flashLight(vP, n) * dirt; gl_FragColor = vec4(c * uLift, clamp(f * .75 + .06 + dirt, 0., .9));\n${TONE}\n}` })); m.renderOrder = 7; group.add(m);
   }
   const sky = map.night || map.day ? createSky(map, shared, software) : null; if (sky) group.add(sky);
 
@@ -250,7 +271,7 @@ export async function createWorld(renderer, scene, map, { software = false } = {
   { const geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new F([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]); geo.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(halos.flatMap((h) => h.slice(0, 4))), 4)); geo.setAttribute('col', new THREE.InstancedBufferAttribute(new Float32Array(halos.flatMap((h) => h.slice(4))), 3));
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute vec4 at; attribute vec3 col; varying vec2 q; varying vec3 c; void main() { q = position.xy; c = col; vec4 m = viewMatrix * vec4(at.xyz, 1.); float d = length(m.xyz); m.xyz *= 1. - min(.25 / d, .4); m.xy += q * at.w * (.35 + .035 * d); gl_Position = projectionMatrix * m; }', fragmentShader: 'varying vec2 q; varying vec3 c; void main() { float r = length(q); float a = pow(max(0., 1. - r), 3.) * .55 + pow(max(0., 1. - r), 14.) * 1.4; gl_FragColor = vec4(c * a, 1.); }' })); m.frustumCulled = false; m.renderOrder = 8; group.add(m); }
   { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new F(shafts.pos, 3)); geo.setAttribute('a', new F(shafts.a, 1)); geo.setAttribute('col', new F(shafts.col, 3)); geo.setIndex(shafts.idx); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: shared, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'attribute float a; attribute vec3 col; varying float v, f; varying vec3 c, w; void main() { v = a; c = col; w = position; vec4 m = modelViewMatrix * vec4(position, 1.); f = abs(dot(normalize(m.xyz), normalize(normalMatrix * normal))); gl_Position = projectionMatrix * m; }', fragmentShader: 'uniform float uTime; varying float v, f; varying vec3 c, w; void main() { float n = .8 + .2 * sin(w.x * 1.7 + w.y * 2.3 + uTime * .35) * sin(w.z * 2.1 - w.y * 1.1 - uTime * .27); gl_FragColor = vec4(c * pow(v, 1.3) * smoothstep(.02, .75, f) * n, 1.); }' })); m.renderOrder = 9; group.add(m); }
+    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: shared, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'attribute float a; attribute vec3 col; varying float v, f; varying vec3 c, w; void main() { v = a; c = col; w = position; vec4 m = modelViewMatrix * vec4(position, 1.); f = abs(dot(normalize(m.xyz), normalize(normalMatrix * normal + 1e-6))); gl_Position = projectionMatrix * m; }', fragmentShader: 'uniform float uTime; varying float v, f; varying vec3 c, w; void main() { float n = .8 + .2 * sin(w.x * 1.7 + w.y * 2.3 + uTime * .35) * sin(w.z * 2.1 - w.y * 1.1 - uTime * .27); gl_FragColor = vec4(c * pow(clamp(v, 0., 1.), 1.3) * smoothstep(.02, .75, f) * n, 1.); }' })); m.renderOrder = 9; group.add(m); }
   { const N = software ? 120 : 420, p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const h = map.dust[i % 3 ? 0 : i % map.dust.length]; p[i * 3] = h[0] + Math.random() * h[1]; p[i * 3 + 1] = h[4] + Math.random() * h[5]; p[i * 3 + 2] = h[2] + Math.random() * h[3]; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(geo, new THREE.ShaderMaterial({ uniforms: { ...shared, uPix: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `precision highp sampler3D; uniform float uTime, uPix; varying vec3 c; ${LIGHT_GLSL.replace('precision highp sampler3D;', '')} void main() { vec3 p = position; p.x += sin(uTime * .13 + position.z * 3.) * .5; p.y = mod(position.y + uTime * .035 + sin(uTime * .3 + position.x * 5.) * .12 - uVol0.y, 6.) + uVol0.y; p.z += cos(uTime * .11 + position.x * 2.) * .5; vec3 E, D; volumeLight(p, vec3(0.), E, D); vec4 m = modelViewMatrix * vec4(p, 1.); float d = -m.z; c = min(E, vec3(1.5)) * .1 * smoothstep(.3, 1.2, d) * smoothstep(9., 4., d); gl_PointSize = clamp(9. / d, 1.5, 5.); gl_Position = projectionMatrix * m; }`, fragmentShader: 'varying vec3 c; void main() { float r = length(gl_PointCoord - .5); gl_FragColor = vec4(c * smoothstep(.5, .1, r), 1.); }' })); m.frustumCulled = false; m.renderOrder = 10; group.add(m); }
 

@@ -2,6 +2,7 @@
 import { WALK } from './arena.js';
 import { walk, sees, blocked, groundAt } from './physics.js';
 import { gunFor } from './weapons.js';
+import { aside, drop } from './hold.js';
 
 export const BOT_NAMES = ['RELAY', 'MOTH', 'FUSEBOX', 'CINDER', 'STATIC', 'LOWBEAM', 'TARMAC', 'GRIT'];
 export const SKILLS = [ // reaction seconds, aim error (radians), how fast the aim settles, turn speed, pause between bursts
@@ -94,7 +95,8 @@ export class Bot {
   pose(now) {
     const { me, p } = this, cy = Math.cos(this.yaw / 2), sy = Math.sin(this.yaw / 2), cx = Math.cos(this.pitch / 2), sx = Math.sin(this.pitch / 2), q = [cy * sx, sy * cx, -sy * sx, cy * cx];
     const e = [p.x, p.y + this.tall, p.z], at = (x, y, z) => { const [a, b, c, w] = q, tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); return [e[0] + x + w * tx + b * tz - c * ty, e[1] + y + w * ty + c * tx - a * tz, e[2] + z + w * tz + a * ty - b * tx, ...q]; };
-    const gun = gunFor(me.who), s = gun.support, R = [0.15, -0.2, -0.42];
-    this.match.place(me, { eye: [...e, ...q], R: at(...R), L: s ? at(R[0] + s[0], R[1] + s[1], R[2] + s[2]) : null, scale: 1, who: me.who, fit: me.fit, f: p.y, two: !!s }, now);
+    const gun = gunFor(me.who), s = gun.support, want = aside({ x: e[0], y: e[1], z: e[2] }, q, [0.15, -0.2, -0.42], gun.muzzle), was = (this.gunAt ??= { back: 0, dip: 0, side: 0 }); for (const n in want) was[n] += (want[n] - was[n]) * 0.4; const { back, dip, side } = was, R = [0.15 * (1 - side * 0.7), -0.2 + drop(dip), -0.42 + back], cd = Math.cos(dip), sd = Math.sin(dip), h = Math.sin(-dip / 2), k = Math.cos(dip / 2);
+    const low = [q[0] * k + q[3] * h, q[1] * k + q[2] * h, q[2] * k - q[1] * h, q[3] * k - q[0] * h], tilt = (p) => [...p.slice(0, 3), ...low]; // the gun dips in front of a wall
+    this.match.place(me, { eye: [...e, ...q], R: tilt(at(...R)), L: s ? tilt(at(R[0] + s[0], R[1] + s[1] * cd + s[2] * sd, R[2] + s[2] * cd - s[1] * sd)) : null, scale: 1, who: me.who, fit: me.fit, f: p.y, two: !!s }, now);
   }
 }

@@ -114,6 +114,7 @@ export class UI {
     let y = tall ? h * 0.16 : h * 0.22; this.text(s.solo ? 'PAUSED' : 'MENU', x, y, 84 * u, PAPER, { f: 'thin' }); if (!s.solo) this.text('ROOM ' + s.room + ' KEEPS PLAYING', x, y + 26 * u * q, 13 * u * q, DIM); y += (s.solo ? 62 : 78) * u * Math.min(q, 1.2);
     for (const [id, t] of [['resume', 'Back to the match'], ['change', 'Change character'], ['controls', 'Controls'], ['leave', s.solo ? 'End match' : 'Leave room']]) { const sz = 21 * u * Math.min(q, 1.25), hot = this.spot(id, x - 12 * u, y - sz * 1.45, cw + 12 * u, sz * 2.25); if (hot) this.rect(x - 14 * u, y - sz * 0.95, 3 * u, sz * 1.2, AMBER); this.text(UP(t), x + (hot ? 6 * u : 0), y, sz, hot || id === 'resume' ? PAPER : DIM); y += sz * 2.3; }
     y += 12 * u; this.slider('volume', 'VOLUME', s.volume, x, y, cw, 14 * u * q); y += 44 * u; if (!s.panel) this.slider('sens', 'LOOK SPEED', s.sens, x, y, cw, 14 * u * q); else this.turning(s, x, y + 6 * u, cw, 14 * u * q);
+    y += 40 * u; { const sz = 14 * u * q; this.text('BLOOD', x, y, sz, DIM); let X = x + cw * 0.42; for (const k of ['full', 'low', 'off']) X += this.word('blood-' + k, UP(k), X, y, sz, { on: s.blood === k, pad: sz * 0.9 }) + 22 * u; }
     if (tall) this.board(s, x, y + 34 * u, cw, u * 0.92); else this.board(s, w * 0.53, h * 0.22 - 40 * u, w * 0.47 - m, u * Math.min(q, 1.25)); this.extras(s, u);
   }
   turning(s, x, y, w, sz) { this.text('TURNING', x, y, sz, DIM); this.word('turn+', UP(s.turn), x + w * 0.42, y, sz, { on: 1 }); }

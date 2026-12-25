@@ -14,8 +14,8 @@ const spare = new Map();
 // Characters are reused when someone changes outfit, falls or leaves.
 export function acquire(who, fit, mirror = false) { // the mirror's copies are drawn differently, so they are kept apart
   const key = who + ':' + fit + (mirror ? ':mirror' : ''); let a = spare.get(key)?.pop();
-  if (!a) { a = new Avatar(who, fit); a.key = key; a.holder = new THREE.Group(); a.holder.add(a.group); lit(a.holder); a.stub = false; a.stub = new THREE.Box3().setFromObject(a.gun.group).applyMatrix4(a.gun.group.matrixWorld.clone().invert()).min.z - gunFor(who).muzzle[2] > 0.08; if (!mirror) lighten(a, who + ':' + fit); }
-  a.yaw = null; a.velocity?.setScalar(0); a.detail?.(true); a.face?.(true); a.holder.position.y = 0; a.holder.visible = true; return a;
+  if (!a) { a = new Avatar(who, fit); a.gun.group.traverse((o) => { for (const m of [o.material].flat()) if (m) m.userData.clean = true; }); a.key = key; a.holder = new THREE.Group(); a.holder.add(a.group); lit(a.holder); a.stub = false; a.stub = new THREE.Box3().setFromObject(a.gun.group).applyMatrix4(a.gun.group.matrixWorld.clone().invert()).min.z - gunFor(who).muzzle[2] > 0.08; if (!mirror) lighten(a, who + ':' + fit); }
+  a.yaw = null; a.wounds = null; a.velocity?.setScalar(0); a.detail?.(true); a.face?.(true); a.holder.position.y = 0; a.holder.visible = true; return a;
 }
 export function release(a) { workGun(a, null); a.holder.removeFromParent(); if (a.loose) { a.loose.removeFromParent(); a.loose = null; } if (!spare.has(a.key)) spare.set(a.key, []); spare.get(a.key).push(a); }
 // Characters stand on y = 0 in their own space; the holder lifts them to whatever floor they are on.
@@ -45,7 +45,7 @@ class Body { // someone who has just been shot
 }
 
 export class People {
-  constructor(scene, vfx, sfx) { this.scene = scene; this.vfx = vfx; this.sfx = sfx; this.all = new Map(); this.bodies = []; this.budget = { near: 12, count: 4 }; }
+  constructor(scene, vfx, sfx, blood) { this.blood = blood; this.scene = scene; this.vfx = vfx; this.sfx = sfx; this.all = new Map(); this.bodies = []; this.budget = { near: 12, count: 4 }; }
   clear() { for (const p of this.all.values()) if (p.a) release(p.a); this.all.clear(); for (const b of this.bodies) release(b.a); this.bodies = []; }
   state(m, me) {
     const here = new Set();
@@ -61,9 +61,11 @@ export class People {
   }
   fired(id) { const p = this.all.get(id); if (p) p.kick = 1; return p; }
   fall(m, who) { // m is a kill message; who shot
-    const p = this.all.get(m.id); if (!p?.a) return; p.gone = p.life; const a = p.a; p.a = null; this.drop(a, m, who, p.vel ?? V()); this.vfx.tag(jointsOf(a)[m.zone === 'head' ? 'head' : m.zone === 'legs' ? 'legR' : 'chest'], V(...m.dir), m.zone === 'head');
+    const p = this.all.get(m.id); if (!p?.a) return; p.gone = p.life; const a = p.a; p.a = null; this.drop(a, m, who, p.vel ?? V());
   }
-  drop(a, m, who, vel) { workGun(a, null); const j = jointsOf(a), f = V().crossVectors(V().subVectors(j.neck, j.hips), V().subVectors(j.armR, j.armL)); if (f.lengthSq() < 1e-6) f.set(0, 0, -1); while (this.bodies.length > 4) release(this.bodies.shift().a); const b = new Body(this.scene, this.vfx, this.sfx, a, j, f, vel, { ...m, who }); this.bodies.push(b); b.doll.others = this.bodies.map((x) => x.doll); return b; }
+  // Which character a shot landed on: `who` when it is known, else the nearest of the ones it hurt. Moves the point to where that character is drawn.
+  struck(ids, end) { let best = null; for (const id of ids) { const p = this.all.get(id), a = p?.a ?? this.bodies.findLast((b) => b.id === id)?.a; if (!a) continue; const l = p?.buf.at(-1)?.s.eye, shift = p?.a && l && p.now ? V(p.now.eye[0] - l[0], p.now.eye[1] - l[1], p.now.eye[2] - l[2]) : V(), at = end.clone().add(shift), d = V().setFromMatrixPosition(a.bones.chest.matrixWorld).distanceTo(at); if (!best || d < best.d) best = { a, at, d }; } return best && best.d < 1.6 ? best : null; }
+  drop(a, m, who, vel) { workGun(a, null); const j = jointsOf(a), f = V().crossVectors(V().subVectors(j.neck, j.hips), V().subVectors(j.armR, j.armL)); if (f.lengthSq() < 1e-6) f.set(0, 0, -1); while (this.bodies.length > 4) release(this.bodies.shift().a); const b = new Body(this.scene, this.vfx, this.sfx, a, j, f, vel, { ...m, who }); b.id = m.id; this.bodies.push(b); b.doll.others = this.bodies.map((x) => x.doll); return b; }
   update(dt, at, from) {
     for (const p of this.all.values()) {
       if (!p.a || !p.buf.length) continue; const b = p.buf; let i = b.length - 1; while (i > 0 && b[i].at > at) i--; const A = b[i], B = b[Math.min(i + 1, b.length - 1)], k = A === B ? 0 : Math.min(1, Math.max(0, (at - A.at) / (B.at - A.at)));
