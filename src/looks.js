@@ -47,7 +47,7 @@ const TAIL = { cut: 'skullet', root: '#231b17', mid: '#46362b', tip: '#6b5241', 
 
 const HONEY = { cut: 'dreads', root: '#3a281a', mid: '#e0b468', tip: '#ecca8c', tips: ['#a8948f', '#c79d62', '#f0d6a0', '#d3aa6c', '#b98f58'], count: 215, thick: 0.0049, regrow: 0.24, back: -0.1, sides: -0.078 };
 
-const LONGLOCS = { cut: 'locs', root: '#0c0a0a', kinds: [['#181516', 3], ['#1f1b1b', 2]], count: 104, thick: 0.0059, rise: 0.45, room: 1.0, part: 0.02, line: 0.008, even: 0.85, wander: 0.4, forward: 0.42, crown: 10, front: -0.235, sides: -0.24, back: -0.23, ragged: 0.026, open: 0.057, ends: 0.75, seed: 11, make: { twist: 0.02, deep: 0.46, sides: 7, step: 0.0058, stray: 0.3 } };
+const LONGLOCS = { cut: 'locs', root: '#0c0a0a', kinds: [['#181516', 3], ['#1f1b1b', 2]], count: 104, thick: 0.0059, rise: 0.45, room: 1.0, part: 0.02, line: 0.008, even: 0.85, wander: 0.4, forward: 0.42, crown: 10, front: -0.235, sides: -0.24, back: -0.23, ragged: 0.026, open: 0.057, ends: 0.75, seed: 11, make: { twist: 0.02, deep: 0.46, sides: 6, step: 0.0066, stray: 0.3 } };
 
 const GOLDTIP = { cut: 'dreads', root: '#1a120d', mid: '#b07f3e', tip: '#ecc878', tips: ['#e0b866', '#c99a4e', '#edcf90'], count: 165, thick: 0.0048, regrow: 0.24, ends: 0.45, front: -0.1, sides: -0.15, back: -0.15, clear: 0.62, drape: 0.7, kinks: 1.4, scarf: true, make: { stray: 0.15 }, seed: 23 };
 const GINGER = { cut: 'dreads', root: '#24150d', mid: '#a4632c', tip: '#c47f3c', tips: ['#c47f3c', '#ab6a30', '#d6954c'], count: 190, thick: 0.0049, regrow: 0.2, front: 0.004, sides: -0.085, back: -0.1, split: 0.8, kinks: 1.2, seed: 31 };

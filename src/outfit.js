@@ -61,7 +61,7 @@ const RIB = { knit: [[0, 0.265, 190, 0.5], [0.75, 1, 46, 0.5]], hoodie: [[0, 0.2
 function rope(points, r, closed = false, n = 90, sides = 6) { return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, closed), n, r, sides, closed); }
 // Real links: flattened rings, each turned a quarter round from the last, in one mesh.
 function links(points, size, wire, closed = true, hidden = null) {
-  const curve = new THREE.CatmullRomCurve3(points, closed), n = Math.round(curve.getLength() / (size * 1.42)), unit = new THREE.TorusGeometry(size, wire, 5, 10), up = unit.attributes.position, un = unit.attributes.normal, pos = [], nor = [], idx = [];
+  const curve = new THREE.CatmullRomCurve3(points, closed), n = Math.round(curve.getLength() / (size * 1.42)), unit = new THREE.TorusGeometry(size, wire, ...(size < 0.006 ? [4, 8] : [5, 10])), up = unit.attributes.position, un = unit.attributes.normal, pos = [], nor = [], idx = [];
   const m = new THREE.Matrix4(), N = new THREE.Matrix3(), v = V();
   for (let i = 0; i < n; i++) {
     const t = i / n, c = curve.getPointAt(t), T = curve.getTangentAt(t); if (hidden?.(c)) continue; const out = V(c.x, 0, c.z - 0.03).normalize(), side = T.clone().cross(out).normalize(), a = i % 2 ? 0.62 : -0.62, up2 = out.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)), s2 = T.clone().cross(up2);
