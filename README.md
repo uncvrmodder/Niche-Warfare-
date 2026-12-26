@@ -28,6 +28,28 @@ For WebXR on a headset, use an HTTPS address.
 | Third person | | V | |
 | Random character, in the menu | | R | Random button |
 
+## Characters
+
+| Character | Gun | Fits |
+|---|---|---|
+| Nettspend | Goldie, pistol | Early life crisis, Grain leather, Black fur |
+| xaviersobased | Pump 12, shotgun | Moth tee, Green curls, Lime jersey, Navy zip, Cover tee, Halftone, Blue hood |
+| Vesper | Stitch, machine pistol | Night shift, Sundial, Oxblood |
+| Lucy Bedroque | Big Wheel, revolver | Backstage braid, Burgundy metal, Tour hoodie, Studio stone, Cross zip, Cassette, Pearl |
+| Over Tonight | Nightshift, smg | Front Row, After Hours, Skate Ramp, Rooftop, Alley |
+| Bunii | Hopper, pdw | Backyard, Red curtain, Flannel, White waffle |
+| Fakemink | Two Bit, double barrel | Wave knit, Night service, Green parka, Red fur, Blue jumper, Silk roses, Red shell |
+| Bleood | Redwood, rifle | Silver sleeves, Blackout tee, Work shirt |
+| Che | Deadweight, heavy pistol | Open bomber, Washed green, Black stage, Purple cowboy, Silver velvet |
+| OsamaSon | Drumline, carbine | Leather puffer, Rose puffer, Patch parka |
+| Cuffem | Headliner, rifle | Night crew, Moonset hoodie, Crochet shirt, Leaf camo |
+| Jshock | Loudmouth, lever rifle | Race day, Hawk shirt, Blue polo, Island shirt |
+| Jaydes | Heartthrob, machine pistol | Miami red, Fur coat, Patched tweed, Red scarf |
+| Sematary | Night Owl, bolt rifle | White thread, Boiler night, Brown cord, Late graves |
+| Phreshboyswag | Afterparty, drum smg | Plum velvet, Leopard tie, Cream leather, Interview fur |
+
+Each one is an entry in `src/looks.js`. Taking an entry out removes that character from the game. Prints, badges and pendants are drawn in code for this game.
+
 ## Render
 
 Use a **Node Web Service** with the repository root, build command `npm ci` and start command `npm start`.
